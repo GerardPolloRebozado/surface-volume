@@ -62,11 +62,13 @@ export class ConnectionsService {
     let externalAccountId: string = randomUUID();
     let displayName = dto.displayName?.trim() || app.name;
     let scopes: string[] = [];
+    let expiresAt: Date | undefined;
     if (app.verify) {
       const identity = await this.verify(app.verify, credentials);
       externalAccountId = identity.externalAccountId;
       displayName = dto.displayName?.trim() || identity.displayName;
       scopes = identity.scopes ?? [];
+      expiresAt = identity.expiresAt;
     }
 
     const duplicate = await this.prisma.connection.findFirst({
@@ -88,6 +90,7 @@ export class ConnectionsService {
         credentialsEnc: new Uint8Array(encrypted.credentialsEnc),
         keyVersion: encrypted.keyVersion,
         scopes,
+        expiresAt,
         status: 'active',
       },
     });
@@ -121,7 +124,9 @@ export class ConnectionsService {
           lastError: null,
           lastRefreshedAt: new Date(),
           displayName: identity.displayName,
+          externalAccountId: identity.externalAccountId,
           scopes: identity.scopes ?? [],
+          ...(identity.expiresAt ? { expiresAt: identity.expiresAt } : {}),
         },
       });
       return { ok: true, account: identity.displayName, scopes: identity.scopes };

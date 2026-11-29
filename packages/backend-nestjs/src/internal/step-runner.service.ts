@@ -263,8 +263,11 @@ export class StepRunnerService {
 
     const onError = node && 'onError' in node ? node.onError : undefined;
     const strategy = result.status === 'failed' ? (onError?.strategy ?? 'stop') : 'stop';
+    const safeToRepeat =
+      result.errorKind === 'retryable' || result.errorKind === 'rate_limited';
     const shouldRetry =
       result.status === 'failed' &&
+      safeToRepeat &&
       strategy === 'retry' &&
       attempt < (onError?.maxRetries ?? 3);
     const retryDelayMs = Math.min(

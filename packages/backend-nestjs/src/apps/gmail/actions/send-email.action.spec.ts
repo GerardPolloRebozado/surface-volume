@@ -33,6 +33,7 @@ describe('gmail send_email action', () => {
       'https://gmail.googleapis.com/gmail/v1/users/me/messages/send',
     );
     expect(call.headers?.Authorization).toBe('Bearer secret-token');
+    expect(call.retryable).toBe(false);
     expect(call.outputs).toEqual({
       message_id: '$.id',
       thread_id: '$.threadId',

@@ -13,8 +13,8 @@ const SEND_URL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
 /**
  * Gmail `send_email`.
  *
- * `plan` is what the workflow worker runs: one POST of a base64url RFC 2822
- * message. `run` does the same call inside NestJS for a direct check.
+ * The worker runs `plan`: one POST of a base64url RFC 2822 message. The send
+ * is not idempotent, so that call is not retried.
  */
 export const sendEmailAction: ActionDefinition = {
   key: 'send_email',
@@ -46,6 +46,7 @@ export const sendEmailAction: ActionDefinition = {
             'Content-Type': 'application/json',
           },
           body: { raw: rawMessage(message) },
+          retryable: false,
           outputs: {
             message_id: '$.id',
             thread_id: '$.threadId',
@@ -55,27 +56,8 @@ export const sendEmailAction: ActionDefinition = {
     };
   },
 
-  async run(ctx) {
-    const token = getAccessToken(ctx);
-    const message = readMessage(ctx);
-    let response: Response;
-    try {
-      response = await fetch(SEND_URL, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ raw: rawMessage(message) }),
-      });
-    } catch (error) {
-      throw new ActionError(
-        `Gmail request failed: ${(error as Error).message}`,
-        'retryable',
-      );
-    }
-    return readSentMessage(response);
+  async run() {
+    throw new Error('The Gmail action is executed by the worker');
   },
 };
 
@@ -127,37 +109,4 @@ function encodeSubject(subject: string): string {
     return subject;
   }
   return `=?UTF-8?B?${Buffer.from(subject, 'utf8').toString('base64')}?=`;
-}
-
-async function readSentMessage(
-  response: Response,
-): Promise<Record<string, unknown>> {
-  if (response.status === 401 || response.status === 403) {
-    throw new ActionError('Gmail rejected the token', 'auth_expired');
-  }
-  if (response.status === 429) {
-    const retryAfter = Number(response.headers.get('retry-after'));
-    throw new ActionError(
-      'Gmail rate limit',
-      'rate_limited',
-      Number.isFinite(retryAfter) && retryAfter > 0
-        ? retryAfter * 1000
-        : undefined,
-    );
-  }
-  if (!response.ok) {
-    throw new ActionError(
-      `Gmail status ${response.status}`,
-      response.status >= 500 ? 'retryable' : 'fatal',
-    );
-  }
-  const payload: unknown = await response.json();
-  if (typeof payload !== 'object' || payload === null) {
-    throw new ActionError('Gmail response was not an object', 'retryable');
-  }
-  const sent = payload as { id?: unknown; threadId?: unknown };
-  if (typeof sent.id !== 'string' || typeof sent.threadId !== 'string') {
-    throw new ActionError('Gmail response missed the message ids', 'retryable');
-  }
-  return { message_id: sent.id, thread_id: sent.threadId };
 }

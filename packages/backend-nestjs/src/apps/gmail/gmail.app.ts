@@ -1,5 +1,6 @@
 import type { AppDefinition } from '../../workflow';
 import { GMAIL_SEND_SCOPE, sendEmailAction } from './actions/send-email.action';
+import { refreshGmail, verifyGmail } from './gmail.client';
 import { newEmailMatchingSearch } from './triggers/new-email-matching-search.trigger';
 import { newStarredEmail } from './triggers/new-starred-email.trigger';
 
@@ -15,6 +16,7 @@ export const gmailApp: AppDefinition = {
       GMAIL_SEND_SCOPE,
     ],
     pkce: true,
+    refresh: refreshGmail,
     fields: [
       {
         key: 'accessToken',
@@ -22,10 +24,21 @@ export const gmailApp: AppDefinition = {
         type: 'string',
         required: true,
         secret: true,
-        helpText: 'Google OAuth access token. It needs the gmail.send scope.',
+        helpText:
+          'Google OAuth access token. Triggers need https://www.googleapis.com/auth/gmail.readonly. Sending needs https://www.googleapis.com/auth/gmail.send. The token lasts about an hour.',
+      },
+      {
+        key: 'refreshToken',
+        label: 'Refresh token',
+        type: 'string',
+        required: false,
+        secret: true,
+        helpText:
+          'Google OAuth refresh token. Without it the connection stops working when the access token expires.',
       },
     ],
   },
+  verify: verifyGmail,
   triggers: {
     [newEmailMatchingSearch.key]: newEmailMatchingSearch,
     [newStarredEmail.key]: newStarredEmail,

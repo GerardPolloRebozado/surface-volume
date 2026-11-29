@@ -7,6 +7,8 @@ export interface PlanCall {
   outputs?: Record<string, string>;
   forEach?: string;
   as?: string;
+  /** False means a transport error or a 5xx is fatal, so a send is not repeated. */
+  retryable?: boolean;
 }
 
 export interface ActionPlan {
