@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { Topbar } from '@/components/Topbar'
 import { Icon } from '@/components/Icon'
@@ -7,7 +7,7 @@ import { Page } from '@/components/Page'
 import { Pill } from '@/components/Pill'
 import { ServiceMark } from '@/components/ServiceMark'
 import type { AppCatalogueEntry, ConnectionResource } from '@/data/contract'
-import { connectApp, disconnect, testConnection } from '@/lib/services'
+import { connectApp, deleteConnection, disconnect, testConnection } from '@/lib/services'
 
 type Tone = 'ok' | 'bad' | 'warn'
 
@@ -21,16 +21,26 @@ function status(status: ConnectionResource['status']): { label: string; tone: To
 export function ServicesRoute({
   apps,
   connections,
+  initialApp = null,
 }: {
   apps: AppCatalogueEntry[]
   connections: ConnectionResource[]
+  initialApp?: string | null
 }) {
-  const [open, setOpen] = useState<string | null>(null)
+  const [open, setOpen] = useState<string | null>(() => {
+    const app = apps.find((item) => item.id === initialApp)
+    return app && (app.auth.fields?.length ?? 0) > 0 ? app.id : null
+  })
   const [values, setValues] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
   const connected = connections.filter((item) => item.status === 'active').length
+
+  useEffect(() => {
+    if (!initialApp) return
+    document.getElementById(`service-${initialApp}`)?.scrollIntoView({ block: 'center' })
+  }, [initialApp])
 
   async function save(appId: string) {
     setBusy(true)
@@ -62,6 +72,22 @@ export function ServicesRoute({
     setError('')
     try {
       await disconnect(id)
+      window.location.reload()
+    } catch (err) {
+      setError((err as Error).message)
+      setBusy(false)
+    }
+  }
+
+  async function forget(id: string, name: string) {
+    const confirmed = window.confirm(
+      `Delete the saved ${name} credentials? Workflows that use them will stop.`,
+    )
+    if (!confirmed) return
+    setBusy(true)
+    setError('')
+    try {
+      await deleteConnection(id)
       window.location.reload()
     } catch (err) {
       setError((err as Error).message)
@@ -111,6 +137,14 @@ export function ServicesRoute({
                           >
                             Disconnect
                           </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm btn-danger"
+                            disabled={busy}
+                            onClick={() => forget(item.id, item.appName)}
+                          >
+                            Delete
+                          </button>
                         </>
                       }
                     />
@@ -138,7 +172,11 @@ export function ServicesRoute({
               const fields = app.auth.fields ?? []
               const isOpen = open === app.id
               return (
-                <div key={app.id} className={index > 0 ? 'border-t border-line' : ''}>
+                <div
+                  key={app.id}
+                  id={`service-${app.id}`}
+                  className={`${index > 0 ? 'border-t border-line' : ''} ${initialApp === app.id ? 'bg-fill' : ''}`}
+                >
                   <ListRow
                     leading={<ServiceMark id={app.id} size={28} />}
                     content={

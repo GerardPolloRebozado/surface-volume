@@ -64,3 +64,7 @@ export function testConnection(
 export function disconnect(id: string): Promise<void> {
   return request(`/connections/${id}`, { method: 'DELETE' })
 }
+
+export function deleteConnection(id: string): Promise<void> {
+  return request(`/connections/${id}/credentials`, { method: 'DELETE' })
+}
