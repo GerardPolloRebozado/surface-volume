@@ -735,7 +735,22 @@ function BuilderInner({
                 </div>
                 <div className="seg mt-3 flex w-full" role="tablist">
                   {(['configure', 'data', 'output'] as const).map((value) => (
-                    <button key={value} type="button" role="tab" aria-selected={tab === value} className="flex-1 justify-center" onClick={() => setTab(value)}>
+                    <button
+                      key={value}
+                      type="button"
+                      role="tab"
+                      aria-selected={tab === value}
+                      className="flex-1 justify-center"
+                      onClick={() => {
+                        if (value !== 'configure') {
+                          setTab(value)
+                          return
+                        }
+                        if (dirty && !window.confirm('This workflow has unsaved changes. Open service configuration anyway?')) return
+                        const appId = selectedNode.data.appId
+                        window.location.href = appId ? `/services?app=${encodeURIComponent(appId)}` : '/services'
+                      }}
+                    >
                       {value === 'configure' ? 'Configure' : value === 'data' ? `Data · ${upstream.length}` : 'Output'}
                     </button>
                   ))}
@@ -766,24 +781,13 @@ function BuilderInner({
                         </select>
                       </label>
                       {selectedApp && selectedApp.auth.type !== 'none' ? (
-                        <div className="block">
+                        <label className="block">
                           <span className="label">Connection</span>
                           <select className="select mt-1" value={selectedNode.data.credentialId} onChange={(event) => patch(selectedNode.id, { credentialId: event.target.value })}>
                             <option value="">None</option>
                             {activeConnections.filter((item) => item.appId === selectedNode.data.appId).map((item) => <option key={item.id} value={item.id}>{item.account ?? item.appName}</option>)}
                           </select>
-                          <a
-                            href={`/services?app=${encodeURIComponent(selectedApp.id)}`}
-                            className="btn btn-sm mt-2"
-                            onClick={(event) => {
-                              if (!dirty) return
-                              const leave = window.confirm('This workflow has unsaved changes. Open service configuration anyway?')
-                              if (!leave) event.preventDefault()
-                            }}
-                          >
-                            Configure
-                          </a>
-                        </div>
+                        </label>
                       ) : null}
                       {selectedNode.type === 'trigger' ? (
                         <label className="block">
