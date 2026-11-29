@@ -51,4 +51,31 @@ describe('gmail send_email action', () => {
       sendEmailAction.plan!({ ...context, credential: undefined }),
     ).toThrow(expect.objectContaining({ kind: 'auth_expired' }));
   });
+
+  it('keeps headers ASCII and encodes a unicode body', () => {
+    const plan = sendEmailAction.plan!({
+      ...context,
+      inputs: {
+        to: 'José <jose@example.com>',
+        subject: `Nouvel album ${'é'.repeat(40)}`,
+        body: 'L’album « Amélie » est sorti.\nLien: https://open.spotify.com/album/x',
+      },
+    }) as ActionPlan;
+    const message = Buffer.from(
+      (plan.calls[0].body as { raw: string }).raw,
+      'base64url',
+    ).toString('utf8');
+    const header = message.split('\r\n\r\n')[0];
+    expect([...Buffer.from(header)].some((byte) => byte > 127)).toBe(false);
+    expect(header).toContain('<jose@example.com>');
+    const words = message.match(/=\?UTF-8\?B\?[A-Za-z0-9+/=]*\?=/g) ?? [];
+    expect(words.length).toBeGreaterThan(1);
+    expect(words.every((word) => word.length <= 75)).toBe(true);
+    expect(header).toContain('Content-Transfer-Encoding: base64');
+    expect(/(^|[^\r])\n/.test(message)).toBe(false);
+    const payload = message.split('\r\n\r\n')[1].replace(/\r\n/g, '');
+    expect(Buffer.from(payload, 'base64').toString('utf8')).toBe(
+      'L’album « Amélie » est sorti.\r\nLien: https://open.spotify.com/album/x',
+    );
+  });
 });

@@ -87,26 +87,74 @@ function headerValue(value: string, field: string): string {
   return value;
 }
 
+const ASCII = /^[\u0009\u0020-\u007e]*$/;
+/** RFC 2047: an encoded-word is at most 75 characters, so the base64 payload is at most 45 bytes. */
+const ENCODED_WORD_BYTES = 45;
+
 /** One RFC 2822 message, base64url-encoded, which is the `raw` body Gmail expects. */
 function rawMessage(input: {
   to: string;
   subject: string;
   body: string;
 }): string {
+  const encodedBody = encodeBody(input.body);
   const message = [
-    `To: ${input.to}`,
+    `To: ${encodeTo(input.to)}`,
     `Subject: ${encodeSubject(input.subject)}`,
     'MIME-Version: 1.0',
     'Content-Type: text/plain; charset=utf-8',
+    ...encodedBody.headers,
     '',
-    input.body,
+    encodedBody.text,
   ].join('\r\n');
   return Buffer.from(message, 'utf8').toString('base64url');
 }
 
+function encodeTo(value: string): string {
+  if (ASCII.test(value)) return value;
+  return value
+    .split(',')
+    .map((part) => encodeMailbox(part.trim()))
+    .join(', ');
+}
+
+function encodeMailbox(value: string): string {
+  const match = value.match(/^(.*)<([^<>]+)>$/);
+  if (!match) return ASCII.test(value) ? value : encodeWords(value);
+  let name = match[1].trim();
+  if (name.startsWith('"') && name.endsWith('"')) name = name.slice(1, -1);
+  const address = match[2].trim();
+  if (name.length === 0) return `<${address}>`;
+  const encoded = ASCII.test(name) ? name : encodeWords(name);
+  return `${encoded} <${address}>`;
+}
+
 function encodeSubject(subject: string): string {
-  if (/^[\u0020-\u007e]*$/.test(subject)) {
-    return subject;
+  return ASCII.test(subject) ? subject : encodeWords(subject);
+}
+
+/** RFC 2047 encoded-words. Each word stays within 75 characters and on a character boundary. */
+function encodeWords(value: string): string {
+  const bytes = Buffer.from(value, 'utf8');
+  const words: string[] = [];
+  let start = 0;
+  while (start < bytes.length) {
+    let end = Math.min(start + ENCODED_WORD_BYTES, bytes.length);
+    while (end > start && (bytes[end] & 0xc0) === 0x80) end -= 1;
+    if (end === start) end = Math.min(start + 1, bytes.length);
+    words.push(`=?UTF-8?B?${bytes.subarray(start, end).toString('base64')}?=`);
+    start = end;
   }
-  return `=?UTF-8?B?${Buffer.from(subject, 'utf8').toString('base64')}?=`;
+  return words.join('\r\n ');
+}
+
+function encodeBody(body: string): { headers: string[]; text: string } {
+  const normalized = body.replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/\n/g, '\r\n');
+  const lines = normalized.split('\r\n');
+  const eightBit = lines.some((line) => !ASCII.test(line) || line.length > 998);
+  if (!eightBit) return { headers: [], text: normalized };
+  const encoded = Buffer.from(normalized, 'utf8')
+    .toString('base64')
+    .replace(/.{76}/g, '$&\r\n');
+  return { headers: ['Content-Transfer-Encoding: base64'], text: encoded };
 }
