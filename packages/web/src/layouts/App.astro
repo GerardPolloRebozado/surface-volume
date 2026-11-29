@@ -19,38 +19,85 @@ const secondary = [
 const isActive = (to: string) => (to === '/' ? active === '' || active === 'workflows' : active === to.slice(1))
 ---
 <Base title={title}>
+  <script is:inline>
+    (function () {
+      var key = 'area.side-menu-collapsed'
+      try {
+        if (localStorage.getItem(key) === '1') {
+          document.documentElement.setAttribute('data-side-collapsed', 'true')
+        }
+      } catch (e) {}
+      document.addEventListener('DOMContentLoaded', function () {
+        var button = document.getElementById('side-menu-toggle')
+        if (!button) return
+        function collapsed() {
+          return document.documentElement.getAttribute('data-side-collapsed') === 'true'
+        }
+        function sync() {
+          var isCollapsed = collapsed()
+          button.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true')
+          button.setAttribute('aria-label', isCollapsed ? 'Expand side menu' : 'Collapse side menu')
+          document.documentElement.classList.add('side-ready')
+        }
+        sync()
+        button.addEventListener('click', function () {
+          var next = !collapsed()
+          if (next) document.documentElement.setAttribute('data-side-collapsed', 'true')
+          else document.documentElement.removeAttribute('data-side-collapsed')
+          try {
+            localStorage.setItem(key, next ? '1' : '0')
+          } catch (e) {}
+          sync()
+        })
+      })
+    })()
+  </script>
   <div class="h-screen">
     <a href="#main" class="skip">Skip to main content</a>
     <div class="flex h-full">
-      <aside class="hidden w-[248px] shrink-0 flex-col gap-0.5 overflow-hidden border-r border-line bg-side p-3 lg:flex">
-        <div class="flex items-center gap-2.5 px-1 pb-3 pt-2">
-          <a href="/workflows" class="text-[19px] font-semibold tracking-tight">area<span class="text-accent">.</span></a>
+      <aside id="side-menu" class="side-menu hidden shrink-0 flex-col gap-0.5 overflow-hidden border-r border-line bg-side p-3 lg:flex">
+        <div class="side-head flex items-center gap-2 px-1 pb-3 pt-2">
+          <a href="/workflows" class="side-label text-[19px] font-semibold tracking-tight">area<span class="text-accent">.</span></a>
+          <button
+            type="button"
+            id="side-menu-toggle"
+            class="side-toggle btn btn-ghost btn-icon btn-sm"
+            aria-controls="side-menu"
+            aria-expanded="true"
+            aria-label="Collapse side menu"
+          >
+            <span class="side-when-open"><Icon name="chevron-left" size={16} /></span>
+            <span class="side-when-collapsed"><Icon name="chevron-right" size={16} /></span>
+          </button>
         </div>
-        <div class="px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[.09em] text-faint">Automation</div>
+        <div class="side-label px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[.09em] text-faint">Automation</div>
         <nav aria-label="Automation" class="flex flex-col gap-0.5">
           {primary.map((item) => (
-            <a href={item.to} class:list={['flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px]', isActive(item.to) ? 'bg-fill font-semibold text-ink' : 'text-mute hover:bg-fill hover:text-ink']}>
+            <a href={item.to} title={item.label} class:list={['side-link flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px]', isActive(item.to) ? 'bg-fill font-semibold text-ink' : 'text-mute hover:bg-fill hover:text-ink']}>
               <Icon name={item.icon} size={17} className="shrink-0" />
-              <span class="truncate">{item.label}</span>
+              <span class="side-label truncate">{item.label}</span>
             </a>
           ))}
         </nav>
-        <div class="mt-4 px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[.09em] text-faint">Workspace</div>
+        <div class="side-label mt-4 px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[.09em] text-faint">Workspace</div>
         <nav aria-label="Workspace" class="flex flex-col gap-0.5">
           {secondary.map((item) => (
-            <a href={item.to} class:list={['flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px]', isActive(item.to) ? 'bg-fill font-semibold text-ink' : 'text-mute hover:bg-fill hover:text-ink']}>
+            <a href={item.to} title={item.label} class:list={['side-link flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px]', isActive(item.to) ? 'bg-fill font-semibold text-ink' : 'text-mute hover:bg-fill hover:text-ink']}>
               <Icon name={item.icon} size={17} className="shrink-0" />
-              <span class="truncate">{item.label}</span>
+              <span class="side-label truncate">{item.label}</span>
             </a>
           ))}
         </nav>
-        <div class="mt-auto flex items-center gap-2.5 rounded-xl p-2">
-          <span class="grid h-8 w-8 place-items-center rounded-full bg-accent-soft text-[12px] font-semibold text-accent">{initials(user)}</span>
-          <span class="min-w-0 flex-1">
+        <div class="side-user mt-auto flex items-center gap-2.5 rounded-xl p-2">
+          <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent-soft text-[12px] font-semibold text-accent">{initials(user)}</span>
+          <span class="side-label min-w-0 flex-1">
             <span class="block truncate text-[12.5px] font-semibold">{user?.username ?? user?.email ?? 'Not signed in'}</span>
             <span class="block truncate text-[11px] text-mute">{user?.email ?? ''}</span>
           </span>
-          <a href="/api/auth/signout" class="btn btn-ghost btn-sm" title="Sign out">Sign out</a>
+          <a href="/api/auth/signout" class="side-signout btn btn-ghost btn-sm" title="Sign out">
+            <Icon name="logout" size={15} className="side-when-collapsed" />
+            <span class="side-label">Sign out</span>
+          </a>
         </div>
       </aside>
       <main id="main" tabIndex={-1} class="flex h-screen min-w-0 flex-1 flex-col overflow-hidden">
@@ -69,3 +116,53 @@ const isActive = (to: string) => (to === '/' ? active === '' || active === 'work
     </div>
   </div>
 </Base>
+
+<style is:global>
+  .side-menu {
+    width: 248px;
+  }
+  html.side-ready .side-menu {
+    transition: width 0.16s ease;
+  }
+  .side-toggle {
+    margin-left: auto;
+  }
+  .side-when-collapsed {
+    display: none;
+  }
+  html[data-side-collapsed='true'] .side-menu {
+    width: 72px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  html[data-side-collapsed='true'] .side-label,
+  html[data-side-collapsed='true'] .side-when-open {
+    display: none;
+  }
+  html[data-side-collapsed='true'] .side-when-collapsed {
+    display: inline-flex;
+  }
+  html[data-side-collapsed='true'] .side-head {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  html[data-side-collapsed='true'] .side-toggle {
+    margin-left: 0;
+  }
+  html[data-side-collapsed='true'] .side-link,
+  html[data-side-collapsed='true'] .side-user {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  html[data-side-collapsed='true'] .side-user {
+    flex-direction: column;
+    gap: 8px;
+  }
+  html[data-side-collapsed='true'] .side-signout {
+    width: 30px;
+    min-height: 30px;
+    padding: 0;
+  }
+</style>
