@@ -9,6 +9,14 @@ describe('app catalogue', () => {
     expect(findAction('gmail', 'send_email')?.key).toBe('send_email');
   });
 
+  it('finds the discord app and its components', () => {
+    expect(findApp('discord')?.id).toBe('discord');
+    expect(findTrigger('discord', 'new_message_in_channel')?.key).toBe(
+      'new_message_in_channel',
+    );
+    expect(findAction('discord', 'send_message')?.key).toBe('send_message');
+  });
+
   it('returns undefined for unknown apps and keys', () => {
     expect(findApp('unknown')).toBeUndefined();
     expect(findTrigger('gmail', 'unknown')).toBeUndefined();
