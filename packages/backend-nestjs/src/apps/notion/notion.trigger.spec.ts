@@ -158,6 +158,25 @@ describe('notion new_database_item', () => {
     });
   });
 
+  it('catches a row made later in the baseline minute', async () => {
+    jest.useFakeTimers({ now: new Date('2026-01-01T10:00:30.000Z') });
+    try {
+      const { fetchMock } = fakeNotion([page('a', '2026-01-01T10:00:00.000Z')]);
+      global.fetch = fetchMock as typeof fetch;
+      const store = new MemoryStore();
+
+      await newDatabaseItem.poll(makeCtx(store));
+      expect(store.data.get(CURSOR_KEY)).toEqual({
+        time: '2026-01-01T10:00:00.000Z',
+        ids: [],
+      });
+      const events = await newDatabaseItem.poll(makeCtx(store));
+      expect(events.map((e) => e.id)).toEqual(['a']);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('caches the data source id between polls', async () => {
     const { fetchMock, calls } = fakeNotion([]);
     global.fetch = fetchMock as typeof fetch;

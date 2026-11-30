@@ -79,8 +79,11 @@ export const newDatabaseItem: PollingTrigger = {
     const cursor = await ctx.store.get<NewItemCursor>(CURSOR_KEY);
 
     if (cursor === undefined) {
+      // Truncate to the minute: Notion rounds created_time down
+      const now = new Date();
+      now.setUTCSeconds(0, 0);
       await ctx.store.set(CURSOR_KEY, {
-        time: new Date().toISOString(),
+        time: now.toISOString(),
         ids: [],
       } satisfies NewItemCursor);
       return [];
