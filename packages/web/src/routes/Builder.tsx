@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -337,6 +337,26 @@ function BuilderInner({
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initialEdges(workflow))
   const [selected, setSelected] = useState('trigger')
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [configureOpen, setConfigureOpen] = useState(true)
+
+  function persistConfigure(open: boolean) {
+    setConfigureOpen(open)
+    try {
+      localStorage.setItem('area.configure-panel-collapsed', open ? '0' : '1')
+    } catch {
+      /* storage can be unavailable */
+    }
+    if (open) document.documentElement.removeAttribute('data-configure-collapsed')
+    else document.documentElement.setAttribute('data-configure-collapsed', 'true')
+  }
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem('area.configure-panel-collapsed') === '1') setConfigureOpen(false)
+    } catch {
+      /* keep the panel open when storage cannot be read */
+    }
+  }, [])
   const [issuesOpen, setIssuesOpen] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -420,6 +440,7 @@ function BuilderInner({
     ])
     setSelected(id)
     setTab('configure')
+    persistConfigure(true)
     setPaletteOpen(false)
   }
 
@@ -610,7 +631,7 @@ function BuilderInner({
                   key={`${issue.id}-${index}`}
                   type="button"
                   className="flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left hover:bg-fill"
-                  onClick={() => { setSelected(issue.id); setIssuesOpen(false) }}
+                  onClick={() => { setSelected(issue.id); persistConfigure(true); setIssuesOpen(false) }}
                 >
                   <span className="mt-0.5 shrink-0 tone-warn"><Icon name="alert" size={14} /></span>
                   <span className="flex-1 text-[12px] leading-snug">{issue.text}</span>
@@ -633,7 +654,7 @@ function BuilderInner({
               <button
                 key={node.id}
                 type="button"
-                onClick={() => { setSelected(node.id); setTab('configure') }}
+                onClick={() => { setSelected(node.id); setTab('configure'); persistConfigure(true) }}
                 className={`flex w-full items-center gap-2 rounded-lg py-[7px] pr-2 text-left ${selected === node.id ? 'bg-fill' : 'hover:bg-fill'}`}
                 style={{ paddingLeft: 6 }}
               >
@@ -660,7 +681,7 @@ function BuilderInner({
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
               onConnect={onConnect}
-              onNodeClick={(_, node) => { setSelected(node.id); setTab('configure') }}
+              onNodeClick={(_, node) => { setSelected(node.id); setTab('configure'); persistConfigure(true) }}
               nodeTypes={nodeTypes}
               fitView
               defaultEdgeOptions={{ type: 'smoothstep', style: { stroke: 'var(--line-strong)', strokeWidth: 1.8 } }}
@@ -714,16 +735,29 @@ function BuilderInner({
           </div>
         </section>
 
-        <aside className="hidden w-[340px] shrink-0 flex-col border-l border-line bg-card md:flex" aria-label="Configure">
-          {!selectedNode ? (
-            <div className="inspector-empty flex-1">
-              <div>
-                <span className="mx-auto grid h-11 w-11 place-items-center rounded-xl text-mute" style={{ background: 'var(--fill)' }}><Icon name="list" size={20} /></span>
-                <p className="mx-auto mt-3 max-w-[24ch] text-[12.5px] text-mute">Select a step to configure it.</p>
+        <aside className={`hidden shrink-0 flex-col overflow-hidden border-l border-line bg-card md:flex ${configureOpen ? 'w-[340px]' : 'w-11'}`} aria-label="Configure">
+          <div className={`${configureOpen ? 'hidden' : 'flex'} configure-rail justify-center py-2`}>
+            <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => persistConfigure(true)} aria-expanded={false} aria-label="Expand configuration panel">
+              <Icon name="chevron-left" size={16} />
+            </button>
+          </div>
+          {configureOpen ? (
+          !selectedNode ? (
+            <div className="configure-body flex min-h-0 flex-1 flex-col">
+              <div className="flex justify-end px-2 pt-2">
+                <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => persistConfigure(false)} aria-expanded={true} aria-label="Collapse configuration panel">
+                  <Icon name="chevron-right" size={16} />
+                </button>
+              </div>
+              <div className="inspector-empty flex-1">
+                <div>
+                  <span className="mx-auto grid h-11 w-11 place-items-center rounded-xl text-mute" style={{ background: 'var(--fill)' }}><Icon name="list" size={20} /></span>
+                  <p className="mx-auto mt-3 max-w-[24ch] text-[12.5px] text-mute">Select a step to configure it.</p>
+                </div>
               </div>
             </div>
           ) : (
-            <div className="flex min-h-0 flex-1 flex-col">
+            <div className="configure-body flex min-h-0 flex-1 flex-col">
               <div className="border-b border-line px-4 pb-3 pt-4">
                 <div className="flex items-start gap-2.5">
                   <ServiceMark id={selectedNode.data.appId} size={32} />
@@ -731,7 +765,10 @@ function BuilderInner({
                     <div className="truncate text-[13.5px] font-semibold">{selectedNode.data.name || KIND_LABEL[selectedNode.type ?? '']}</div>
                     <div className="truncate text-[11px] text-mute">{KIND_LABEL[selectedNode.type ?? '']} · {selectedApp?.name ?? selectedNode.data.appId ?? 'No service'}</div>
                   </div>
-                  <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => setSelected('')} aria-label="Close panel"><Icon name="x" size={15} /></button>
+                  <div className="flex shrink-0 gap-0.5">
+                    <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => persistConfigure(false)} aria-expanded={true} aria-label="Collapse configuration panel"><Icon name="chevron-right" size={15} /></button>
+                    <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => setSelected('')} aria-label="Close panel"><Icon name="x" size={15} /></button>
+                  </div>
                 </div>
                 <div className="seg mt-3 flex w-full" role="tablist">
                   {(['configure', 'data', 'output'] as const).map((value) => (
@@ -883,7 +920,7 @@ function BuilderInner({
                 </div>
               ) : null}
             </div>
-          )}
+          )) : null}
         </aside>
       </div>
     </div>
