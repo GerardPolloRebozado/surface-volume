@@ -32,7 +32,7 @@ async fn run_step(api: &InternalApi, step_id: &str, attempt: u64) -> anyhow::Res
     }
 
     let plan: ActionPlan = serde_json::from_value(claim["plan"].clone())?;
-    let (outputs, error) = executor::execute_plan(api.http(), plan).await?;
+    let (outputs, error) = executor::execute_plan(api.provider_http(), plan).await?;
 
     let outcome = match error {
         None => json!({ "status": "succeeded", "outputs": outputs }),
@@ -55,7 +55,7 @@ async fn run_poll(api: &InternalApi, trigger_id: &str, due_at: &str) -> anyhow::
     }
 
     let plan: ActionPlan = serde_json::from_value(claim["plan"].clone())?;
-    let (outputs, error) = executor::execute_plan(api.http(), plan).await?;
+    let (outputs, error) = executor::execute_plan(api.provider_http(), plan).await?;
 
     let mut body = match error {
         None => json!({ "status": "succeeded", "outputs": outputs }),
@@ -158,7 +158,11 @@ async fn work() -> anyhow::Result<()> {
 
     let mut opts = WorkerOptions::default();
     opts.connection = redis_options();
-    opts.concurrency = 4;
+    opts.concurrency = env::var("RUNNER_CONCURRENCY")
+        .ok()
+        .and_then(|value| value.parse::<usize>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(4);
 
     let worker = Worker::with_options(
         "workflow",

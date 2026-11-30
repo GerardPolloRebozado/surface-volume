@@ -17,7 +17,7 @@ Read `docs/agents/architecture.md` for the full path. This file is the package m
 
 ## Job contract
 
-Queue `workflow`, concurrency `4`, two names:
+Queue `workflow`, concurrency from `RUNNER_CONCURRENCY` (default `4`), two names:
 
 ```json
 { "name": "run-step", "data": { "stepId": "...", "attempt": 1, "trace": { "traceparent": "..." } } }
@@ -66,6 +66,8 @@ TypeScript side too and add a test.
 - Do not write the credential anywhere, do not store it between jobs, and do not
   add it to metrics or span attributes.
 - `x-service-token` is a secret too; it is in the redaction list.
+- Provider calls do not follow redirects and stop at `PROVIDER_TIMEOUT_MS` and
+  `MAX_RESPONSE_BYTES`. NestJS validates plan URLs before they are enqueued.
 
 ## Telemetry
 
