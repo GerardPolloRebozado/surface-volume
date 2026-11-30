@@ -52,6 +52,17 @@ export class ConnectionsController {
     return this.connections.test(user.id, id);
   }
 
+  @Delete(':id/credentials')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Delete saved credentials for a connection' })
+  @ApiNotFoundResponse()
+  async remove(
+    @CurrentUser() user: { id: string },
+    @Param('id') id: string,
+  ): Promise<void> {
+    await this.connections.remove(user.id, id);
+  }
+
   @Delete(':id')
   @HttpCode(204)
   @ApiOperation({ summary: 'Disconnect an app and disable its workflows' })

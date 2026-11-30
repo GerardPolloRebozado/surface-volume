@@ -772,7 +772,22 @@ function BuilderInner({
                 </div>
                 <div className="seg mt-3 flex w-full" role="tablist">
                   {(['configure', 'data', 'output'] as const).map((value) => (
-                    <button key={value} type="button" role="tab" aria-selected={tab === value} className="flex-1 justify-center" onClick={() => setTab(value)}>
+                    <button
+                      key={value}
+                      type="button"
+                      role="tab"
+                      aria-selected={tab === value}
+                      className="flex-1 justify-center"
+                      onClick={() => {
+                        if (value !== 'configure') {
+                          setTab(value)
+                          return
+                        }
+                        if (dirty && !window.confirm('This workflow has unsaved changes. Open service configuration anyway?')) return
+                        const appId = selectedNode.data.appId
+                        window.location.href = appId ? `/services?app=${encodeURIComponent(appId)}` : '/services'
+                      }}
+                    >
                       {value === 'configure' ? 'Configure' : value === 'data' ? `Data · ${upstream.length}` : 'Output'}
                     </button>
                   ))}

@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { findApp } from '../apps';
+import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service';
 import { ActionError } from '../workflow';
 import { assertSafeBaseUrl } from './egress';
@@ -148,21 +149,20 @@ export class ConnectionsService {
         where: { id },
         data: { status: 'revoked', lastError: 'Disconnected by the user' },
       });
-      const triggers = await tx.workflowTrigger.findMany({
-        where: { connectionId: id },
-        select: { workflowId: true },
-      });
+      await this.disableDependents(tx, id, 'Connection revoked', 'A connection was disconnected');
+    });
+  }
+
+  async remove(userId: string, id: string): Promise<void> {
+    await this.own(userId, id);
+
+    await this.prisma.$transaction(async (tx) => {
+      await this.disableDependents(tx, id, 'Connection deleted', 'A connection was deleted');
       await tx.workflowTrigger.updateMany({
         where: { connectionId: id },
-        data: { enabled: false, nextRunAt: null, lastError: 'Connection revoked' },
+        data: { connectionId: null },
       });
-      const workflowIds = triggers.map((trigger) => trigger.workflowId);
-      if (workflowIds.length > 0) {
-        await tx.workflow.updateMany({
-          where: { id: { in: workflowIds } },
-          data: { status: 'error', statusReason: 'A connection was disconnected' },
-        });
-      }
+      await tx.connection.delete({ where: { id } });
     });
   }
 
@@ -188,6 +188,38 @@ export class ConnectionsService {
         });
       }
     });
+  }
+
+  private async disableDependents(
+    tx: Prisma.TransactionClient,
+    id: string,
+    triggerError: string,
+    workflowReason: string,
+  ): Promise<void> {
+    const triggers = await tx.workflowTrigger.findMany({
+      where: { connectionId: id },
+      select: { workflowId: true },
+    });
+    const links = await tx.workflowConnection.findMany({
+      where: { connectionId: id },
+      select: { workflowId: true },
+    });
+    await tx.workflowTrigger.updateMany({
+      where: { connectionId: id },
+      data: { enabled: false, nextRunAt: null, lastError: triggerError },
+    });
+    const workflowIds = [
+      ...new Set([
+        ...triggers.map((trigger) => trigger.workflowId),
+        ...links.map((link) => link.workflowId),
+      ]),
+    ];
+    if (workflowIds.length > 0) {
+      await tx.workflow.updateMany({
+        where: { id: { in: workflowIds } },
+        data: { status: 'error', statusReason: workflowReason },
+      });
+    }
   }
 
   private async verify(
