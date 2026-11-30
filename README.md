@@ -158,27 +158,29 @@ without failing the build.
 
 ---
 
-## Type sharing: OpenAPI → Kotlin client
+## Type sharing: OpenAPI -> API clients
 
-The frontend calls the backend through a **generated** Kotlin client, so the API contract is type-safe and changes in the backend are caught at compile time.
+The frontends call the backend through generated API clients, so the API contract is type-safe and changes in the backend are caught at compile time.
 
 ### How it works
 
-```
 NestJS DTOs (@nestjs/swagger decorators)
-        │
-        └─▶ openapi.json  (written by src/main.ts on startup)
-                  │
-                  └─▶ scripts/generate-api-client.sh
-                            │
-                            ▼
-                   packages/api-client/   (generated Kotlin client)
-                            │
-                            ▼
-                   frontend-kmp/shared/   (imports generated client)
-```
+        |
+        v openapi.json  (written by src/main.ts on startup)
+                  |
+                  v scripts/generate-api-client.sh
+                            |
+                            +-> packages/api-client-kt/   (generated Kotlin Multiplatform client, uses Ktor)
+                            |                               |
+                            |                               v
+                            |                          frontend-kmp/shared/   (imports generated client)
+                            |
+                            +-> packages/api-client-ts/   (generated TypeScript/Axios client)
+                                        |
+                                        v
+                                  packages/web/   (imports via @api-client alias)
 
-### Generate the client locally
+### Generate both clients locally
 
 ```bash
 # From repo root
@@ -187,28 +189,122 @@ bash scripts/generate-api-client.sh
 
 Requires Docker (uses `openapitools/openapi-generator-cli`).
 
-### What you get
+The script:
+1. Ensures the OpenAPI spec exists (builds/starts NestJS if needed)
+2. Generates the Kotlin Multiplatform client (library=multiplatform, Ktor-based) -> packages/api-client-kt/
+3. Generates the TypeScript/Axios client -> packages/api-client-ts/
 
-Generated Kotlin classes in `packages/api-client/`:
+### Kotlin client usage (KMP)
 
 ```kotlin
-// Example usage in shared Kotlin code
-val api = ApiClientFactory.create()      // DefaultApi from OpenAPI
-val workflows: List<WorkflowDto> = api.getWorkflows()  // type-safe data class
+import surfacevolume.api.client.AuthApi
+import surfacevolume.api.models.SignInDto
+
+val api = AuthApi(baseUrl = "http://localhost:8080")
+val response = api.authControllerSignIn(SignInDto("user@example.com", "password"))
+if (response.success) {
+    val tokens = response.body()
+    // tokens.accessToken, tokens.refreshToken
+}
 ```
+
+The generated client is copied into packages/frontend-kmp/shared/src/commonMain/kotlin/ so it's available on all KMP targets (JVM, Android, iOS, JS, Wasm).
+
+### TypeScript client usage (Astro)
+
+```ts
+import { authApi } from '@/lib/api-client'
+
+const response = await authApi.authControllerSignIn({
+  email: 'user@example.com',
+  password: 'password',
+})
+```
+
+The generated client is not meant to be hand-edited — it is always regenerated from the OpenAPI spec.
 
 ---
 
-## CI/CD — API client regeneration
+## Observability
 
-`.github/workflows/generate-api-client.yml` runs on pushes to `main`/`develop` that touch `packages/backend-nestjs/`:
+All telemetry is self-hosted OpenTelemetry, visualised in Grafana. The deployment
+is split into three Compose projects so the monitoring backends are deployed once,
+not alongside every app instance. See `docs/adr/0012-observability.md` for the
+decision and rejected alternatives.
 
-1. Builds the NestJS backend
-2. Starts the server and fetches `openapi.json`
-3. Runs OpenAPI Generator to produce the Kotlin client
-4. Commits the regenerated client back to the repo (no manual client commits)
+Start everything (from the repo root). The generated API clients are gitignored,
+so generate them once before building the web image:
 
-The generated client is **not** meant to be hand-edited — it is always regenerated from the OpenAPI spec.
+```bash
+pnpm generate:api-client             # requires Docker
+cp .env.example .env                 # then edit the secrets
+docker network create surface-net    # once per host
+docker compose -f deploy/datastores/docker-compose.yml up -d
+docker compose -f deploy/observability/docker-compose.yml up -d
+docker compose -f deploy/app/docker-compose.yml up -d --scale runner=3
+```
+
+| Endpoint | URL |
+|---|---|
+| Grafana | http://localhost:3001 (admin / value of `GF_SECURITY_ADMIN_PASSWORD`) |
+| Prometheus | http://localhost:9090 |
+| Tempo | http://localhost:3200 |
+| Loki | http://localhost:3100 |
+| OTel Collector | `otel-collector:4318` on `surface-net` |
+| Web app (Astro SSR) | http://localhost:4321 |
+| Backend health | http://localhost:8080/health and /health/ready |
+
+Three dashboards are provisioned automatically under the **Surface Volume**
+folder: *Service overview*, *Queue and workflows*, and *Runner fleet*. Alert
+rules are provisioned into Grafana Alerting (in-app only; no notification channel
+is configured).
+
+The backend preloads the OTel SDK via `NODE_OPTIONS --require
+./dist/telemetry/instrumentation.js` (see `packages/backend-nestjs/entrypoint.sh`).
+The Astro SSR web server does the same with `--require ./telemetry.cjs`, and its
+auth proxy calls carry spans (`Web.signIn`, `Web.getMe`, …) that join the same
+trace as the backend. Traces, metrics and logs are exported over OTLP/HTTP using
+the standard `OTEL_*` variables in `deploy/app/docker-compose.yml`. The runner
+does the same through `packages/runner-rs/src/telemetry.rs`. A trace that starts
+when a workflow step is enqueued continues in the Rust runner via
+`trace.traceparent` in the job payload and in the `traceparent` header of
+internal API calls.
+
+Sensitive headers and JSON keys (`token`, `secret`, `password`, API keys,
+credentials, …) are masked as `[REDACTED]` in both services before being exported.
+
+### Running the services in dev mode (no app containers)
+
+Postgres and Redis can stay in `deploy/datastores` (or come from devenv on their
+default ports). Run the app processes on the host with env overrides:
+
+```bash
+# Backend
+cd packages/backend-nestjs
+DATABASE_URL='postgresql://postgres:postgres@localhost:5433/surface_volume?schema=public' \
+REDIS_HOST=localhost REDIS_PORT=6380 \
+INTERNAL_SERVICE_TOKEN=change-me \
+CONNECTION_KEY="$(openssl rand -base64 32)" \
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 \
+NODE_OPTIONS='-r ts-node/register -r ./src/telemetry/instrumentation.ts' \
+pnpm run start:dev
+
+# Web (separate terminal)
+cd packages/web
+PUBLIC_BACKEND_URL=http://localhost:8080 pnpm run dev
+
+# Runner (separate terminal)
+cd packages/runner-rs
+REDIS_URL=redis://localhost:6380 API_BASE_URL=http://localhost:8080 \
+INTERNAL_SERVICE_TOKEN=change-me \
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 \
+cargo run -- work
+```
+
+The observability stack can keep running in Docker; the host processes reach the
+collector at `localhost:4318`. `CONNECTION_KEY` must be the same random 32-byte
+base64 value for both dev and Compose, otherwise saved connections cannot be
+decrypted.
 
 ---
 
@@ -224,13 +320,16 @@ The generated client is **not** meant to be hand-edited — it is always regener
 | `./gradlew :androidApp:installDebug` | `packages/frontend-kmp` | Install Android app on device |
 | `pnpm dev:web` | root | Start the React dev server |
 | `pnpm build:web` | root | Type-check and bundle the React app |
-| `bash scripts/generate-api-client.sh` | root | Generate Kotlin client from OpenAPI |
+| `bash scripts/generate-api-client.sh` | root | Generate Kotlin + TypeScript clients from OpenAPI |
+| `docker compose -f deploy/datastores/docker-compose.yml up -d` | root | Start Postgres + Redis for the app stack |
+| `docker compose -f deploy/observability/docker-compose.yml up -d` | root | Start Collector, Tempo, Prometheus, Loki and Grafana |
+| `docker compose -f deploy/app/docker-compose.yml up -d --scale runner=3` | root | Start the web app, backend and three runners |
 
 ---
 
 ## Documentation
 
-- `docs/adr/` — Architecture Decision Records (4 ADRs)
+- `docs/adr/` — Architecture Decision Records (10 ADRs)
 - `decision/RECOMMENDATION.md` — Stack selection rationale
 - `docs/STACK-DECISION.md` — Full stack decision document
 - `spikes/` — Technology spikes and comparisons

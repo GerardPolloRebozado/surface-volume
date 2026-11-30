@@ -15,9 +15,25 @@ import {
   SmtpTransport,
 } from '@nestjs/mail';
 import { join } from 'node:path';
+import { BullModule } from '@nestjs/bullmq';
+import { ScheduleModule } from '@nestjs/schedule';
+import { QueueModule } from './queue/queue.module';
+import { WorkflowsModule } from './workflow/workflows.module';
+import { AppsModule } from './apps/apps.module';
+import { ConnectionsModule } from './connections/connections.module';
+import { InternalModule } from './internal/internal.module';
+import { HooksModule } from './hooks/hooks.module';
+import { TelemetryModule } from './telemetry/telemetry.module';
+import { HealthModule } from './health/health.module';
+import { bullmqTelemetry } from './queue/queue.telemetry';
+
+const crons = process.env.DISABLE_CRONS === '1' ? [] : [ScheduleModule.forRoot()];
 
 @Module({
   imports: [
+    // First import = last to shut down, so pending OTLP batches are flushed.
+    TelemetryModule,
+    ...crons,
     ConfigModule.forRoot({
       isGlobal: true,
     }),
@@ -46,6 +62,20 @@ import { join } from 'node:path';
     }),
     UsersModule,
     AuthModule,
+    BullModule.forRoot({
+      connection: {
+        host: process.env.REDIS_HOST ?? 'localhost',
+        port: process.env.REDIS_PORT ? parseInt(process.env.REDIS_PORT) : 6379,
+      },
+      telemetry: bullmqTelemetry,
+    }),
+    QueueModule,
+    AppsModule,
+    ConnectionsModule,
+    WorkflowsModule,
+    InternalModule,
+    HooksModule,
+    HealthModule,
   ],
   controllers: [AppController, PingController],
   providers: [AppService],
