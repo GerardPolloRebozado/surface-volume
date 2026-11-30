@@ -6,8 +6,14 @@ import type {
 import { gmailApp } from './gmail/gmail.app';
 import { httpApp } from './http/http.app';
 import { mastodonApp } from './mastodon/mastodon.app';
+import { notionApp } from './notion/notion.app';
 
-export const apps: AppDefinition[] = [gmailApp, httpApp, mastodonApp];
+export const apps: AppDefinition[] = [
+  gmailApp,
+  httpApp,
+  mastodonApp,
+  notionApp,
+];
 
 export function findApp(appId: string): AppDefinition | undefined {
   return apps.find((app) => app.id === appId);
