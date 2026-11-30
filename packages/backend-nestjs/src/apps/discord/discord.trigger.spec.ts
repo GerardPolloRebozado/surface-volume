@@ -1,4 +1,6 @@
+import { newMemberTrigger } from './triggers/new-member.trigger';
 import { newMessageTrigger } from './triggers/new-message.trigger';
+import { newThreadTrigger } from './triggers/new-thread.trigger';
 import { MESSAGE_CURSOR } from './discord.parse';
 
 function store(initial: Record<string, unknown> = {}) {
@@ -19,7 +21,7 @@ function context(initial: Record<string, unknown> = {}) {
   const memory = store(initial);
   return {
     ctx: {
-      inputs: { channelId: 'chan-1' },
+      inputs: { channelId: 'chan-1', guildId: 'guild-1' },
       store: memory,
       credential: { credentials: { botToken: 'bot-token' } },
     },
@@ -86,5 +88,71 @@ describe('discord new_message_in_channel trigger', () => {
       createdAt: '2026-11-30T10:00:00.000Z',
     });
     expect(memory.values[MESSAGE_CURSOR]).toBe('103');
+  });
+
+  it('polls and dedupes new members', async () => {
+    const { ctx, memory } = context();
+    const plan = await newMemberTrigger.plan!(ctx as never);
+    expect(plan.calls[0].url).toContain('/guilds/guild-1/members');
+
+    const seed = await newMemberTrigger.map!(
+      { members: [{ user: { id: '101', username: 'first' } }] },
+      ctx as never,
+    );
+    expect(seed).toEqual([]);
+
+    const events = await newMemberTrigger.map!(
+      {
+        members: [
+          { user: { id: '101', username: 'first' } },
+          {
+            user: { id: '102', username: 'second' },
+            joined_at: '2026-11-30T11:00:00Z',
+          },
+        ],
+      },
+      ctx as never,
+    );
+    expect(events).toHaveLength(1);
+    expect(events[0].id).toBe('102');
+    expect(events[0].data.username).toBe('second');
+    expect(memory.values['members:seen']).toBe('102');
+  });
+
+  it('polls and filters new threads', async () => {
+    const { ctx, memory } = context();
+    const plan = await newThreadTrigger.plan!(ctx as never);
+    expect(plan.calls[0].url).toBe(
+      'https://discord.com/api/v10/guilds/guild-1/threads/active',
+    );
+
+    await newThreadTrigger.map!(
+      { threads: [{ id: '101', name: 'old', parent_id: 'chan-1' }] },
+      ctx as never,
+    );
+    const events = await newThreadTrigger.map!(
+      {
+        threads: [
+          { id: '101', name: 'old', parent_id: 'chan-1' },
+          {
+            id: '102',
+            name: 'new',
+            parent_id: 'chan-1',
+            created_at: '2026-11-30T11:00:00Z',
+          },
+          { id: '103', name: 'other', parent_id: 'chan-2' },
+        ],
+      },
+      ctx as never,
+    );
+
+    expect(events).toHaveLength(1);
+    expect(events[0].data).toEqual({
+      threadId: '102',
+      name: 'new',
+      channelId: 'chan-1',
+      createdAt: '2026-11-30T11:00:00Z',
+    });
+    expect(memory.values['threads:seen']).toBe('102');
   });
 });

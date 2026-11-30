@@ -15,9 +15,11 @@ The existing connector contract is `AppDefinition`: one auth shape, a `verify` h
 Add one app, `discord`, with `auth.type = 'custom'` and two optional secret fields:
 
 - `webhookUrl` for `send_message`;
-- `botToken` for `new_message_in_channel`.
+- `botToken` for the other actions and all triggers.
 
-`verify` uses `/users/@me` when a bot token is present and otherwise derives `webhook:<id>` from the webhook URL. The action posts to the webhook with `?wait=true` so the message id can be published. The trigger polls `GET /channels/{channelId}/messages?after=<cursor>`, seeds the cursor on the first poll, skips bot-authored messages and uses the Discord message id as the dedupe key.
+`verify` uses `/users/@me` when a bot token is present and otherwise derives `webhook:<id>` from the webhook URL. The webhook action posts with `?wait=true` so the message id can be published.
+
+Actions: `send_message` (webhook), `send_embed`, `delete_message` and `create_invite` (bot token). Triggers: `new_message_in_channel`, `new_member` and `new_thread`, all polling with a bot token. Each trigger seeds its cursor on the first poll and uses a stable Discord id for dedupe. The message trigger skips bot-authored messages to avoid loops.
 
 The webhook URL is checked on connect and again in the action plan: https only, host exactly `discord.com` or `discordapp.com`, path `/api/webhooks/{id}/{token}`, no embedded credentials. Runner redirects are disabled, so a redirect cannot bypass the check.
 
@@ -31,7 +33,7 @@ The webhook URL is checked on connect and again in the action plan: https only, 
 ## Consequences
 
 - Polling adds up to 60 seconds of latency and consumes Discord API calls even when nothing happens. Bot rate limits must be watched.
-- A bot needs `VIEW_CHANNEL` and `READ_MESSAGE_HISTORY` on the selected channel; the help text says so.
+- A bot needs `VIEW_CHANNEL` and `READ_MESSAGE_HISTORY` for message polling, `VIEW_SERVER_MEMBERS` for `new_member`, and permission to manage messages or invites for the matching actions. The field help text says which credential each component uses.
 - Discord webhooks have no idempotency key. At-least-once delivery leaves a duplicate-message window that must be documented in the evidence.
 - The webhook host allowlist is part of SEC-SSRF, not a substitute for the general plan URL guard.
 - No web or mobile change is needed: both UIs read the new app from `GET /apps`.

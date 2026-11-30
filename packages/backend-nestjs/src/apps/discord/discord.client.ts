@@ -6,7 +6,7 @@ import type {
   VerifiedCredential,
 } from '../../workflow';
 
-const API = 'https://discord.com/api/v10';
+export const DISCORD_API = 'https://discord.com/api/v10';
 const WEBHOOK_HOSTS = new Set(['discord.com', 'discordapp.com']);
 
 export interface DiscordCredential {
@@ -79,10 +79,18 @@ export function botTokenOf(credential: DiscordCredential): string {
   return credential.botToken;
 }
 
+export function botHeaders(ctx: RunContext): Record<string, string> {
+  return {
+    Accept: 'application/json',
+    'Content-Type': 'application/json',
+    Authorization: `Bot ${botTokenOf(contextCredential(ctx))}`,
+  };
+}
+
 export async function discordGet<T>(token: string, path: string): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${API}${path}`, {
+    response = await fetch(`${DISCORD_API}${path}`, {
       headers: { Authorization: `Bot ${token}`, Accept: 'application/json' },
     });
   } catch (error) {

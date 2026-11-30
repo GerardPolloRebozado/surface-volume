@@ -11,10 +11,17 @@ describe('app catalogue', () => {
 
   it('finds the discord app and its components', () => {
     expect(findApp('discord')?.id).toBe('discord');
-    expect(findTrigger('discord', 'new_message_in_channel')?.key).toBe(
+    expect(Object.keys(findApp('discord')?.actions ?? {})).toEqual([
+      'send_message',
+      'send_embed',
+      'delete_message',
+      'create_invite',
+    ]);
+    expect(Object.keys(findApp('discord')?.triggers ?? {})).toEqual([
       'new_message_in_channel',
-    );
-    expect(findAction('discord', 'send_message')?.key).toBe('send_message');
+      'new_member',
+      'new_thread',
+    ]);
   });
 
   it('returns undefined for unknown apps and keys', () => {

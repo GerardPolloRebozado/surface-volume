@@ -10,6 +10,25 @@ export interface DiscordMessage {
   author?: { id?: string; username?: string; bot?: boolean };
 }
 
+export function newestBy<T>(
+  items: T[],
+  idOf: (item: T) => string | undefined,
+): string | undefined {
+  const ids = items.map(idOf).filter((id): id is string => Boolean(id));
+  return ids.sort((a, b) => (newer(a, b) ? 1 : a === b ? 0 : -1)).at(-1);
+}
+
+export function newerBy<T>(
+  items: T[],
+  idOf: (item: T) => string | undefined,
+  cursor: string,
+): T[] {
+  return items.filter((item) => {
+    const id = idOf(item);
+    return Boolean(id) && newer(id!, cursor);
+  });
+}
+
 export function asMessages(outputs: Record<string, unknown>): DiscordMessage[] {
   const value = outputs?.messages;
   if (!Array.isArray(value)) return [];
