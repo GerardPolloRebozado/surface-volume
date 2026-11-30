@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { findTrigger } from '../apps';
+import { PlanEgressService } from '../connections/plan-egress';
 import { PrismaService } from '../prisma/prisma.service';
 import { WorkflowQueue } from '../queue/workflow.queue';
 import { nextRunAt } from '../scheduler/next-run';
@@ -18,9 +19,7 @@ export type PollOutcome =
   | { events: number; nextRunAt: string }
   | { reason: 'not_found' | 'disabled' | 'leased' };
 
-export type PollClaim =
-  | { triggerId: string; plan: PollingPlan }
-  | PollOutcome;
+export type PollClaim = { triggerId: string; plan: PollingPlan } | PollOutcome;
 
 export interface PollSubmit {
   outputs?: Record<string, unknown>;
@@ -36,6 +35,7 @@ export class TriggersService {
     private readonly contexts: RunContextService,
     private readonly runs: RunsService,
     private readonly queue: WorkflowQueue,
+    private readonly planEgress: PlanEgressService,
   ) {}
 
   async claim(triggerId: string, dueAt: string): Promise<PollClaim> {
@@ -75,8 +75,16 @@ export class TriggersService {
     });
 
     if (polling.plan) {
-      const plan = await polling.plan(context);
-      return { triggerId, plan };
+      try {
+        const plan = await polling.plan(context);
+        await this.planEgress.assertPlan(plan, {
+          targetType: 'workflow_trigger',
+          targetId: trigger.id,
+        });
+        return { triggerId, plan };
+      } catch (error) {
+        return this.fail(trigger, error, dueAt);
+      }
     }
 
     if (!polling.poll) {
@@ -106,11 +114,19 @@ export class TriggersService {
     if (!trigger) return { reason: 'not_found' };
 
     if (body.errorKind || body.errorMessage) {
-      return this.fail(trigger, new Error(body.errorMessage ?? body.errorKind), dueAt, body.retryAfterMs);
+      return this.fail(
+        trigger,
+        new Error(body.errorMessage ?? body.errorKind),
+        dueAt,
+        body.retryAfterMs,
+      );
     }
 
     const definition = findTrigger(trigger.appId, trigger.triggerKey);
-    const polling = definition?.type === 'polling' ? (definition as PollingTrigger) : undefined;
+    const polling =
+      definition?.type === 'polling'
+        ? (definition as PollingTrigger)
+        : undefined;
     if (!polling?.map) return { reason: 'not_found' };
 
     const context = await this.contexts.build({
@@ -223,10 +239,9 @@ export class TriggersService {
     dueAt: string,
     retryAfterMs?: number,
   ): Promise<PollOutcome> {
-    const wait = retryAfterMs ?? Math.min(
-      60_000 * 2 ** trigger.consecutiveFailures,
-      3_600_000,
-    );
+    const wait =
+      retryAfterMs ??
+      Math.min(60_000 * 2 ** trigger.consecutiveFailures, 3_600_000);
     const next = nextRunAt(
       { cron: null, intervalSec: null },
       new Date(Date.now() + wait),

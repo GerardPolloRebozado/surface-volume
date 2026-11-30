@@ -192,6 +192,10 @@ worker it started. It does not start the web app.
 | `API_BASE_URL` | `http://localhost:8080` | Internal API |
 | `INTERNAL_SERVICE_TOKEN` | required | Must match the backend |
 | `RUST_LOG` | `info` | Tracing filter |
+| `RUNNER_CONCURRENCY` | `4` | Concurrent jobs per runner process |
+| `PROVIDER_TIMEOUT_MS` | `30000` | Timeout for provider calls from a plan |
+| `INTERNAL_API_TIMEOUT_MS` | `120000` | Timeout for internal claim/result calls |
+| `MAX_RESPONSE_BYTES` | `5000000` | Largest accepted provider response body |
 | `RUNNER_ID` | hostname | `service.instance.id` |
 | `OTEL_*` | see runner README | Telemetry |
 
