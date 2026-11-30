@@ -8,3 +8,5 @@ allowBuilds:
   '@prisma/engines': true
   '@scarf/scarf': true
   prisma: true
+  msgpackr-extract: true
+  protobufjs: true
