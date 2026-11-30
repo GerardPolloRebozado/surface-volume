@@ -1,0 +1,31 @@
+---
+description: Surface Volume monorepo conventions, invariants and package map
+globs:
+  - "**/*"
+alwaysApply: true
+---
+
+Read `AGENTS.md` at the repository root first. Deep dives are in `docs/agents/`;
+package guides are `packages/*/AGENTS.md`.
+
+Non-negotiables:
+
+- Postgres is the source of truth; Redis only delivers jobs. Commit the
+  `RunStep` before enqueuing it.
+- NestJS is the only planner. The Rust runner executes a plan and never reads
+  Postgres or parses the graph.
+- Credentials never reach Redis, a job payload, `RunStep.inputs`, a URL, a log or
+  an error message.
+- No invented UI data. Empty states are correct.
+- No comments in new code. No `any` in new TypeScript.
+- A behaviour change ships with a test that fails without it.
+
+Verify with:
+
+- `pnpm test:backend` / `pnpm build:backend`
+- `pnpm build:web` plus `pnpm --filter surface-web exec tsc --noEmit`
+- `cd packages/runner-rs && cargo test`
+- `cd packages/frontend-kmp && ./gradlew :core:jvmTest`
+
+Known baseline: `src/app.controller.spec.ts` fails with a pre-existing ESM/Jest
+issue; ESLint has no flat config. Do not hide either.
