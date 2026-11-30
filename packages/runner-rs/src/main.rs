@@ -21,6 +21,34 @@ fn redis_options() -> RedisConnectionOptions {
     opts
 }
 
+const DEFAULT_CONCURRENCY: usize = 4;
+const MAX_CONCURRENCY: usize = 64;
+
+fn parse_concurrency(raw: Option<&str>) -> usize {
+    match raw {
+        None => DEFAULT_CONCURRENCY,
+        Some(value) => match value.trim().parse::<usize>() {
+            Ok(0) => {
+                tracing::warn!(value, "RUNNER_CONCURRENCY must be at least 1; using default");
+                DEFAULT_CONCURRENCY
+            }
+            Ok(n) if n > MAX_CONCURRENCY => {
+                tracing::warn!(value, "RUNNER_CONCURRENCY above {}; clamping", MAX_CONCURRENCY);
+                MAX_CONCURRENCY
+            }
+            Ok(n) => n,
+            Err(_) => {
+                tracing::warn!(value, "RUNNER_CONCURRENCY is not a number; using default");
+                DEFAULT_CONCURRENCY
+            }
+        },
+    }
+}
+
+fn worker_concurrency() -> usize {
+    parse_concurrency(env::var("RUNNER_CONCURRENCY").ok().as_deref())
+}
+
 fn to_worker_error(error: anyhow::Error) -> BullmqError {
     BullmqError::InvalidConfig(error.to_string())
 }
@@ -32,7 +60,7 @@ async fn run_step(api: &InternalApi, step_id: &str, attempt: u64) -> anyhow::Res
     }
 
     let plan: ActionPlan = serde_json::from_value(claim["plan"].clone())?;
-    let (outputs, error) = executor::execute_plan(api.http(), plan).await?;
+    let (outputs, error) = executor::execute_plan(api.provider_http(), plan).await?;
 
     let outcome = match error {
         None => json!({ "status": "succeeded", "outputs": outputs }),
@@ -55,7 +83,7 @@ async fn run_poll(api: &InternalApi, trigger_id: &str, due_at: &str) -> anyhow::
     }
 
     let plan: ActionPlan = serde_json::from_value(claim["plan"].clone())?;
-    let (outputs, error) = executor::execute_plan(api.http(), plan).await?;
+    let (outputs, error) = executor::execute_plan(api.provider_http(), plan).await?;
 
     let mut body = match error {
         None => json!({ "status": "succeeded", "outputs": outputs }),
@@ -156,9 +184,11 @@ async fn work() -> anyhow::Result<()> {
         }
     });
 
+    let concurrency = worker_concurrency();
     let mut opts = WorkerOptions::default();
     opts.connection = redis_options();
-    opts.concurrency = 4;
+    opts.concurrency = concurrency;
+
 
     let worker = Worker::with_options(
         "workflow",
@@ -170,12 +200,36 @@ async fn work() -> anyhow::Result<()> {
     )
     .await?;
 
-    tracing::info!("runner listening on workflow (Ctrl-C to stop)");
+    tracing::info!(concurrency, "runner listening on workflow (Ctrl-C to stop)");
     tokio::signal::ctrl_c().await?;
     heartbeat.abort();
     worker.close(5_000).await?;
     _telemetry.shutdown();
     Ok(())
+}
+
+#[cfg(test)]
+mod config_tests {
+    use super::*;
+
+    #[test]
+    fn concurrency_defaults_when_unset() {
+        assert_eq!(parse_concurrency(None), DEFAULT_CONCURRENCY);
+    }
+
+    #[test]
+    fn concurrency_reads_a_valid_value() {
+        assert_eq!(parse_concurrency(Some("12")), 12);
+        assert_eq!(parse_concurrency(Some(" 2 ")), 2);
+    }
+
+    #[test]
+    fn concurrency_rejects_invalid_values() {
+        assert_eq!(parse_concurrency(Some("0")), DEFAULT_CONCURRENCY);
+        assert_eq!(parse_concurrency(Some("-1")), DEFAULT_CONCURRENCY);
+        assert_eq!(parse_concurrency(Some("many")), DEFAULT_CONCURRENCY);
+        assert_eq!(parse_concurrency(Some("65")), MAX_CONCURRENCY);
+    }
 }
 
 #[tokio::main]

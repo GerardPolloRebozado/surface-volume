@@ -218,14 +218,25 @@ async fn execute_one_inner(
             let remaining = reset.checked_sub(now)?;
             if remaining <= 0 { None } else { Some(remaining as u64) }
         });
-    let text = match response.text().await {
-        Ok(text) => text,
+    let bytes = match response.bytes().await {
+        Ok(bytes) => bytes,
         Err(error) if !call_is_retryable(call) => {
             return Ok((Value::Null, Some(fatal_transport(error.to_string()))));
         }
         Err(error) => return Err(error.into()),
     };
-    let parsed: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+    let limit = max_response_bytes();
+    if response_too_large(bytes.len(), limit) {
+        return Ok((
+            Value::Null,
+            Some(fatal_transport(format!(
+                "{} response exceeds {} bytes",
+                call.id, limit
+            ))),
+        ));
+    }
+    let text = String::from_utf8_lossy(&bytes);
+    let parsed: Value = serde_json::from_str(text.as_ref()).unwrap_or(Value::Null);
 
     if !status.is_success() {
         let kind = error_kind(status, &parsed, call_is_retryable(call));
@@ -305,6 +316,18 @@ fn fatal_transport(message: String) -> CallError {
     CallError { kind: "fatal", message, retry_after_ms: None }
 }
 
+fn max_response_bytes() -> usize {
+    std::env::var("MAX_RESPONSE_BYTES")
+        .ok()
+        .and_then(|value| value.parse::<usize>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(5_000_000)
+}
+
+fn response_too_large(len: usize, limit: usize) -> bool {
+    len > limit
+}
+
 /// 401 is the only status that means the credential itself was rejected.
 /// Gmail also uses 403 for rate limits, and that must not disable the connection.
 fn error_kind(status: StatusCode, body: &Value, retryable: bool) -> &'static str {
@@ -354,6 +377,12 @@ mod tests {
         let values = json!({ "ids": ["1", "2"] });
         assert_eq!(resolve_string("id={{ ids[0] }}", &values), "id=1");
         assert_eq!(resolve_string("{{ ids }}", &values), "[\"1\",\"2\"]");
+    }
+
+    #[test]
+    fn caps_response_size() {
+        assert!(!response_too_large(100, 200));
+        assert!(response_too_large(201, 200));
     }
 
     #[test]

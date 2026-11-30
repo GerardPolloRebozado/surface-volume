@@ -53,6 +53,7 @@
     "class-transformer": "0.5.1",
     "class-validator": "0.15.1",
     "cookie-parser": "^1.4.7",
+    "cron": "4.4.0",
     "cron-parser": "^5.10.6",
     "ioredis": "^6.0.0",
     "nestjs-pino": "^5.3.2",

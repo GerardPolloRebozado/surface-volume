@@ -1,5 +1,5 @@
 use anyhow::{anyhow, Result};
-use reqwest::StatusCode;
+use reqwest::{redirect::Policy, StatusCode};
 use serde_json::{json, Value};
 use std::env;
 use std::time::Duration;
@@ -9,25 +9,41 @@ use opentelemetry::KeyValue;
 
 pub struct InternalApi {
     http: reqwest::Client,
+    provider: reqwest::Client,
     base_url: String,
     token: String,
+}
+
+fn env_ms(name: &str, default: u64) -> u64 {
+    env::var(name)
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(default)
 }
 
 impl InternalApi {
     pub fn from_env() -> Result<Self> {
         Ok(Self {
             http: reqwest::Client::builder()
-                .timeout(Duration::from_secs(120))
+                .timeout(Duration::from_millis(env_ms(
+                    "INTERNAL_API_TIMEOUT_MS",
+                    120_000,
+                )))
+                .redirect(Policy::none())
                 .build()?,
-            base_url: env::var("API_BASE_URL")
-                .unwrap_or_else(|_| "http://localhost:8080".into()),
+            provider: reqwest::Client::builder()
+                .timeout(Duration::from_millis(env_ms("PROVIDER_TIMEOUT_MS", 30_000)))
+                .redirect(Policy::none())
+                .build()?,
+            base_url: env::var("API_BASE_URL").unwrap_or_else(|_| "http://localhost:8080".into()),
             token: env::var("INTERNAL_SERVICE_TOKEN")
                 .map_err(|_| anyhow!("INTERNAL_SERVICE_TOKEN is not set"))?,
         })
     }
 
-    pub fn http(&self) -> &reqwest::Client {
-        &self.http
+    pub fn provider_http(&self) -> &reqwest::Client {
+        &self.provider
     }
 
     async fn post(&self, path: String, body: Value) -> Result<(StatusCode, Value)> {
@@ -36,7 +52,6 @@ impl InternalApi {
             .post(format!("{}{}", self.base_url, path))
             .header("x-service-token", &self.token);
 
-        // Continue the job's trace inside the backend's internal API.
         if let Some(traceparent) = telemetry::current_traceparent() {
             request = request.header("traceparent", traceparent);
         }
@@ -44,10 +59,9 @@ impl InternalApi {
         let response = request.json(&body).send().await?;
 
         let status = response.status();
-        telemetry::metrics().api_calls.add(
-            1,
-            &[KeyValue::new("status", status.as_u16().to_string())],
-        );
+        telemetry::metrics()
+            .api_calls
+            .add(1, &[KeyValue::new("status", status.as_u16().to_string())]);
         let body: Value = response.json().await.unwrap_or(Value::Null);
 
         if status == StatusCode::CONFLICT {
@@ -89,13 +103,13 @@ impl InternalApi {
         Ok(body)
     }
 
-    pub async fn submit_poll(&self, trigger_id: &str, body: Value) -> Result<Value> {
-        let (_, result) = self
+    pub async fn submit_poll(&self, trigger_id: &str, outcome: Value) -> Result<Value> {
+        let (_, body) = self
             .post(
                 format!("/internal/triggers/{}/poll/submit", trigger_id),
-                body,
+                outcome,
             )
             .await?;
-        Ok(result)
+        Ok(body)
     }
 }

@@ -47,7 +47,7 @@ for the marker. It tears the stacks down afterwards.
 | Backend `GET /health` | `200` with the example env plus dummy secrets |
 | Backend `GET /health` | `200` with the unmodified `.env.example` as the only env file |
 | Marker in container environment | present in backend, web, runner and Grafana |
-| `check-logs-for-secrets.sh`, logs | `0` matches in 566 lines across all three stacks |
+| `check-logs-for-secrets.sh`, logs | `0` matches in 575 lines across all three stacks |
 
 Findings from the first scan and their disposition:
 

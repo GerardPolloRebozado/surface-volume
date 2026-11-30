@@ -200,6 +200,9 @@ helpers, not stack variables, and are deliberately absent from `.env.example`.
 | `INTERNAL_SERVICE_TOKEN` | required | Must match the backend |
 | `RUST_LOG` | `info` | Tracing filter |
 | `RUNNER_CONCURRENCY` | `4` | Jobs in flight per runner process (1-64) |
+| `PROVIDER_TIMEOUT_MS` | `30000` | Timeout for provider calls from a plan |
+| `INTERNAL_API_TIMEOUT_MS` | `120000` | Timeout for internal claim/result calls |
+| `MAX_RESPONSE_BYTES` | `5000000` | Largest accepted provider response body |
 | `RUNNER_ID` | hostname | `service.instance.id` |
 | `OTEL_*` | see runner README | Telemetry |
 
