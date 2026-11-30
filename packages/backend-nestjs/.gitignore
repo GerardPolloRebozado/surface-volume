@@ -6,3 +6,4 @@ node_modules
 
 # Local state of scripts/try-gmail-trigger.ts
 /.gmail-trigger-state
+/.notion-trigger-state
