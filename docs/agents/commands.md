@@ -165,6 +165,10 @@ not reachable, builds the API/worker if needed, then starts the API and the work
 Logs and PIDs go to `${LOG_DIR:-/tmp/opencode}`. `--stop` stops only the API and
 worker it started. It does not start the web app.
 
+The trigger probes `pnpm --filter backend-nestjs run try:gmail` and `try:drive`
+take `GMAIL_TOKEN` and `DRIVE_TOKEN` from the environment. They are developer
+helpers, not stack variables, and are deliberately absent from `.env.example`.
+
 ## Environment variables
 
 ### Backend
@@ -180,8 +184,11 @@ worker it started. It does not start the web app.
 | `CONNECTION_KEY_VERSION` | `1` | Stored with each encrypted blob |
 | `APP_URL` | `http://localhost:8080` | Verification link base |
 | `SMTP_URL` | unset | If unset, mail is logged, links included |
-| `DISABLE_CRONS` | unset | `1` disables `ScheduleModule` |
-| `ALLOW_PRIVATE_EGRESS` | unset | `1` allows `http` and private base URLs; local only |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | placeholders | Refresh Gmail tokens |
+| `DISABLE_CRONS` | `0` | `1` disables `ScheduleModule` |
+| `ALLOW_PRIVATE_EGRESS` | `0` | `1` allows `http` and private base URLs; local only |
+| `POLL_CLAIM_CRON` | `*/15 * * * *` | Scheduler tick for due polling triggers |
+| `POLL_CLAIM_BATCH` | `100` | Triggers claimed per tick; any positive integer |
 | `OTEL_*` | see `.env.example` | Traces, metrics, logs |
 
 ### Runner
@@ -192,6 +199,7 @@ worker it started. It does not start the web app.
 | `API_BASE_URL` | `http://localhost:8080` | Internal API |
 | `INTERNAL_SERVICE_TOKEN` | required | Must match the backend |
 | `RUST_LOG` | `info` | Tracing filter |
+| `RUNNER_CONCURRENCY` | `4` | Jobs in flight per runner process (1-64) |
 | `RUNNER_ID` | hostname | `service.instance.id` |
 | `OTEL_*` | see runner README | Telemetry |
 
@@ -202,6 +210,20 @@ worker it started. It does not start the web app.
 | `BACKEND_URL` | `http://localhost:8080` | SSR → API |
 | `PUBLIC_BACKEND_URL` | `http://localhost:8080` | Browser → API |
 | `HOST` / `PORT` | `0.0.0.0` / `4321` | Standalone server |
+
+## Secret checks
+
+```bash
+nix-shell -p gitleaks --run 'bash scripts/scan-secrets.sh'
+bash scripts/check-logs-for-secrets.sh
+```
+
+The first scans the working tree and full git history with `.gitleaks.toml`. The
+second boots the full stack from a dummy-secret env derived from `.env.example` and
+asserts the secret never reaches container logs. Evidence and allowlist reasons:
+`docs/evidence/SYS-SECRETS.md`. In CI, checkout with `fetch-depth: 0` and put
+gitleaks on `PATH` for the first command; the second needs Docker and belongs in a
+manual or nightly job, not the PR gate.
 
 ## First user
 
