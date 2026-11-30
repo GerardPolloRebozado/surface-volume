@@ -3,9 +3,9 @@
 The API surface, written once: `types.ts` (derived from the backend's
 `workflow.types.ts`) and `fixtures/*.json` (what the API returns today).
 
-Both clients read the same JSON:
+Both clients read the same shape:
 
-- **web** — imports the fixtures directly and types them with `types.ts`.
+- **web** — imports `types.ts` and fetches the real API; it does not read fixtures.
 - **Kotlin** — `:core` generates `Fixtures.kt` from these files at build time and
   decodes them with `@Serializable` DTOs, with `ignoreUnknownKeys = false`.
 
@@ -24,5 +24,6 @@ fixtures/
   stats.json             DashboardStats
 ```
 
-These are demo values, not seed data for the database. When the endpoints exist,
-the same shapes come from HTTP and the fixtures are deleted.
+These are test values, not seed data for the database. The live API is the source
+of truth; the fixtures stay as the strict decode and relational-invariant gate for
+the Kotlin models.
