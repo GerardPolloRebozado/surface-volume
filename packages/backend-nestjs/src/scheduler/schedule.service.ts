@@ -1,6 +1,8 @@
+import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Cron, SchedulerRegistry } from '@nestjs/schedule';
+import { CronJob, validateCronExpression } from 'cron';
 import { InjectQueue } from '@nestjs/bullmq';
-import { Injectable, Logger } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
 import { Queue } from 'bullmq';
 import { PrismaService } from '../prisma/prisma.service';
 import { JOBS, QUEUE } from '../queue/queue.constants';
@@ -8,20 +10,61 @@ import { pollJobId } from '../queue/job-ids';
 import { WorkflowQueue } from '../queue/workflow.queue';
 import { nextRunAt } from './next-run';
 
+const DEFAULT_CLAIM_CRON = '*/15 * * * *';
+const DEFAULT_CLAIM_BATCH = 100;
+const CLAIM_JOB_NAME = 'poll-claim';
+
 interface ClaimedTrigger {
   id: string;
   next_run_at: Date;
 }
 
+export function pollClaimSettings(rawCron?: string, rawBatch?: string): {
+  cron: string;
+  batch: number;
+} {
+  const cron =
+    rawCron && validateCronExpression(rawCron).valid
+      ? rawCron
+      : DEFAULT_CLAIM_CRON;
+  const parsed = rawBatch === undefined ? NaN : Number(rawBatch);
+  const batch = Number.isInteger(parsed) && parsed > 0
+    ? parsed
+    : DEFAULT_CLAIM_BATCH;
+  return { cron, batch };
+}
+
 @Injectable()
-export class ScheduleService {
+export class ScheduleService implements OnModuleInit {
   private isPolling = false;
   private readonly logger = new Logger(ScheduleService.name);
+  private readonly claimCron: string;
+  private readonly claimBatch: number;
+
   constructor(
     @InjectQueue(QUEUE) private readonly workflowQueue: Queue,
     private readonly prisma: PrismaService,
     private readonly producer: WorkflowQueue,
-  ) {}
+    private readonly config: ConfigService,
+    @Optional() private readonly registry?: SchedulerRegistry,
+  ) {
+    const settings = pollClaimSettings(
+      this.config.get<string>('POLL_CLAIM_CRON'),
+      this.config.get<string>('POLL_CLAIM_BATCH'),
+    );
+    this.claimCron = settings.cron;
+    this.claimBatch = settings.batch;
+  }
+
+  onModuleInit(): void {
+    if (!this.registry) return;
+    const job = new CronJob(this.claimCron, () => void this.triggersToQueue());
+    this.registry.addCronJob(CLAIM_JOB_NAME, job as never);
+    job.start();
+    this.logger.log(
+      `Polling claim tick: ${this.claimCron}, batch ${this.claimBatch}`,
+    );
+  }
 
   @Cron('* * * * *')
   async triggersToSchedule() {
@@ -42,7 +85,6 @@ export class ScheduleService {
     }
   }
 
-  @Cron('*/15 * * * *')
   async triggersToQueue() {
     if (this.isPolling) return;
     this.isPolling = true;
@@ -57,7 +99,7 @@ export class ScheduleService {
               AND next_run_at <= NOW()
               AND enabled = true
             ORDER BY next_run_at ASC
-            LIMIT 100
+            LIMIT ${this.claimBatch}
             FOR UPDATE SKIP LOCKED
           )
           UPDATE workflow_triggers AS t
