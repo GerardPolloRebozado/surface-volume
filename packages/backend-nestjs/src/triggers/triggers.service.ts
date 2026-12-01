@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Span } from '@opentelemetry/api';
 import { randomUUID } from 'node:crypto';
 import { findTrigger } from '../apps';
 import { PlanEgressService } from '../connections/plan-egress';
@@ -43,11 +44,15 @@ export class TriggersService {
     return withSpan(
       'TriggersService.claim',
       { 'trigger.id': triggerId, 'trigger.due_at': dueAt },
-      () => this.claimInner(triggerId, dueAt),
+      (span) => this.claimInner(triggerId, dueAt, span),
     );
   }
 
-  private async claimInner(triggerId: string, dueAt: string): Promise<PollClaim> {
+  private async claimInner(
+    triggerId: string,
+    dueAt: string,
+    span: Span,
+  ): Promise<PollClaim> {
     const trigger = await this.prisma.workflowTrigger.findUnique({
       where: { id: triggerId },
     });
@@ -83,17 +88,14 @@ export class TriggersService {
       inputs: trigger.inputs as Record<string, unknown>,
     });
 
+    span.setAttributes({
+      'trigger.app_id': trigger.appId,
+      'trigger.key': trigger.triggerKey,
+    });
+
     if (polling.plan) {
       try {
-        const plan = await withSpan(
-          'TriggersService.plan',
-          {
-            'trigger.id': trigger.id,
-            'trigger.app_id': trigger.appId,
-            'trigger.key': trigger.triggerKey,
-          },
-          () => polling.plan(context),
-        );
+        const plan = await polling.plan(context);
         await this.planEgress.assertPlan(plan, {
           targetType: 'workflow_trigger',
           targetId: trigger.id,
@@ -128,7 +130,7 @@ export class TriggersService {
     return withSpan(
       'TriggersService.submit',
       { 'trigger.id': triggerId, 'trigger.due_at': dueAt },
-      () => this.submitInner(triggerId, dueAt, body),
+      (span) => this.submitInner(triggerId, dueAt, body, span),
     );
   }
 
@@ -136,6 +138,7 @@ export class TriggersService {
     triggerId: string,
     dueAt: string,
     body: PollSubmit,
+    span: Span,
   ): Promise<PollOutcome> {
     const trigger = await this.prisma.workflowTrigger.findUnique({
       where: { id: triggerId },
@@ -165,20 +168,14 @@ export class TriggersService {
       inputs: trigger.inputs as Record<string, unknown>,
     });
 
+    span.setAttributes({
+      'trigger.app_id': trigger.appId,
+      'trigger.key': trigger.triggerKey,
+    });
+
     try {
-      const events = await withSpan(
-        'TriggersService.evaluate',
-        {
-          'trigger.id': trigger.id,
-          'trigger.app_id': trigger.appId,
-          'trigger.key': trigger.triggerKey,
-        },
-        async (span) => {
-          const events = await polling.map(body.outputs ?? {}, context);
-          span.setAttribute('events.count', events.length);
-          return events;
-        },
-      );
+      const events = await polling.map(body.outputs ?? {}, context);
+      span.setAttribute('events.count', events.length);
       return await this.finish(trigger, events);
     } catch (error) {
       return this.fail(trigger, error, dueAt);

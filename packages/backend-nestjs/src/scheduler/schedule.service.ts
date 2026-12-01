@@ -5,7 +5,6 @@ import { CronJob, validateCronExpression } from 'cron';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { PrismaService } from '../prisma/prisma.service';
-import { traceCarrier } from '../telemetry/propagation';
 import { withSpan } from '../telemetry/tracing';
 import { JOBS, QUEUE } from '../queue/queue.constants';
 import { pollJobId } from '../queue/job-ids';
@@ -92,39 +91,37 @@ export class ScheduleService implements OnModuleInit {
     this.isPolling = true;
 
     try {
+      const claimed = await this.prisma.$transaction((tx) =>
+        tx.$queryRaw<ClaimedTrigger[]>`
+          WITH due AS (
+            SELECT id, next_run_at
+            FROM workflow_triggers
+            WHERE next_run_at IS NOT NULL
+              AND next_run_at <= NOW()
+              AND enabled = true
+            ORDER BY next_run_at ASC
+            LIMIT ${this.claimBatch}
+            FOR UPDATE SKIP LOCKED
+          )
+          UPDATE workflow_triggers AS t
+          SET next_run_at = NULL
+          FROM due
+          WHERE t.id = due.id
+          RETURNING t.id, due.next_run_at;
+        `,
+      );
+
+      if (claimed.length === 0) return;
+
       await withSpan(
         'ScheduleService.triggersToQueue',
-        { 'claim.batch': this.claimBatch },
-        async (span) => {
-          const claimed = await this.prisma.$transaction((tx) =>
-            tx.$queryRaw<ClaimedTrigger[]>`
-              WITH due AS (
-                SELECT id, next_run_at
-                FROM workflow_triggers
-                WHERE next_run_at IS NOT NULL
-                  AND next_run_at <= NOW()
-                  AND enabled = true
-                ORDER BY next_run_at ASC
-                LIMIT ${this.claimBatch}
-                FOR UPDATE SKIP LOCKED
-              )
-              UPDATE workflow_triggers AS t
-              SET next_run_at = NULL
-              FROM due
-              WHERE t.id = due.id
-              RETURNING t.id, due.next_run_at;
-            `,
-          );
-          span.setAttribute('claim.count', claimed.length);
-
-          if (claimed.length === 0) return;
-
+        { 'claim.batch': this.claimBatch, 'claim.count': claimed.length },
+        async () => {
           const jobs = claimed.map((trigger) => ({
             name: JOBS.poll,
             data: {
               triggerId: trigger.id,
               dueAt: trigger.next_run_at.toISOString(),
-              trace: traceCarrier(),
             },
             opts: {
               jobId: pollJobId(trigger.id, trigger.next_run_at),
