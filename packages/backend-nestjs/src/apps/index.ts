@@ -17,8 +17,18 @@ export const apps: AppDefinition[] = [
   mastodonApp,
 ];
 
+export interface ConnectorLookup {
+  get(appId: string): AppDefinition | undefined;
+}
+
+let customLookup: ConnectorLookup | undefined;
+
+export function setCustomConnectorLookup(lookup: ConnectorLookup): void {
+  customLookup = lookup;
+}
+
 export function findApp(appId: string): AppDefinition | undefined {
-  return apps.find((app) => app.id === appId);
+  return apps.find((app) => app.id === appId) ?? customLookup?.get(appId);
 }
 
 export function findTrigger(
