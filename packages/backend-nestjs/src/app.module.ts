@@ -21,13 +21,15 @@ import { QueueModule } from './queue/queue.module';
 import { WorkflowsModule } from './workflow/workflows.module';
 import { AppsModule } from './apps/apps.module';
 import { ConnectionsModule } from './connections/connections.module';
+import { CustomConnectorsModule } from './custom-connectors/custom-connectors.module';
 import { InternalModule } from './internal/internal.module';
 import { HooksModule } from './hooks/hooks.module';
 import { TelemetryModule } from './telemetry/telemetry.module';
 import { HealthModule } from './health/health.module';
 import { bullmqTelemetry } from './queue/queue.telemetry';
 
-const crons = process.env.DISABLE_CRONS === '1' ? [] : [ScheduleModule.forRoot()];
+const crons =
+  process.env.DISABLE_CRONS === '1' ? [] : [ScheduleModule.forRoot()];
 
 @Module({
   imports: [
@@ -72,6 +74,7 @@ const crons = process.env.DISABLE_CRONS === '1' ? [] : [ScheduleModule.forRoot()
     QueueModule,
     AppsModule,
     ConnectionsModule,
+    CustomConnectorsModule,
     WorkflowsModule,
     InternalModule,
     HooksModule,
