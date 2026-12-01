@@ -14,6 +14,17 @@ const STARRED_QUERY = 'is:starred';
 export const STARRED_PAGE_SIZE = 500;
 export const STARRED_MAX_PAGES = 5;
 
+function listedStarredIds(
+  outputs: Record<string, unknown>,
+  messages: Parameters<typeof toEmailEvent>[0][],
+): string[] {
+  const fromList = Array.isArray(outputs.ids)
+    ? outputs.ids.filter((id): id is string => typeof id === 'string')
+    : [];
+  if (fromList.length > 0) return fromList;
+  return messages.map((message) => message.id);
+}
+
 export const newStarredEmail: PollingTrigger = {
   key: 'new_starred_email',
   name: 'New starred email',
@@ -85,24 +96,33 @@ export const newStarredEmail: PollingTrigger = {
     outputs: Record<string, unknown>,
     ctx: RunContext,
   ): Promise<TriggerEvent[]> {
-    const messages = Array.isArray(outputs.messages)
+    const token = getAccessToken(ctx);
+    const fetched = Array.isArray(outputs.messages)
       ? (outputs.messages as Parameters<typeof toEmailEvent>[0][])
       : [];
+    const byId = new Map(fetched.map((message) => [message.id, message]));
+    const listedIds = listedStarredIds(outputs, fetched);
     const stored = await ctx.store.get<string[]>(STARRED_KEY);
-    const ids = messages.map((message) => message.id);
 
     if (stored === undefined) {
-      await ctx.store.set(STARRED_KEY, ids);
+      await ctx.store.set(STARRED_KEY, listedIds);
       return [];
     }
 
     const known = new Set(stored);
-    const events = messages
-      .filter((message) => !known.has(message.id))
+    const freshIds = listedIds.filter((id) => !known.has(id));
+    for (const id of freshIds) {
+      if (!byId.has(id)) {
+        byId.set(id, await getMessage(token, id));
+      }
+    }
+    const events = freshIds
+      .map((id) => byId.get(id))
+      .filter((message): message is Parameters<typeof toEmailEvent>[0] => !!message)
       .map(toEmailEvent)
       .sort((a, b) => a.occurredAt!.localeCompare(b.occurredAt!));
 
-    await ctx.store.set(STARRED_KEY, [...new Set([...stored, ...ids])]);
+    await ctx.store.set(STARRED_KEY, [...new Set([...stored, ...listedIds])]);
     return events;
   },
 

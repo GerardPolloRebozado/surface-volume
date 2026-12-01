@@ -138,6 +138,27 @@ describe('new_starred_email', () => {
     expect(store.data.get('starred')).toEqual(['b']);
   });
 
+  it('map() seeds from plan list ids when message bodies are missing', async () => {
+    const store = new MemoryStore();
+    const ctx = makeCtx(store);
+    await expect(
+      trigger.map!({ ids: ['a', 'b'], messages: [] }, ctx),
+    ).resolves.toEqual([]);
+    expect(store.data.get('starred')).toEqual(['a', 'b']);
+  });
+
+  it('map() fires for new ids and fetches bodies when the plan skipped them', async () => {
+    const store = new MemoryStore();
+    store.data.set('starred', ['a']);
+    const ctx = makeCtx(store);
+    starred.unshift({ id: 'new', internalDate: T0 });
+
+    const events = await trigger.map!({ ids: ['a', 'new'] }, ctx);
+    expect(events.map((e) => e.id)).toEqual(['new']);
+    expect(gmail.getCalls).toEqual(['new']);
+    expect(store.data.get('starred')).toEqual(['a', 'new']);
+  });
+
   it('test() returns up to 3 starred emails without touching the store', async () => {
     starred.push(
       { id: 'c', internalDate: T0 - 30 },
