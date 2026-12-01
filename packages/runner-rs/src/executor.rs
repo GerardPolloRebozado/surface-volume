@@ -4,6 +4,9 @@ use reqwest::{Client, Method, StatusCode};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
+use std::net::IpAddr;
+use std::time::Duration;
+use tokio::time::timeout;
 use tracing::Instrument;
 
 use crate::redaction;
@@ -191,6 +194,10 @@ async fn execute_one_inner(
         request = request.json(&resolve_value(body, values));
     }
 
+    if let Some(error) = check_egress(&url, call_is_retryable(call)).await {
+        return Ok((Value::Null, Some(error)));
+    }
+
     let response = match request.send().await {
         Ok(response) => response,
         Err(error) if !call_is_retryable(call) => {
@@ -312,6 +319,108 @@ fn call_is_retryable(call: &PlanCall) -> bool {
     call.retryable.unwrap_or(true)
 }
 
+fn is_private_ip(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => {
+            let octets = v4.octets();
+            octets[0] == 0
+                || octets[0] == 10
+                || octets[0] == 127
+                || (octets[0] == 169 && octets[1] == 254)
+                || (octets[0] == 172 && (16..=31).contains(&octets[1]))
+                || (octets[0] == 192 && octets[1] == 168)
+                || (octets[0] == 100 && (64..=127).contains(&octets[1]))
+                || octets[0] == 224
+                || octets[0] == 255
+        }
+        IpAddr::V6(v6) => {
+            if v6.is_loopback()
+                || v6.is_unique_local()
+                || v6.is_unicast_link_local()
+                || v6.is_multicast()
+                || v6.is_unspecified()
+            {
+                return true;
+            }
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return is_private_ip(IpAddr::V4(v4));
+            }
+            false
+        }
+    }
+}
+
+async fn check_egress(url: &str, retryable: bool) -> Option<CallError> {
+    let parsed = match reqwest::Url::parse(url) {
+        Ok(url) => url,
+        Err(_) => {
+            return Some(CallError {
+                kind: "fatal",
+                message: "invalid request URL".to_string(),
+                retry_after_ms: None,
+            });
+        }
+    };
+
+    let host = match parsed.host_str() {
+        Some(host) if !host.is_empty() => host,
+        _ => {
+            return Some(CallError {
+                kind: "fatal",
+                message: "request URL has no host".to_string(),
+                retry_after_ms: None,
+            });
+        }
+    };
+
+    if host.eq_ignore_ascii_case("localhost") {
+        return Some(CallError {
+            kind: "fatal",
+            message: "localhost is not allowed".to_string(),
+            retry_after_ms: None,
+        });
+    }
+
+    if let Ok(ip) = host.parse::<IpAddr>() {
+        if is_private_ip(ip) {
+            return Some(CallError {
+                kind: "fatal",
+                message: format!("private address is not allowed: {}", ip),
+                retry_after_ms: None,
+            });
+        }
+        return None;
+    }
+
+    let port = parsed.port_or_known_default().unwrap_or(80);
+    let address = format!("{}:{}", host, port);
+    let lookup = timeout(Duration::from_secs(5), tokio::net::lookup_host(&address)).await;
+    match lookup {
+        Ok(Ok(addrs)) => {
+            for addr in addrs {
+                if is_private_ip(addr.ip()) {
+                    return Some(CallError {
+                        kind: "fatal",
+                        message: format!("{} resolves to a private address", host),
+                        retry_after_ms: None,
+                    });
+                }
+            }
+            None
+        }
+        Ok(Err(_)) => Some(CallError {
+            kind: if retryable { "retryable" } else { "fatal" },
+            message: format!("could not resolve {}", host),
+            retry_after_ms: None,
+        }),
+        Err(_) => Some(CallError {
+            kind: if retryable { "retryable" } else { "fatal" },
+            message: format!("DNS lookup for {} timed out", host),
+            retry_after_ms: None,
+        }),
+    }
+}
+
 fn fatal_transport(message: String) -> CallError {
     CallError { kind: "fatal", message, retry_after_ms: None }
 }
@@ -383,6 +492,15 @@ mod tests {
     fn caps_response_size() {
         assert!(!response_too_large(100, 200));
         assert!(response_too_large(201, 200));
+    }
+
+    #[test]
+    fn blocks_private_addresses() {
+        assert!(is_private_ip("127.0.0.1".parse().unwrap()));
+        assert!(is_private_ip("10.0.0.1".parse().unwrap()));
+        assert!(is_private_ip("169.254.169.254".parse().unwrap()));
+        assert!(is_private_ip("::1".parse().unwrap()));
+        assert!(!is_private_ip("8.8.8.8".parse().unwrap()));
     }
 
     #[test]
