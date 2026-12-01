@@ -196,6 +196,22 @@ The script:
 2. Generates the Kotlin Multiplatform client (library=multiplatform, Ktor-based) -> packages/api-client-kt/
 3. Generates the TypeScript/Axios client -> packages/api-client-ts/
 
+### OpenAPI contract checks
+
+The served OpenAPI document is the contract for web/mobile clients. CI fails if
+an MVP route is missing or the served document cannot be generated.
+
+```bash
+# Check MVP routes against the served OpenAPI document
+pnpm --filter backend-nestjs run test:openapi
+
+# Regenerate TypeScript and Kotlin clients from the served spec
+pnpm generate:api-client
+```
+
+When a client starts calling a new endpoint, add it to `MVP_ROUTES` in
+`packages/backend-nestjs/test/openapi.e2e-spec.ts`.
+
 ### Kotlin client usage (KMP)
 
 ```kotlin
