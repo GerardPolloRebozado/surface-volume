@@ -4,12 +4,14 @@ import type {
   TriggerDefinition,
 } from '../workflow';
 import { discordApp } from './discord/discord.app';
+import { driveApp } from './drive/drive.app';
 import { gmailApp } from './gmail/gmail.app';
 import { httpApp } from './http/http.app';
 import { mastodonApp } from './mastodon/mastodon.app';
 
 export const apps: AppDefinition[] = [
   discordApp,
+  driveApp,
   gmailApp,
   httpApp,
   mastodonApp,
