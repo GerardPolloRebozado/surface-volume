@@ -10,7 +10,8 @@ surface-volume-monorepo/
 │   ├── web/                # Astro SSR web app (React islands + Tailwind)
 │   ├── frontend-kmp/       # Kotlin Multiplatform (Android, desktop, iOS)
 │   │   └── core/           # API DTOs and business rules shared by both UIs
-│   └── api-client/         # Generated Kotlin client from OpenAPI spec
+│   ├── api-client-kt/      # Generated Kotlin client (gitignored)
+│   └── api-client-ts/      # Generated TypeScript client (gitignored)
 ├── scripts/
 │   └── generate-api-client.sh   # OpenAPI Generator → Kotlin client
 ├── docs/adr/               # Architecture Decision Records
@@ -18,7 +19,8 @@ surface-volume-monorepo/
 ├── spikes/                 # Timeboxed technology spikes
 └── .github/
     └── workflows/
-        └── generate-api-client.yml   # CI: regenerate client on spec change
+        ├── magic_action.yml          # PR CI: lint, tests, build, OpenAPI, APK
+        └── mirror.yml                # Repository mirror
 ```
 
 ---
@@ -194,6 +196,22 @@ The script:
 2. Generates the Kotlin Multiplatform client (library=multiplatform, Ktor-based) -> packages/api-client-kt/
 3. Generates the TypeScript/Axios client -> packages/api-client-ts/
 
+### OpenAPI contract checks
+
+The served OpenAPI document is the contract for web/mobile clients. CI fails if
+an MVP route is missing or the served document cannot be generated.
+
+```bash
+# Check MVP routes against the served OpenAPI document
+pnpm --filter backend-nestjs run test:openapi
+
+# Regenerate TypeScript and Kotlin clients from the served spec
+pnpm generate:api-client
+```
+
+When a client starts calling a new endpoint, add it to `MVP_ROUTES` in
+`packages/backend-nestjs/test/openapi.e2e-spec.ts`.
+
 ### Kotlin client usage (KMP)
 
 ```kotlin
@@ -258,6 +276,12 @@ Three dashboards are provisioned automatically under the **Surface Volume**
 folder: *Service overview*, *Queue and workflows*, and *Runner fleet*. Alert
 rules are provisioned into Grafana Alerting (in-app only; no notification channel
 is configured).
+
+Telemetry is kept for 30 days. Prometheus stores compressed TSDB blocks with
+`--storage.tsdb.retention.time=30d`; Loki compacts chunks every 10 minutes and
+deletes data older than 30 days with a 2-hour delete delay; Tempo's backend
+worker drops blocks older than 30 days. Grafana's own database holds dashboards
+and alert rules, not telemetry.
 
 The backend preloads the OTel SDK via `NODE_OPTIONS --require
 ./dist/telemetry/instrumentation.js` (see `packages/backend-nestjs/entrypoint.sh`).
@@ -329,7 +353,10 @@ decrypted.
 
 ## Documentation
 
-- `docs/adr/` — Architecture Decision Records (10 ADRs)
+- `HOWTOCONTRIBUTE.md` — Add a service, action or trigger
+- `docs/adr/` — Architecture Decision Records
+- `docs/evidence/` — Acceptance evidence for additional features
+- `docs/FEATURE-STATUS.md` — What is actually implemented, with source links and known gaps
 - `decision/RECOMMENDATION.md` — Stack selection rationale
 - `docs/STACK-DECISION.md` — Full stack decision document
 - `spikes/` — Technology spikes and comparisons

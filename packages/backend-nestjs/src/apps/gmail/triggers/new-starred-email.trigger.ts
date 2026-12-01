@@ -4,11 +4,7 @@ import type {
   RunContext,
   TriggerEvent,
 } from '../../../workflow';
-import {
-  getAccessToken,
-  getMessage,
-  listAllMessageIds,
-} from '../gmail.client';
+import { getAccessToken, getMessage, listAllMessageIds } from '../gmail.client';
 import { emailOutputFields, emailSample } from '../gmail.outputs';
 import { toEmailEvent } from '../gmail.parse';
 
@@ -119,11 +115,14 @@ export const newStarredEmail: PollingTrigger = {
     const body = (await response.json()) as { messages?: { id: string }[] };
     const events: TriggerEvent[] = [];
     for (const item of body.messages ?? []) {
-      const message = await fetch(
-        `${BASE}/messages/${item.id}?format=full`,
-        { headers: { Authorization: `Bearer ${token}` } },
+      const message = await fetch(`${BASE}/messages/${item.id}?format=full`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      events.push(
+        toEmailEvent(
+          (await message.json()) as Parameters<typeof toEmailEvent>[0],
+        ),
       );
-      events.push(toEmailEvent((await message.json()) as Parameters<typeof toEmailEvent>[0]));
     }
     return events;
   },

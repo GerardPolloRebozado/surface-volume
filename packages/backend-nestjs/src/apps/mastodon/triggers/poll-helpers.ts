@@ -1,4 +1,11 @@
-import type { InputField, OutputField, PollingPlan, PollingTrigger, RunContext, TriggerEvent } from '../../../workflow';
+import type {
+  InputField,
+  OutputField,
+  PollingPlan,
+  PollingTrigger,
+  RunContext,
+  TriggerEvent,
+} from '../../../workflow';
 import { contextCredential } from '../mastodon.client';
 
 export interface MastodonPollConfig {
@@ -38,7 +45,10 @@ function newest(items: Record<string, unknown>[]): string | undefined {
   return sorted.at(-1);
 }
 
-function newerThan(items: Record<string, unknown>[], cursor: string): Record<string, unknown>[] {
+function newerThan(
+  items: Record<string, unknown>[],
+  cursor: string,
+): Record<string, unknown>[] {
   return items.filter((item) => {
     const id = idOf(item);
     if (!id) return false;
@@ -50,7 +60,9 @@ function newerThan(items: Record<string, unknown>[], cursor: string): Record<str
   });
 }
 
-export function mastodonPollingTrigger(config: MastodonPollConfig): PollingTrigger {
+export function mastodonPollingTrigger(
+  config: MastodonPollConfig,
+): PollingTrigger {
   return {
     key: config.key,
     name: config.name,
@@ -84,7 +96,10 @@ export function mastodonPollingTrigger(config: MastodonPollConfig): PollingTrigg
       };
     },
 
-    async map(outputs: Record<string, unknown>, ctx: RunContext): Promise<TriggerEvent[]> {
+    async map(
+      outputs: Record<string, unknown>,
+      ctx: RunContext,
+    ): Promise<TriggerEvent[]> {
       const items = asList(outputs);
       const latest = newest(items);
       const previous = await ctx.store.get<string>(config.cursorKey);

@@ -11,7 +11,10 @@ export function encryptJson(key: Buffer, value: unknown): Buffer {
   return Buffer.concat([iv, cipher.getAuthTag(), payload]);
 }
 
-export function decryptJson(key: Buffer, blob: Uint8Array): Record<string, unknown> {
+export function decryptJson(
+  key: Buffer,
+  blob: Uint8Array,
+): Record<string, unknown> {
   const data = Buffer.from(blob);
   const decipher = createDecipheriv('aes-256-gcm', key, data.subarray(0, 12));
   decipher.setAuthTag(data.subarray(12, 28));

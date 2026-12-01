@@ -1,10 +1,6 @@
 import type { ActionDefinition } from '../../../workflow';
 import { ActionError } from '../../../workflow';
-import {
-  contextCredential,
-  idempotencyKey,
-  request,
-} from '../mastodon.client';
+import { contextCredential, idempotencyKey, request } from '../mastodon.client';
 import { statusOutputFields, statusSample } from '../mastodon.outputs';
 
 export function stringValue(value: unknown): string {
@@ -20,7 +16,13 @@ type Ctx = {
 
 function planFor(
   ctx: Ctx,
-  call: { id: string; method: 'POST' | 'DELETE'; path: string; body?: Record<string, unknown>; outputs: Record<string, string> },
+  call: {
+    id: string;
+    method: 'POST' | 'DELETE';
+    path: string;
+    body?: Record<string, unknown>;
+    outputs: Record<string, string>;
+  },
 ) {
   const credential = contextCredential(ctx as never);
   return {
@@ -41,7 +43,12 @@ function planFor(
   };
 }
 
-async function runCall(ctx: Ctx, path: string, method: 'POST' | 'DELETE', body?: Record<string, unknown>): Promise<Record<string, unknown>> {
+async function runCall(
+  ctx: Ctx,
+  path: string,
+  method: 'POST' | 'DELETE',
+  body?: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
   const credential = contextCredential(ctx as never);
   return request<Record<string, unknown>>(credential, path, {
     method,
@@ -81,7 +88,11 @@ function statusAction(
       });
     },
     run(ctx) {
-      return runCall(ctx, `/api/v1/statuses/${encodeURIComponent(stringValue(ctx.inputs.id))}${suffix}`, method);
+      return runCall(
+        ctx,
+        `/api/v1/statuses/${encodeURIComponent(stringValue(ctx.inputs.id))}${suffix}`,
+        method,
+      );
     },
   };
 }
@@ -139,7 +150,8 @@ export const postPoll: ActionDefinition = {
       label: 'Options',
       type: 'string',
       required: true,
-      helpText: 'Separate options with commas. Between 2 and 4 options are allowed.',
+      helpText:
+        'Separate options with commas. Between 2 and 4 options are allowed.',
     },
     {
       key: 'expiresIn',
@@ -159,13 +171,15 @@ export const postPoll: ActionDefinition = {
       .map((item) => item.trim())
       .filter(Boolean)
       .slice(0, 4);
-    if (options.length < 2) throw new ActionError('A poll needs at least two options', 'fatal');
+    if (options.length < 2)
+      throw new ActionError('A poll needs at least two options', 'fatal');
 
     const poll: Record<string, unknown> = {
       options,
       expires_in: Number(ctx.inputs.expiresIn) || 86400,
     };
-    if (ctx.inputs.multiple === true || ctx.inputs.multiple === 'true') poll.multiple = true;
+    if (ctx.inputs.multiple === true || ctx.inputs.multiple === 'true')
+      poll.multiple = true;
 
     const credential = contextCredential(ctx as never);
     return {
@@ -192,12 +206,14 @@ export const postPoll: ActionDefinition = {
       .map((item) => item.trim())
       .filter(Boolean)
       .slice(0, 4);
-    if (options.length < 2) throw new ActionError('A poll needs at least two options', 'fatal');
+    if (options.length < 2)
+      throw new ActionError('A poll needs at least two options', 'fatal');
     const poll: Record<string, unknown> = {
       options,
       expires_in: Number(ctx.inputs.expiresIn) || 86400,
     };
-    if (ctx.inputs.multiple === true || ctx.inputs.multiple === 'true') poll.multiple = true;
+    if (ctx.inputs.multiple === true || ctx.inputs.multiple === 'true')
+      poll.multiple = true;
     const credential = contextCredential(ctx as never);
     return request<Record<string, unknown>>(credential, '/api/v1/statuses', {
       method: 'POST',

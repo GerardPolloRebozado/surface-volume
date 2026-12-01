@@ -65,6 +65,7 @@ services:
     environment:
       REDIS_URL: redis://redis:6379
       API_BASE_URL: http://backend:8080
+      RUNNER_CONCURRENCY: ${RUNNER_CONCURRENCY:-4}
       OTEL_SERVICE_NAME: runner
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf

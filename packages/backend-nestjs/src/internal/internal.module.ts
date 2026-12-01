@@ -9,7 +9,13 @@ import { InternalGuard } from './internal.guard';
 import { StepRunnerService } from './step-runner.service';
 
 @Module({
-  imports: [WorkflowsModule, UsersModule, QueueModule, TriggersModule, ConnectionsModule],
+  imports: [
+    WorkflowsModule,
+    UsersModule,
+    QueueModule,
+    TriggersModule,
+    ConnectionsModule,
+  ],
   controllers: [InternalController],
   providers: [InternalGuard, StepRunnerService],
   exports: [InternalGuard],

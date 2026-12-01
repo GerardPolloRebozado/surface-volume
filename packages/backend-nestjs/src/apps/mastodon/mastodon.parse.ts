@@ -4,10 +4,14 @@ import type { MastodonNotification } from './mastodon.client';
 export const NOTIFICATION_CURSOR = 'notifications:seen';
 
 export function notificationId(item: MastodonNotification): string | undefined {
-  return typeof item?.id === 'string' && item.id.length > 0 ? item.id : undefined;
+  return typeof item?.id === 'string' && item.id.length > 0
+    ? item.id
+    : undefined;
 }
 
-export function latestNotificationId(items: MastodonNotification[]): string | undefined {
+export function latestNotificationId(
+  items: MastodonNotification[],
+): string | undefined {
   const ids = items
     .map(notificationId)
     .filter((id): id is string => id !== undefined)

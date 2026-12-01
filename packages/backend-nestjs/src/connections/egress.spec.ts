@@ -6,7 +6,9 @@ describe('instance URL validation', () => {
   });
 
   it('accepts a public https instance', () => {
-    expect(assertSafeBaseUrl('https://mastodon.social/')).toBe('https://mastodon.social');
+    expect(assertSafeBaseUrl('https://mastodon.social/')).toBe(
+      'https://mastodon.social',
+    );
   });
 
   it('rejects plain http and local addresses', () => {
@@ -18,6 +20,8 @@ describe('instance URL validation', () => {
 
   it('allows a local mock when explicitly enabled', () => {
     process.env.ALLOW_PRIVATE_EGRESS = '1';
-    expect(assertSafeBaseUrl('http://127.0.0.1:9091')).toBe('http://127.0.0.1:9091');
+    expect(assertSafeBaseUrl('http://127.0.0.1:9091')).toBe(
+      'http://127.0.0.1:9091',
+    );
   });
 });

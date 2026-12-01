@@ -1,7 +1,22 @@
-import type { PollingPlan, PollingTrigger, RunContext, TriggerEvent } from '../../../workflow';
-import { contextCredential, listNotifications, type MastodonNotification } from '../mastodon.client';
-import { latestNotificationId, NOTIFICATION_CURSOR, toNotificationEvent } from '../mastodon.parse';
-import { notificationOutputFields, notificationSample } from '../mastodon.outputs';
+import type {
+  PollingPlan,
+  PollingTrigger,
+  RunContext,
+  TriggerEvent,
+} from '../../../workflow';
+import {
+  contextCredential,
+  type MastodonNotification,
+} from '../mastodon.client';
+import {
+  latestNotificationId,
+  NOTIFICATION_CURSOR,
+  toNotificationEvent,
+} from '../mastodon.parse';
+import {
+  notificationOutputFields,
+  notificationSample,
+} from '../mastodon.outputs';
 
 const TYPES = [
   { value: 'mention', label: 'Mentions' },
@@ -15,7 +30,11 @@ const LIMIT = 80;
 
 function selectedTypes(ctx: RunContext): string[] {
   const raw = ctx.inputs?.types;
-  const values = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',') : [];
+  const values = Array.isArray(raw)
+    ? raw
+    : typeof raw === 'string'
+      ? raw.split(',')
+      : [];
   const allowed = new Set(TYPES.map((item) => item.value));
   const selected = values
     .map((value) => String(value).trim())
@@ -28,7 +47,10 @@ function asList(outputs: Record<string, unknown>): MastodonNotification[] {
   return Array.isArray(value) ? (value as MastodonNotification[]) : [];
 }
 
-function newerThan(items: MastodonNotification[], cursor: string): MastodonNotification[] {
+function newerThan(
+  items: MastodonNotification[],
+  cursor: string,
+): MastodonNotification[] {
   return items.filter((item) => {
     try {
       return BigInt(item.id) > BigInt(cursor);
@@ -81,7 +103,10 @@ export const newNotificationTrigger: PollingTrigger = {
     };
   },
 
-  async map(outputs: Record<string, unknown>, ctx: RunContext): Promise<TriggerEvent[]> {
+  async map(
+    outputs: Record<string, unknown>,
+    ctx: RunContext,
+  ): Promise<TriggerEvent[]> {
     const items = asList(outputs);
     const latest = latestNotificationId(items);
     const previous = await ctx.store.get<string>(NOTIFICATION_CURSOR);

@@ -1,0 +1,15 @@
+.git
+.github
+.env
+.env.*
+**/.env
+**/.env.*
+**/node_modules
+**/dist
+**/.astro
+**/coverage
+**/target
+**/*.log
+docs
+deploy
+scripts

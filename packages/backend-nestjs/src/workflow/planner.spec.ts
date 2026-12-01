@@ -47,7 +47,10 @@ describe('filter and branch', () => {
         id: 'b1',
         type: 'branch',
         paths: [
-          { name: 'yes', conditions: [[{ left: 'a1.count', op: 'gt', right: '2' }]] },
+          {
+            name: 'yes',
+            conditions: [[{ left: 'a1.count', op: 'gt', right: '2' }]],
+          },
           { name: 'no', conditions: [[]] },
         ],
       },

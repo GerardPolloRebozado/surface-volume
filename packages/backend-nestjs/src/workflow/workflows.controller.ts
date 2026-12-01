@@ -19,11 +19,7 @@ import {
 } from '@nestjs/swagger';
 import { WorkflowCrudService } from './workflow-crud.service';
 import { WorkflowListItemDto, WorkflowSummaryDto } from './workflow-list.dto';
-import {
-  CreateWorkflowDto,
-  RunNowDto,
-  SaveWorkflowDto,
-} from './workflows.dto';
+import { CreateWorkflowDto, RunNowDto, SaveWorkflowDto } from './workflows.dto';
 
 @ApiTags('workflows')
 @Controller('workflows')
@@ -51,10 +47,7 @@ export class WorkflowsController {
   @ApiOperation({ summary: 'Read a workflow definition' })
   @ApiOkResponse({ type: WorkflowSummaryDto })
   @ApiNotFoundResponse()
-  async get(
-    @CurrentUser() user: { id: string },
-    @Param('id') id: string,
-  ) {
+  async get(@CurrentUser() user: { id: string }, @Param('id') id: string) {
     return this.workflows.get(user.id, id);
   }
 
@@ -67,17 +60,20 @@ export class WorkflowsController {
     @Param('id') id: string,
     @Body() body: SaveWorkflowDto,
   ) {
-    return this.workflows.save(user.id, id, body.name, body.description, body.definition);
+    return this.workflows.save(
+      user.id,
+      id,
+      body.name,
+      body.description,
+      body.definition,
+    );
   }
 
   @Post(':id/enable')
   @ApiOperation({ summary: 'Activate the saved version' })
   @ApiOkResponse({ type: WorkflowSummaryDto })
   @ApiNotFoundResponse()
-  async enable(
-    @CurrentUser() user: { id: string },
-    @Param('id') id: string,
-  ) {
+  async enable(@CurrentUser() user: { id: string }, @Param('id') id: string) {
     return this.workflows.enable(user.id, id);
   }
 
@@ -85,10 +81,7 @@ export class WorkflowsController {
   @ApiOperation({ summary: 'Stop the workflow trigger' })
   @ApiOkResponse({ type: WorkflowSummaryDto })
   @ApiNotFoundResponse()
-  async disable(
-    @CurrentUser() user: { id: string },
-    @Param('id') id: string,
-  ) {
+  async disable(@CurrentUser() user: { id: string }, @Param('id') id: string) {
     return this.workflows.disable(user.id, id);
   }
 

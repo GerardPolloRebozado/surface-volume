@@ -13,7 +13,7 @@ Appends tracks to one of the user's playlists.
   - `playlist_id` (select, required, `dynamicChoices` = the user's playlists, from `GET /me/playlists`)
   - `track_uris` (string, `list: true`, required): Spotify track URIs, usually mapped from `new_artist_release`
 - **Outputs:** `playlist_id`, `snapshot_id`
-- **How:** `POST /playlists/{playlist_id}/tracks` with `{ uris }`. Spotify accepts at most 100 URIs per call, so a longer list is sent in batches of 100. The last `snapshot_id` is the output.
+- **How:** `POST /playlists/{playlist_id}/items` with `{ uris }`. Spotify accepts at most 100 URIs per call, so a longer list is sent in batches of 100. The last `snapshot_id` is the output. Development-mode apps created after February 2026 reject the old `/tracks` path with 403.
 - **Example (main use case):** `new_artist_release` with `album_type` equal to `album` → add `track_uris` to the "New music" playlist. This is one of the two actions in the 1 December workflow.
 
 ## Save to library — `save_to_library`

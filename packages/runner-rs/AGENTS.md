@@ -17,7 +17,7 @@ Read `docs/agents/architecture.md` for the full path. This file is the package m
 
 ## Job contract
 
-Queue `workflow`, concurrency `4`, two names:
+Queue `workflow`, concurrency from `RUNNER_CONCURRENCY` (default `4`), two names:
 
 ```json
 { "name": "run-step", "data": { "stepId": "...", "attempt": 1, "trace": { "traceparent": "..." } } }
@@ -49,7 +49,9 @@ failure. Any other non-2xx is an error and is retried by BullMQ.
 
 | Status | Kind |
 |---|---|
-| `401`, `403` | `auth_expired` |
+| `401` | `auth_expired` |
+| `403` with a Gmail-style quota/rate-limit reason | `rate_limited` |
+| any other `403` | `fatal` |
 | `429` | `rate_limited` (with `Retry-After`) |
 | `5xx` | `retryable` |
 | anything else | `fatal` |
@@ -66,6 +68,11 @@ TypeScript side too and add a test.
 - Do not write the credential anywhere, do not store it between jobs, and do not
   add it to metrics or span attributes.
 - `x-service-token` is a secret too; it is in the redaction list.
+- Provider calls do not follow redirects and stop at `PROVIDER_TIMEOUT_MS` and
+  `MAX_RESPONSE_BYTES`. NestJS validates plan URLs before they are enqueued.
+- Before a call, the runner resolves the host and rejects private, loopback,
+  link-local, multicast and reserved addresses. That covers DNS rebinding at
+  connect time; it does not pin the address for later requests.
 
 ## Telemetry
 

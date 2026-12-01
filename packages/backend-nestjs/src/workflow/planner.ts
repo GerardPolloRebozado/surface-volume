@@ -28,7 +28,11 @@ export function findNode(
   return window.nodes.find((node) => node.id === nodeId);
 }
 
-export function successors(window: PlannerWindow, nodeId: string, fromPath?: string): string[] {
+export function successors(
+  window: PlannerWindow,
+  nodeId: string,
+  fromPath?: string,
+): string[] {
   return window.links
     .filter(
       (link) =>
@@ -38,7 +42,10 @@ export function successors(window: PlannerWindow, nodeId: string, fromPath?: str
     .map((link) => link.to);
 }
 
-export function subgraphExits(window: PlannerWindow, entries: string[]): string[] {
+export function subgraphExits(
+  window: PlannerWindow,
+  entries: string[],
+): string[] {
   const reachable = new Set<string>();
   const queue = [...entries];
 
@@ -69,8 +76,7 @@ export function planContinuations(
     ids: string[],
     iteration = context.iteration,
     extra: Partial<Continuation> = {},
-  ): Continuation[] =>
-    ids.map((id) => ({ nodeId: id, iteration, ...extra }));
+  ): Continuation[] => ids.map((id) => ({ nodeId: id, iteration, ...extra }));
 
   if (!node) return toContinuations(successors(window, nodeId));
 
@@ -87,10 +93,14 @@ export function planContinuations(
       for (const path of node.paths) {
         const evaluation = evaluateConditions(path.conditions, context.values);
         if (evaluation.matched) {
-          return toContinuations(successors(window, nodeId, path.name), context.iteration, {
-            branchTaken: path.name,
-            conditionEval: evaluation.details,
-          });
+          return toContinuations(
+            successors(window, nodeId, path.name),
+            context.iteration,
+            {
+              branchTaken: path.name,
+              conditionEval: evaluation.details,
+            },
+          );
         }
       }
       return [];
@@ -100,7 +110,9 @@ export function planContinuations(
       const delayMs = node.until
         ? Math.max(0, Date.parse(node.until) - Date.now())
         : (node.forMs ?? 0);
-      return toContinuations(successors(window, nodeId), context.iteration, { delayMs });
+      return toContinuations(successors(window, nodeId), context.iteration, {
+        delayMs,
+      });
     }
 
     case 'loop': {

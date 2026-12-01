@@ -90,7 +90,8 @@ export const mastodonApp: AppDefinition = {
         type: 'string',
         required: true,
         secret: true,
-        helpText: 'Preferences → Development → New application, with read:notifications and write:statuses.',
+        helpText:
+          'Preferences → Development → New application, with read:notifications and write:statuses.',
       },
     ],
   },

@@ -61,6 +61,11 @@ enum OAuthStatePurpose {
   connect // OAuth2: what we may do on their behalf
 }
 
+enum CustomConnectorStatus {
+  active
+  disabled
+}
+
 enum WorkflowStatus {
   draft
   on
@@ -237,6 +242,7 @@ model User {
   loginAttempts    LoginAttempt[]
   connections      Connection[]
   oauthStates      OAuthState[]
+  customConnectors CustomConnector[]
   workflows        Workflow[]
   workflowVersions WorkflowVersion[]
   runs             WorkflowRun[]
@@ -375,6 +381,40 @@ model OAuthState {
 
   @@index([expiresAt])
   @@map("oauth_states")
+}
+
+/// A user-defined service. The spec is validated JSON, never executable code.
+model CustomConnector {
+  id              String                @id @default(uuid(7)) @db.Uuid
+  ownerId         String                @map("owner_id") @db.Uuid
+  name            String
+  slug            String
+  activeVersionId String?               @unique @map("active_version_id") @db.Uuid
+  status          CustomConnectorStatus @default(active)
+  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime              @updatedAt @map("updated_at") @db.Timestamptz
+
+  owner         User                     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  versions      CustomConnectorVersion[] @relation("CustomConnectorVersions")
+  activeVersion CustomConnectorVersion?  @relation("CustomConnectorActiveVersion", fields: [activeVersionId], references: [id], onDelete: SetNull)
+
+  @@unique([ownerId, slug])
+  @@map("custom_connectors")
+}
+
+model CustomConnectorVersion {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  connectorId   String   @map("connector_id") @db.Uuid
+  version       Int
+  schemaVersion Int      @default(1) @map("schema_version")
+  spec          Json
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  connector CustomConnector  @relation("CustomConnectorVersions", fields: [connectorId], references: [id], onDelete: Cascade)
+  activeFor CustomConnector? @relation("CustomConnectorActiveVersion")
+
+  @@unique([connectorId, version])
+  @@map("custom_connector_versions")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

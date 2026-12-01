@@ -3,14 +3,36 @@ import type {
   AppDefinition,
   TriggerDefinition,
 } from '../workflow';
+import { discordApp } from './discord/discord.app';
+import { driveApp } from './drive/drive.app';
 import { gmailApp } from './gmail/gmail.app';
 import { httpApp } from './http/http.app';
 import { mastodonApp } from './mastodon/mastodon.app';
+import { notionApp } from './notion/notion.app';
+import { spotifyApp } from './spotify/spotify.app';
 
-export const apps: AppDefinition[] = [gmailApp, httpApp, mastodonApp];
+export const apps: AppDefinition[] = [
+  discordApp,
+  driveApp,
+  gmailApp,
+  httpApp,
+  mastodonApp,
+  spotifyApp,
+  notionApp,
+];
+
+export interface ConnectorLookup {
+  get(appId: string): AppDefinition | undefined;
+}
+
+let customLookup: ConnectorLookup | undefined;
+
+export function setCustomConnectorLookup(lookup: ConnectorLookup): void {
+  customLookup = lookup;
+}
 
 export function findApp(appId: string): AppDefinition | undefined {
-  return apps.find((app) => app.id === appId);
+  return apps.find((app) => app.id === appId) ?? customLookup?.get(appId);
 }
 
 export function findTrigger(

@@ -1,27 +1,73 @@
+import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Cron, SchedulerRegistry } from '@nestjs/schedule';
+import { CronJob, validateCronExpression } from 'cron';
 import { InjectQueue } from '@nestjs/bullmq';
-import { Injectable, Logger } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
 import { Queue } from 'bullmq';
 import { PrismaService } from '../prisma/prisma.service';
+import { withSpan } from '../telemetry/tracing';
 import { JOBS, QUEUE } from '../queue/queue.constants';
 import { pollJobId } from '../queue/job-ids';
 import { WorkflowQueue } from '../queue/workflow.queue';
 import { nextRunAt } from './next-run';
+
+const DEFAULT_CLAIM_CRON = '*/15 * * * *';
+const DEFAULT_CLAIM_BATCH = 100;
+const CLAIM_JOB_NAME = 'poll-claim';
 
 interface ClaimedTrigger {
   id: string;
   next_run_at: Date;
 }
 
+export function pollClaimSettings(
+  rawCron?: string,
+  rawBatch?: string,
+): {
+  cron: string;
+  batch: number;
+} {
+  const cron =
+    rawCron && validateCronExpression(rawCron).valid
+      ? rawCron
+      : DEFAULT_CLAIM_CRON;
+  const parsed = rawBatch === undefined ? NaN : Number(rawBatch);
+  const batch =
+    Number.isInteger(parsed) && parsed > 0 ? parsed : DEFAULT_CLAIM_BATCH;
+  return { cron, batch };
+}
+
 @Injectable()
-export class ScheduleService {
+export class ScheduleService implements OnModuleInit {
   private isPolling = false;
   private readonly logger = new Logger(ScheduleService.name);
+  private readonly claimCron: string;
+  private readonly claimBatch: number;
+
   constructor(
     @InjectQueue(QUEUE) private readonly workflowQueue: Queue,
     private readonly prisma: PrismaService,
     private readonly producer: WorkflowQueue,
-  ) {}
+    private readonly config: ConfigService,
+    @Optional() private readonly registry?: SchedulerRegistry,
+  ) {
+    const settings = pollClaimSettings(
+      this.config.get<string>('POLL_CLAIM_CRON'),
+      this.config.get<string>('POLL_CLAIM_BATCH'),
+    );
+    this.claimCron = settings.cron;
+    this.claimBatch = settings.batch;
+  }
+
+  onModuleInit(): void {
+    if (!this.registry) return;
+    const job = new CronJob(this.claimCron, () => void this.triggersToQueue());
+    this.registry.addCronJob(CLAIM_JOB_NAME, job as never);
+    job.start();
+    this.logger.log(
+      `Polling claim tick: ${this.claimCron}, batch ${this.claimBatch}`,
+    );
+  }
 
   @Cron('* * * * *')
   async triggersToSchedule() {
@@ -42,14 +88,14 @@ export class ScheduleService {
     }
   }
 
-  @Cron('*/15 * * * *')
   async triggersToQueue() {
     if (this.isPolling) return;
     this.isPolling = true;
 
     try {
-      const claimed = await this.prisma.$transaction((tx) =>
-        tx.$queryRaw<ClaimedTrigger[]>`
+      const claimed = await this.prisma.$transaction(
+        (tx) =>
+          tx.$queryRaw<ClaimedTrigger[]>`
           WITH due AS (
             SELECT id, next_run_at
             FROM workflow_triggers
@@ -57,7 +103,7 @@ export class ScheduleService {
               AND next_run_at <= NOW()
               AND enabled = true
             ORDER BY next_run_at ASC
-            LIMIT 100
+            LIMIT ${this.claimBatch}
             FOR UPDATE SKIP LOCKED
           )
           UPDATE workflow_triggers AS t
@@ -70,27 +116,33 @@ export class ScheduleService {
 
       if (claimed.length === 0) return;
 
-      const jobs = claimed.map((trigger) => ({
-        name: JOBS.poll,
-        data: {
-          triggerId: trigger.id,
-          dueAt: trigger.next_run_at.toISOString(),
-        },
-        opts: {
-          jobId: pollJobId(trigger.id, trigger.next_run_at),
-          priority: 1,
-          delay: Math.max(0, trigger.next_run_at.getTime() - Date.now()),
-          removeOnComplete: { age: 3600, count: 1000 },
-          removeOnFail: { age: 86400, count: 5000 },
-          attempts: 2,
-          backoff: {
-            type: 'exponential',
-            delay: 2000,
-          },
-        },
-      }));
+      await withSpan(
+        'ScheduleService.triggersToQueue',
+        { 'claim.batch': this.claimBatch, 'claim.count': claimed.length },
+        async () => {
+          const jobs = claimed.map((trigger) => ({
+            name: JOBS.poll,
+            data: {
+              triggerId: trigger.id,
+              dueAt: trigger.next_run_at.toISOString(),
+            },
+            opts: {
+              jobId: pollJobId(trigger.id, trigger.next_run_at),
+              priority: 1,
+              delay: Math.max(0, trigger.next_run_at.getTime() - Date.now()),
+              removeOnComplete: { age: 3600, count: 1000 },
+              removeOnFail: { age: 86400, count: 5000 },
+              attempts: 2,
+              backoff: {
+                type: 'exponential',
+                delay: 2000,
+              },
+            },
+          }));
 
-      await this.workflowQueue.addBulk(jobs);
+          await this.workflowQueue.addBulk(jobs);
+        },
+      );
     } catch (error) {
       this.logger.error('Failed to poll due workflows', error);
     } finally {

@@ -246,4 +246,75 @@ After 1 December, AI-NODE is in place before AI-EVAL. SYS-HEALTH and SYS-SECRETS
 
 ## What changed by the MVP
 
-Nothing yet. The 1 December review fills this in.
+Written for the 1 December 2026 hand-in. The plan above was a target, not a record;
+this section is the required written analysis of what actually happened, why the
+target moved, and what the change cost. The current feature-by-feature status with
+source links is [FEATURE-STATUS.md](../FEATURE-STATUS.md); the architecture of
+what shipped is in [mvp.md](../architecture/mvp.md).
+
+### Services and actions
+
+The service table above is **superseded by [ADR 0008](../adr/0008-mvp-actions.md)**.
+GitHub, Clock and the Notion/Spotify-first hand-in were planning examples, not
+shipped connectors. The catalogue in `src/apps/index.ts` now contains
+[gmail, http, mastodon](../../packages/backend-nestjs/src/apps/index.ts),
+[discord](../adr/0013-discord-connector.md),
+[drive](../adr/0014-custom-connectors.md) and Spotify; `GET /apps` serialises that
+code registry ([apps.controller.ts](../../packages/backend-nestjs/src/apps/apps.controller.ts)).
+Mastodon contributes 9 triggers and 19 actions, Gmail two polling triggers plus
+`send_email`, Drive two polling triggers, Spotify
+[`add_tracks_to_playlist`](../../packages/backend-nestjs/src/apps/spotify/actions/add-tracks-to-playlist.action.ts),
+and Discord webhook actions/triggers. User-defined HTTP connectors are a separate
+registration path ([ADR 0014](../adr/0014-custom-connectors.md)).
+
+The cost of that change is still visible: there is no OAuth authorize/callback
+endpoint, so credentials are posted as encrypted fields rather than obtained
+through a code exchange, and OIDC remains final work. The `OAuthState` and
+`UserIdentity` tables are still empty.
+
+### Engine and execution
+
+The engine, queue and split planner/runner shipped as planned
+([planner.ts](../../packages/backend-nestjs/src/workflow/planner.ts),
+[workflow.queue.ts](../../packages/backend-nestjs/src/queue/workflow.queue.ts),
+[runner main.rs](../../packages/runner-rs/src/main.rs)). The runner executes one
+`ActionPlan` and never reads Postgres or parses the graph. The two genuine gaps
+against the subject are recorded rather than glossed over: save-time validation
+does not enforce "at most one condition, two successors, branches do not merge"
+or declared key paths, and no four-reaction workflow has been prepared yet.
+
+### Catalogue features
+
+The eight MVP selections did not all land. Demonstrable on 1 December: ENG-ADR,
+ENG-ASYNC, ENG-EXT, SEC-SSRF and (by script) SYS-SECRETS. Partial: SYS-HEALTH
+(DB and Redis only) and AI-PROMPT (schema only). Missing: SEC-DEPS — implemented
+in PR #139 and then reverted, so [#118](https://github.com/GerardPolloRebozado/surface-volume/issues/118)
+is still open. That leaves AI-PROMPT and SEC-DEPS to close in the final milestone;
+the other 16 selected features were never scheduled for 1 December.
+
+### Delivery and CI
+
+Compose stacks, the provisioned Grafana dashboards and the OpenAPI document all
+exist. CI arrived later than planned: PR #141 merged
+[`.github/workflows/magic_action.yml`](../../.github/workflows/magic_action.yml)
+with backend lint/test/build, an OpenAPI route test and client generation, and
+Kotlin lint/test/build plus a debug APK artifact. Dependency scanning was tried
+and reverted in the same period. The CI filename differs from the one earlier
+docs mentioned; those docs were corrected in this review.
+
+### Issue state
+
+Issue state is not delivery evidence. #137 (seeding) and #109 (Spotify action)
+were delivered through PRs #140 and #138 but left open; #53 and #55 were closed at
+planning time before any code existed. #118, #121 and #147 were moved into the MVP
+milestone because they block the hand-in. None of this changes the code — it is
+recorded here so the defence can explain it.
+
+### Cost of the changes
+
+The catalogue-driven connector interface bought a new service without engine or
+client changes, at the price of a fixed `InputField.type` union and a mobile
+Builder that lists action keys but does not render their fields. The plan/runner
+split kept provider calls off the API event loop, at the price of at-least-once
+delivery and two template resolvers that must stay in sync. Skipping the OAuth
+callback unblocked the MVP, but it is final-product work now.

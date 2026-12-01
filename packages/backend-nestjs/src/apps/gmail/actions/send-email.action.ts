@@ -149,7 +149,10 @@ function encodeWords(value: string): string {
 }
 
 function encodeBody(body: string): { headers: string[]; text: string } {
-  const normalized = body.replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/\n/g, '\r\n');
+  const normalized = body
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .replace(/\n/g, '\r\n');
   const lines = normalized.split('\r\n');
   const eightBit = lines.some((line) => !ASCII.test(line) || line.length > 998);
   if (!eightBit) return { headers: [], text: normalized };

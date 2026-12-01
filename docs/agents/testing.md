@@ -1,8 +1,9 @@
 # Testing
 
 The test strategy is layered: pure logic is unit-tested, the cross-language
-contract is decoded strictly, the runner is tested in Rust, and the whole path is
-exercised by the smoke scripts. Nothing replaces running the app.
+contract is decoded strictly, the runner is tested in Rust, and the served
+OpenAPI document is checked in CI. There are no committed smoke scripts. Nothing
+replaces running the app.
 
 ## What to run
 
@@ -24,14 +25,33 @@ you do, set `DISABLE_CRONS=1`.
 
 ## Known baseline
 
-`src/app.controller.spec.ts` fails in this environment with a Jest/CJS + ESM
-mismatch from the generated Prisma client. It is pre-existing and unrelated to a
-normal change. Name the failing suite in the PR if it appears; do not "fix" it by
-deleting the test.
+Run backend tests through `pnpm test` (it sets `NODE_OPTIONS=--experimental-vm-modules`).
+Calling `jest` directly fails `app.controller.spec.ts` and `poll-claim-settings.spec.ts`
+with `Must use import to load ES Module`.
 
-ESLint is currently unusable repo-wide: ESLint 10 expects `eslint.config.*`, the
-repo has the legacy `.eslintrc.js`. Prettier is the formatting source of truth.
-Do not add lint to a PR unless you are also fixing the config.
+Lint is `pnpm --filter backend-nestjs run lint:check` (ESLint flat config in
+`eslint.config.mjs`, Prettier enforced through it). `lint` is the same with `--fix`.
+
+## Pull request CI
+
+`.github/workflows/magic_action.yml` runs on every pull request. Any failing step fails the check.
+
+| Job | Steps |
+|---|---|
+| `backend` | `lint:check`, `pnpm test`, `pnpm build` |
+| `openapi` | Postgres + Redis services, `prisma migrate deploy`, `test:openapi`, then client generation |
+| `kotlin` | `:androidApp:lintDebug`, `:core:jvmTest :shared:jvmTest`, `:androidApp:assembleDebug` |
+
+`test:openapi` (`test/openapi.e2e-spec.ts`) boots `AppModule`, serves the document
+built by `src/openapi.ts` (the same one `main.ts` serves) and fails once per MVP
+route missing from `GET /api-json`. Add a route to `MVP_ROUTES` when a client starts
+calling it.
+
+Client generation: the old `build.yml` was removed in `c472b86`. The `openapi` job
+replaces it: it starts the built server, fetches `/api-json`, runs
+`scripts/generate-api-client.sh` and uploads `openapi.json`, `api-client-ts` and
+`api-client-kt` as the `api-clients` artifact. The script is unchanged for local
+use. The job publishes no images or releases.
 
 ## Backend tests
 
@@ -89,16 +109,19 @@ did not do. SSR HTML can be inspected with `curl` against `pnpm dev:web`.
 
 ## End-to-end and smoke
 
+No smoke scripts are committed. The scripts that exist are operational helpers,
+not end-to-end tests:
+
 | Script | Use |
 |---|---|
-| `scripts/start-everything.sh` | Start datastores, API, worker; writes logs to `/tmp/opencode` |
-| `scripts/smoke-branch.sh` | Branch/filter behaviour against a live stack |
-| `scripts/smoke-mastodon.sh` | Connect, poll, and post against Mastodon |
-| `scripts/smoke-runner.sh` | Claim/execute/report a step through the runner |
+| `scripts/scan-secrets.sh` | gitleaks over the tree and full history |
+| `scripts/check-logs-for-secrets.sh` | boot all three stacks with a dummy secret and grep the logs |
+| `scripts/generate-api-client.sh` | regenerate the Kotlin and TypeScript clients from OpenAPI |
 
-The smoke scripts need real services and credentials. They are for local
-verification, not CI. A PR that changes the runner or the queue should report one
-of them, or state why it could not run.
+A PR that changes the runner or the queue should name the manual verification it
+ran, or state why it could not run. The backend
+[`seed:observability`](../../packages/backend-nestjs/package.json) and
+`fake:http` scripts can drive a local stack without live provider credentials.
 
 ## What a passing change looks like
 

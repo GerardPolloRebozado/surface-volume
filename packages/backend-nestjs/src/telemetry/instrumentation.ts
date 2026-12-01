@@ -10,8 +10,19 @@ import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentation
 const sdk = new NodeSDK({
   instrumentations: [
     getNodeAutoInstrumentations({
-      // Filesystem spans are extremely noisy and carry no service-level signal.
+      // Low-level and per-query/command spans drown out service-level traces.
       '@opentelemetry/instrumentation-fs': { enabled: false },
+      '@opentelemetry/instrumentation-dns': { enabled: false },
+      '@opentelemetry/instrumentation-net': { enabled: false },
+      '@opentelemetry/instrumentation-ioredis': { enabled: false },
+      '@opentelemetry/instrumentation-nestjs-core': { enabled: false },
+      '@opentelemetry/instrumentation-express': {
+        ignoreLayersType: ['middleware', 'router'] as never,
+      },
+      '@opentelemetry/instrumentation-http': {
+        ignoreIncomingRequestHook: (req) =>
+          /^\/(ping|health)/.test(req.url ?? ''),
+      },
     }),
   ],
 });

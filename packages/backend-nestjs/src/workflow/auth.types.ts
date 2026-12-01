@@ -7,19 +7,19 @@ export type AuthDefinition =
   | { type: 'api_key'; fields: InputField[] }
   | { type: 'basic' }
   | {
-    type: 'oauth2';
-    authorizeUrl: string;
-    tokenUrl: string;
-    scopes: string[];
-    pkce?: boolean;
-    fields?: InputField[];
-    refresh?: (credential: AppCredential) => Promise<OAuthTokens>;
-  }
+      type: 'oauth2';
+      authorizeUrl: string;
+      tokenUrl: string;
+      scopes: string[];
+      pkce?: boolean;
+      fields?: InputField[];
+      refresh?: (credential: AppCredential) => Promise<OAuthTokens>;
+    }
   | {
-    type: 'custom';
-    fields: InputField[];
-    test: (ctx: AuthContext) => Promise<void>;
-  };
+      type: 'custom';
+      fields: InputField[];
+      test: (ctx: AuthContext) => Promise<void>;
+    };
 
 export interface OAuthTokens {
   accessToken: string;
