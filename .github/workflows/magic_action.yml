@@ -2,6 +2,8 @@ name: MAGIC ACTION
 
 on:
   pull_request:
+  schedule:
+    - cron: '0 6 * * 1'
   workflow_dispatch:
 
 concurrency:
@@ -10,6 +12,7 @@ concurrency:
 
 permissions:
   contents: read
+  pull-requests: write
 
 env:
   DISABLE_CRONS: "1"
@@ -171,3 +174,56 @@ jobs:
           name: android-debug-apk
           path: packages/frontend-kmp/androidApp/build/outputs/apk/debug/*.apk
           retention-days: 7
+
+  dependency-review:
+    name: Dependency review
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Audit backend (JSON)
+        run: pnpm --filter backend-nestjs audit --audit-level high --json > backend-audit.json || true
+
+      - name: Upload backend audit
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-audit
+          path: backend-audit.json
+
+      - name: Audit backend
+        run: pnpm --filter backend-nestjs audit --audit-level high
+
+      - name: Audit web (JSON)
+        run: pnpm --filter surface-web audit --audit-level high --json > web-audit.json || true
+
+      - name: Upload web audit
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-audit
+          path: web-audit.json
+
+      - name: Audit web
+        run: pnpm --filter surface-web audit --audit-level high
