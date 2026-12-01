@@ -8,6 +8,7 @@ import { driveApp } from './drive/drive.app';
 import { gmailApp } from './gmail/gmail.app';
 import { httpApp } from './http/http.app';
 import { mastodonApp } from './mastodon/mastodon.app';
+import { spotifyApp } from './spotify/spotify.app';
 
 export const apps: AppDefinition[] = [
   discordApp,
@@ -15,6 +16,7 @@ export const apps: AppDefinition[] = [
   gmailApp,
   httpApp,
   mastodonApp,
+  spotifyApp,
 ];
 
 export interface ConnectorLookup {
