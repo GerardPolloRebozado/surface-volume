@@ -338,6 +338,7 @@ decrypted.
 - `HOWTOCONTRIBUTE.md` — Add a service, action or trigger
 - `docs/adr/` — Architecture Decision Records
 - `docs/evidence/` — Acceptance evidence for additional features
+- `docs/FEATURE-STATUS.md` — What is actually implemented, with source links and known gaps
 - `decision/RECOMMENDATION.md` — Stack selection rationale
 - `docs/STACK-DECISION.md` — Full stack decision document
 - `spikes/` — Technology spikes and comparisons
