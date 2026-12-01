@@ -3,6 +3,7 @@
 * Status: **Proposed**
 * Date: 2026-11-19
 * Deciders: @pallaresrod
+* Numbering note: this record and [0007-workflow-versioned-jsonb](0007-workflow-versioned-jsonb.md) share the number `0007`. They are distinct decisions; the duplicate number is historical, not a supersession.
 
 ## Context
 
@@ -17,7 +18,7 @@ We needed to decide:
 
 ## Decision
 
-Implement the **16 triggers** specified in [`docs/software/triggers.md`](../software/triggers.md): two per service.
+Implement the **16 triggers** specified in [`docs/software/triggers/triggers.md`](../software/triggers/triggers.md): two per service.
 
 | Service | Triggers | Detection |
 |---|---|---|
