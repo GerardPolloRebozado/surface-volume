@@ -5,6 +5,7 @@ import { CronJob, validateCronExpression } from 'cron';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { PrismaService } from '../prisma/prisma.service';
+import { withSpan } from '../telemetry/tracing';
 import { JOBS, QUEUE } from '../queue/queue.constants';
 import { pollJobId } from '../queue/job-ids';
 import { WorkflowQueue } from '../queue/workflow.queue';
@@ -115,27 +116,33 @@ export class ScheduleService implements OnModuleInit {
 
       if (claimed.length === 0) return;
 
-      const jobs = claimed.map((trigger) => ({
-        name: JOBS.poll,
-        data: {
-          triggerId: trigger.id,
-          dueAt: trigger.next_run_at.toISOString(),
-        },
-        opts: {
-          jobId: pollJobId(trigger.id, trigger.next_run_at),
-          priority: 1,
-          delay: Math.max(0, trigger.next_run_at.getTime() - Date.now()),
-          removeOnComplete: { age: 3600, count: 1000 },
-          removeOnFail: { age: 86400, count: 5000 },
-          attempts: 2,
-          backoff: {
-            type: 'exponential',
-            delay: 2000,
-          },
-        },
-      }));
+      await withSpan(
+        'ScheduleService.triggersToQueue',
+        { 'claim.batch': this.claimBatch, 'claim.count': claimed.length },
+        async () => {
+          const jobs = claimed.map((trigger) => ({
+            name: JOBS.poll,
+            data: {
+              triggerId: trigger.id,
+              dueAt: trigger.next_run_at.toISOString(),
+            },
+            opts: {
+              jobId: pollJobId(trigger.id, trigger.next_run_at),
+              priority: 1,
+              delay: Math.max(0, trigger.next_run_at.getTime() - Date.now()),
+              removeOnComplete: { age: 3600, count: 1000 },
+              removeOnFail: { age: 86400, count: 5000 },
+              attempts: 2,
+              backoff: {
+                type: 'exponential',
+                delay: 2000,
+              },
+            },
+          }));
 
-      await this.workflowQueue.addBulk(jobs);
+          await this.workflowQueue.addBulk(jobs);
+        },
+      );
     } catch (error) {
       this.logger.error('Failed to poll due workflows', error);
     } finally {

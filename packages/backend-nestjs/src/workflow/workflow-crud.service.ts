@@ -6,6 +6,7 @@ import {
 import { randomBytes } from 'node:crypto';
 import { findApp, findTrigger } from '../apps';
 import { ConnectionCryptoService } from '../connections/connection-crypto.service';
+import { CustomConnectorService } from '../custom-connectors/custom-connector.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { WorkflowQueue } from '../queue/workflow.queue';
 import {
@@ -57,6 +58,7 @@ export class WorkflowCrudService {
     private readonly crypto: ConnectionCryptoService,
     private readonly queue: WorkflowQueue,
     private readonly runs: RunsService,
+    private readonly custom: CustomConnectorService,
   ) {}
 
   async list(userId: string) {
@@ -124,6 +126,7 @@ export class WorkflowCrudService {
   ) {
     const workflow = await this.own(userId, id);
     const definition = this.parsed(rawDefinition, false);
+    await this.assertCustomOwners(userId, definition);
     const previous = workflow.latestVersionId
       ? await this.prisma.workflowVersion.findUniqueOrThrow({
           where: { id: workflow.latestVersionId },
@@ -183,6 +186,7 @@ export class WorkflowCrudService {
       where: { id: workflow.latestVersionId },
     });
     const definition = this.parsed(version.definition);
+    await this.assertCustomOwners(userId, definition);
     await this.assertCredentials(userId, definition);
 
     const triggerDefinition = findTrigger(
@@ -296,6 +300,7 @@ export class WorkflowCrudService {
       where: { id: workflow.latestVersionId },
     });
     const definition = this.parsed(version.definition);
+    await this.assertCustomOwners(userId, definition);
     await this.assertCredentials(userId, definition);
 
     const run = await this.runs.createFromEvent({
@@ -332,6 +337,25 @@ export class WorkflowCrudService {
         throw new BadRequestException(error.message);
       }
       throw error;
+    }
+  }
+
+  private async assertCustomOwners(
+    userId: string,
+    definition: ValidatedDefinition,
+  ) {
+    const appIds = [
+      definition.trigger.appId,
+      ...definition.nodes
+        .filter((node) => node.type === 'action' && 'appId' in node)
+        .map((node) => (node as { appId: string }).appId),
+    ];
+    for (const appId of new Set(appIds)) {
+      if (!(await this.custom.owns(userId, appId))) {
+        throw new BadRequestException(
+          `App ${appId} is not available to this user`,
+        );
+      }
     }
   }
 

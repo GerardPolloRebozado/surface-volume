@@ -33,6 +33,12 @@ export class AppFieldDto {
   @ApiPropertyOptional()
   default?: unknown;
 
+  @ApiPropertyOptional()
+  color?: string;
+
+  @ApiPropertyOptional()
+  icon?: string;
+
   @ApiPropertyOptional({
     type: 'object',
     additionalProperties: { type: 'string' },
@@ -56,6 +62,12 @@ export class AppCatalogueDto {
 
   @ApiProperty()
   name: string;
+
+  @ApiPropertyOptional()
+  color?: string;
+
+  @ApiPropertyOptional()
+  icon?: string;
 
   @ApiProperty({ type: () => AppAuthDto })
   auth: AppAuthDto;

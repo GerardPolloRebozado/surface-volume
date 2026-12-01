@@ -296,6 +296,8 @@ data class CatalogueAuth(
 data class AppCatalogueEntry(
     val id: String,
     val name: String,
+    val color: String? = null,
+    val icon: String? = null,
     val auth: CatalogueAuth = CatalogueAuth("none"),
     val triggers: Map<String, String> = emptyMap(),
     val actions: Map<String, String> = emptyMap(),

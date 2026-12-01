@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { findApp } from '../apps';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service';
+import { CustomConnectorService } from '../custom-connectors/custom-connector.service';
 import { ActionError } from '../workflow';
 import { assertSafeBaseUrl } from './egress';
 import { ConnectionCryptoService } from './connection-crypto.service';
@@ -22,6 +23,7 @@ export class ConnectionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly crypto: ConnectionCryptoService,
+    private readonly custom: CustomConnectorService,
   ) {}
 
   async list(userId: string): Promise<ConnectionResourceDto[]> {
@@ -38,6 +40,9 @@ export class ConnectionsService {
   ): Promise<ConnectionResourceDto> {
     const app = findApp(dto.appId);
     if (!app) {
+      throw new UnprocessableEntityException(`Unknown app ${dto.appId}`);
+    }
+    if (!(await this.custom.owns(userId, dto.appId))) {
       throw new UnprocessableEntityException(`Unknown app ${dto.appId}`);
     }
 

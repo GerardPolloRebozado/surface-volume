@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
+import type { Span } from '@opentelemetry/api';
 import { randomUUID } from 'node:crypto';
 import { findTrigger } from '../apps';
 import { PlanEgressService } from '../connections/plan-egress';
 import { PrismaService } from '../prisma/prisma.service';
 import { WorkflowQueue } from '../queue/workflow.queue';
+import { withSpan } from '../telemetry/tracing';
 import { nextRunAt } from '../scheduler/next-run';
 import { RunContextService } from '../workflow/run-context';
 import { RunsService } from '../workflow/runs.service';
@@ -39,6 +41,18 @@ export class TriggersService {
   ) {}
 
   async claim(triggerId: string, dueAt: string): Promise<PollClaim> {
+    return withSpan(
+      'TriggersService.claim',
+      { 'trigger.id': triggerId, 'trigger.due_at': dueAt },
+      (span) => this.claimInner(triggerId, dueAt, span),
+    );
+  }
+
+  private async claimInner(
+    triggerId: string,
+    dueAt: string,
+    span: Span,
+  ): Promise<PollClaim> {
     const trigger = await this.prisma.workflowTrigger.findUnique({
       where: { id: triggerId },
     });
@@ -72,6 +86,11 @@ export class TriggersService {
       nodeId: 'trigger',
       connectionId: trigger.connectionId,
       inputs: trigger.inputs as Record<string, unknown>,
+    });
+
+    span.setAttributes({
+      'trigger.app_id': trigger.appId,
+      'trigger.key': trigger.triggerKey,
     });
 
     if (polling.plan) {
@@ -108,6 +127,19 @@ export class TriggersService {
     dueAt: string,
     body: PollSubmit,
   ): Promise<PollOutcome> {
+    return withSpan(
+      'TriggersService.submit',
+      { 'trigger.id': triggerId, 'trigger.due_at': dueAt },
+      (span) => this.submitInner(triggerId, dueAt, body, span),
+    );
+  }
+
+  private async submitInner(
+    triggerId: string,
+    dueAt: string,
+    body: PollSubmit,
+    span: Span,
+  ): Promise<PollOutcome> {
     const trigger = await this.prisma.workflowTrigger.findUnique({
       where: { id: triggerId },
     });
@@ -136,8 +168,14 @@ export class TriggersService {
       inputs: trigger.inputs as Record<string, unknown>,
     });
 
+    span.setAttributes({
+      'trigger.app_id': trigger.appId,
+      'trigger.key': trigger.triggerKey,
+    });
+
     try {
       const events = await polling.map(body.outputs ?? {}, context);
+      span.setAttribute('events.count', events.length);
       return await this.finish(trigger, events);
     } catch (error) {
       return this.fail(trigger, error, dueAt);

@@ -30,15 +30,26 @@ const SERVICE_COLOR: Record<string, string> = {
   mastodon: '#6364ff',
 }
 
-export function ServiceMark({ id, size = 20 }: { id: string; size?: number }) {
-  const color = SERVICE_COLOR[id] ?? '#5a5a63'
+export function ServiceMark({
+  id,
+  color,
+  icon,
+  size = 20,
+}: {
+  id: string
+  color?: string
+  icon?: string
+  size?: number
+}) {
+  const resolvedColor = color ?? SERVICE_COLOR[id] ?? '#5a5a63'
+  const resolvedIcon = (icon ?? SERVICE_ICON[id] ?? 'bolt') as IconName
   return (
     <span
       className="svc"
-      style={{ width: size, height: size, '--svc': color } as CSSProperties}
+      style={{ width: size, height: size, '--svc': resolvedColor } as CSSProperties}
       aria-hidden="true"
     >
-      <Icon name={SERVICE_ICON[id] ?? 'bolt'} size={Math.round(size * 0.53)} />
+      <Icon name={resolvedIcon} size={Math.round(size * 0.53)} />
     </span>
   )
 }

@@ -97,7 +97,8 @@ build/
 local.properties
 
 # Docker
-.dockerignore
+**/.dockerignore
+!/.dockerignore
 
 # Environment
 .env

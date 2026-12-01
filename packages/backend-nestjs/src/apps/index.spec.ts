@@ -32,6 +32,13 @@ describe('app catalogue', () => {
     ]);
   });
 
+  it('finds the spotify add_tracks_to_playlist action', () => {
+    expect(findApp('spotify')?.id).toBe('spotify');
+    expect(findAction('spotify', 'add_tracks_to_playlist')?.key).toBe(
+      'add_tracks_to_playlist',
+    );
+  });
+
   it('returns undefined for unknown apps and keys', () => {
     expect(findApp('unknown')).toBeUndefined();
     expect(findTrigger('gmail', 'unknown')).toBeUndefined();
