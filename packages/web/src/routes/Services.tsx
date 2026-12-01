@@ -44,7 +44,8 @@ export function ServicesRoute({
   const [customError, setCustomError] = useState('')
   const [customBusy, setCustomBusy] = useState(false)
 
-  const iconChoices = ['bolt', 'mail', 'folder', 'chat', 'page', 'calendar', 'layers', 'code', 'check', 'user', 'link', 'clock', 'filter', 'search']
+  const colorChoices = ['#4756a8', '#6364ff', '#b3261e', '#17764a', '#6a3d9a', '#3a3a40', '#1b6fc4', '#6150a8', '#4a3f8f', '#8a5a00', '#5a5a63', '#0f766e', '#c2410c', '#7c3aed', '#2563eb', '#dc2626']
+  const iconChoices = ['bolt', 'mail', 'folder', 'chat', 'page', 'calendar', 'layers', 'code', 'check', 'user', 'link', 'clock', 'filter', 'search', 'copy', 'eye', 'shield', 'sliders', 'refresh', 'external', 'trash', 'info', 'alert', 'plus']
 
   const connected = connections.filter((item) => item.status === 'active').length
 
@@ -333,28 +334,44 @@ export function ServicesRoute({
                   onChange={(event) => setCustomSlug(event.target.value)}
                 />
               </label>
-              <label className="mb-3 block">
+              <div className="mb-3 flex items-center gap-3">
+                <ServiceMark color={customColor} icon={customIcon} size={36} />
+                <div>
+                  <div className="text-[13px] font-medium">{customSlug.trim() || 'Custom connector'}</div>
+                  <div className="text-[11.5px] text-mute">{customColor} · {customIcon}</div>
+                </div>
+              </div>
+              <div className="mb-3">
                 <span className="label">Colour</span>
-                <input
-                  className="input mt-1"
-                  type="text"
-                  value={customColor}
-                  placeholder="#4756a8"
-                  onChange={(event) => setCustomColor(event.target.value)}
-                />
-              </label>
-              <label className="mb-3 block">
-                <span className="label">Icon</span>
-                <select
-                  className="input mt-1"
-                  value={customIcon}
-                  onChange={(event) => setCustomIcon(event.target.value)}
-                >
-                  {iconChoices.map((name) => (
-                    <option key={name} value={name}>{name}</option>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {colorChoices.map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-label={value}
+                      className={`h-7 w-7 rounded-full border ${customColor === value ? 'ring-2 ring-accent' : 'border-line'}`}
+                      style={{ backgroundColor: value }}
+                      onClick={() => setCustomColor(value)}
+                    />
                   ))}
-                </select>
-              </label>
+                </div>
+              </div>
+              <div className="mb-3">
+                <span className="label">Icon</span>
+                <div className="mt-2 grid grid-cols-8 gap-2">
+                  {iconChoices.map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      aria-label={name}
+                      className={`grid h-9 w-9 place-items-center rounded-lg border ${customIcon === name ? 'bg-accent text-on-accent border-accent' : 'border-line bg-fill text-mute'}`}
+                      onClick={() => setCustomIcon(name)}
+                    >
+                      <Icon name={name as never} size={16} />
+                    </button>
+                  ))}
+                </div>
+              </div>
               <label className="mb-3 block">
                 <span className="label">Spec (JSON)</span>
                 <textarea
