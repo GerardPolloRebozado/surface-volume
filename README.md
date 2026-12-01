@@ -259,6 +259,12 @@ folder: *Service overview*, *Queue and workflows*, and *Runner fleet*. Alert
 rules are provisioned into Grafana Alerting (in-app only; no notification channel
 is configured).
 
+Telemetry is kept for 30 days. Prometheus stores compressed TSDB blocks with
+`--storage.tsdb.retention.time=30d`; Loki compacts chunks every 10 minutes and
+deletes data older than 30 days with a 2-hour delete delay; Tempo's backend
+worker drops blocks older than 30 days. Grafana's own database holds dashboards
+and alert rules, not telemetry.
+
 The backend preloads the OTel SDK via `NODE_OPTIONS --require
 ./dist/telemetry/instrumentation.js` (see `packages/backend-nestjs/entrypoint.sh`).
 The Astro SSR web server does the same with `--require ./telemetry.cjs`, and its

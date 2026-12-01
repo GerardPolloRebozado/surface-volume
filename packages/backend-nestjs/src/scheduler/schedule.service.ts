@@ -5,6 +5,8 @@ import { CronJob, validateCronExpression } from 'cron';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { PrismaService } from '../prisma/prisma.service';
+import { traceCarrier } from '../telemetry/propagation';
+import { withSpan } from '../telemetry/tracing';
 import { JOBS, QUEUE } from '../queue/queue.constants';
 import { pollJobId } from '../queue/job-ids';
 import { WorkflowQueue } from '../queue/workflow.queue';
@@ -90,49 +92,57 @@ export class ScheduleService implements OnModuleInit {
     this.isPolling = true;
 
     try {
-      const claimed = await this.prisma.$transaction((tx) =>
-        tx.$queryRaw<ClaimedTrigger[]>`
-          WITH due AS (
-            SELECT id, next_run_at
-            FROM workflow_triggers
-            WHERE next_run_at IS NOT NULL
-              AND next_run_at <= NOW()
-              AND enabled = true
-            ORDER BY next_run_at ASC
-            LIMIT ${this.claimBatch}
-            FOR UPDATE SKIP LOCKED
-          )
-          UPDATE workflow_triggers AS t
-          SET next_run_at = NULL
-          FROM due
-          WHERE t.id = due.id
-          RETURNING t.id, due.next_run_at;
-        `,
+      await withSpan(
+        'ScheduleService.triggersToQueue',
+        { 'claim.batch': this.claimBatch },
+        async (span) => {
+          const claimed = await this.prisma.$transaction((tx) =>
+            tx.$queryRaw<ClaimedTrigger[]>`
+              WITH due AS (
+                SELECT id, next_run_at
+                FROM workflow_triggers
+                WHERE next_run_at IS NOT NULL
+                  AND next_run_at <= NOW()
+                  AND enabled = true
+                ORDER BY next_run_at ASC
+                LIMIT ${this.claimBatch}
+                FOR UPDATE SKIP LOCKED
+              )
+              UPDATE workflow_triggers AS t
+              SET next_run_at = NULL
+              FROM due
+              WHERE t.id = due.id
+              RETURNING t.id, due.next_run_at;
+            `,
+          );
+          span.setAttribute('claim.count', claimed.length);
+
+          if (claimed.length === 0) return;
+
+          const jobs = claimed.map((trigger) => ({
+            name: JOBS.poll,
+            data: {
+              triggerId: trigger.id,
+              dueAt: trigger.next_run_at.toISOString(),
+              trace: traceCarrier(),
+            },
+            opts: {
+              jobId: pollJobId(trigger.id, trigger.next_run_at),
+              priority: 1,
+              delay: Math.max(0, trigger.next_run_at.getTime() - Date.now()),
+              removeOnComplete: { age: 3600, count: 1000 },
+              removeOnFail: { age: 86400, count: 5000 },
+              attempts: 2,
+              backoff: {
+                type: 'exponential',
+                delay: 2000,
+              },
+            },
+          }));
+
+          await this.workflowQueue.addBulk(jobs);
+        },
       );
-
-      if (claimed.length === 0) return;
-
-      const jobs = claimed.map((trigger) => ({
-        name: JOBS.poll,
-        data: {
-          triggerId: trigger.id,
-          dueAt: trigger.next_run_at.toISOString(),
-        },
-        opts: {
-          jobId: pollJobId(trigger.id, trigger.next_run_at),
-          priority: 1,
-          delay: Math.max(0, trigger.next_run_at.getTime() - Date.now()),
-          removeOnComplete: { age: 3600, count: 1000 },
-          removeOnFail: { age: 86400, count: 5000 },
-          attempts: 2,
-          backoff: {
-            type: 'exponential',
-            delay: 2000,
-          },
-        },
-      }));
-
-      await this.workflowQueue.addBulk(jobs);
     } catch (error) {
       this.logger.error('Failed to poll due workflows', error);
     } finally {

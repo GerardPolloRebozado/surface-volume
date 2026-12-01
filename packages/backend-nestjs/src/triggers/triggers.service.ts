@@ -4,6 +4,7 @@ import { findTrigger } from '../apps';
 import { PlanEgressService } from '../connections/plan-egress';
 import { PrismaService } from '../prisma/prisma.service';
 import { WorkflowQueue } from '../queue/workflow.queue';
+import { withSpan } from '../telemetry/tracing';
 import { nextRunAt } from '../scheduler/next-run';
 import { RunContextService } from '../workflow/run-context';
 import { RunsService } from '../workflow/runs.service';
@@ -39,6 +40,14 @@ export class TriggersService {
   ) {}
 
   async claim(triggerId: string, dueAt: string): Promise<PollClaim> {
+    return withSpan(
+      'TriggersService.claim',
+      { 'trigger.id': triggerId, 'trigger.due_at': dueAt },
+      () => this.claimInner(triggerId, dueAt),
+    );
+  }
+
+  private async claimInner(triggerId: string, dueAt: string): Promise<PollClaim> {
     const trigger = await this.prisma.workflowTrigger.findUnique({
       where: { id: triggerId },
     });
@@ -76,7 +85,15 @@ export class TriggersService {
 
     if (polling.plan) {
       try {
-        const plan = await polling.plan(context);
+        const plan = await withSpan(
+          'TriggersService.plan',
+          {
+            'trigger.id': trigger.id,
+            'trigger.app_id': trigger.appId,
+            'trigger.key': trigger.triggerKey,
+          },
+          () => polling.plan(context),
+        );
         await this.planEgress.assertPlan(plan, {
           targetType: 'workflow_trigger',
           targetId: trigger.id,
@@ -104,6 +121,18 @@ export class TriggersService {
   }
 
   async submit(
+    triggerId: string,
+    dueAt: string,
+    body: PollSubmit,
+  ): Promise<PollOutcome> {
+    return withSpan(
+      'TriggersService.submit',
+      { 'trigger.id': triggerId, 'trigger.due_at': dueAt },
+      () => this.submitInner(triggerId, dueAt, body),
+    );
+  }
+
+  private async submitInner(
     triggerId: string,
     dueAt: string,
     body: PollSubmit,
@@ -137,7 +166,19 @@ export class TriggersService {
     });
 
     try {
-      const events = await polling.map(body.outputs ?? {}, context);
+      const events = await withSpan(
+        'TriggersService.evaluate',
+        {
+          'trigger.id': trigger.id,
+          'trigger.app_id': trigger.appId,
+          'trigger.key': trigger.triggerKey,
+        },
+        async (span) => {
+          const events = await polling.map(body.outputs ?? {}, context);
+          span.setAttribute('events.count', events.length);
+          return events;
+        },
+      );
       return await this.finish(trigger, events);
     } catch (error) {
       return this.fail(trigger, error, dueAt);
