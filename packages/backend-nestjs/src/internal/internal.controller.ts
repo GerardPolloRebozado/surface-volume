@@ -7,10 +7,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import {
-  TriggersService,
-  type PollSubmit,
-} from '../triggers/triggers.service';
+import { TriggersService, type PollSubmit } from '../triggers/triggers.service';
 import { InternalGuard } from './internal.guard';
 import { StepRunnerService, type StepResultBody } from './step-runner.service';
 

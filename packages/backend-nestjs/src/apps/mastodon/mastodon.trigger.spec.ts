@@ -15,7 +15,10 @@ function store(initial: Record<string, unknown> = {}) {
   };
 }
 
-function context(values: Record<string, unknown> = {}, initial: Record<string, unknown> = {}) {
+function context(
+  values: Record<string, unknown> = {},
+  initial: Record<string, unknown> = {},
+) {
   const memory = store(initial);
   return {
     ctx: {
@@ -34,7 +37,10 @@ function context(values: Record<string, unknown> = {}, initial: Record<string, u
 
 describe('mastodon new_notification trigger', () => {
   it('builds a cursor-based poll plan', async () => {
-    const { ctx } = context({ types: ['mention', 'reblog'] }, { [NOTIFICATION_CURSOR]: '100' });
+    const { ctx } = context(
+      { types: ['mention', 'reblog'] },
+      { [NOTIFICATION_CURSOR]: '100' },
+    );
     const plan = await newNotificationTrigger.plan!(ctx as never);
     const url = new URL(plan.calls[0].url);
 
@@ -47,7 +53,11 @@ describe('mastodon new_notification trigger', () => {
   it('seeds the cursor without emitting the backlog on the first poll', async () => {
     const { ctx, memory } = context();
     const events = await newNotificationTrigger.map!(
-      { notifications: [{ id: '10', type: 'mention', created_at: '2026-11-24T10:00:00Z' }] },
+      {
+        notifications: [
+          { id: '10', type: 'mention', created_at: '2026-11-24T10:00:00Z' },
+        ],
+      },
       ctx as never,
     );
 
@@ -65,7 +75,10 @@ describe('mastodon new_notification trigger', () => {
             type: 'mention',
             created_at: '2026-11-24T10:01:00Z',
             account: { acct: 'friend@mastodon.social' },
-            status: { url: 'https://mastodon.social/@friend/12', content: '<p>hi</p>' },
+            status: {
+              url: 'https://mastodon.social/@friend/12',
+              content: '<p>hi</p>',
+            },
           },
           { id: '9', type: 'follow', created_at: '2026-11-24T09:00:00Z' },
         ],

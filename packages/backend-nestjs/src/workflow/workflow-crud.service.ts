@@ -82,12 +82,18 @@ export class WorkflowCrudService {
         ]);
         const buckets = Array.from({ length: 7 }, () => 0);
         for (const item of recent) {
-          const days = Math.floor((now.getTime() - item.queuedAt.getTime()) / 86_400_000);
+          const days = Math.floor(
+            (now.getTime() - item.queuedAt.getTime()) / 86_400_000,
+          );
           const index = 6 - days;
           if (index >= 0 && index < 7) buckets[index] += 1;
         }
         return {
-          workflow: this.resource(workflow, definition.value, definition.version),
+          workflow: this.resource(
+            workflow,
+            definition.value,
+            definition.version,
+          ),
           services: this.services(definition.value),
           lastRun: lastRun ? this.run(lastRun) : null,
           runsLast7Days: buckets,
@@ -136,7 +142,11 @@ export class WorkflowCrudService {
       await tx.workflowConnection.deleteMany({ where: { workflowId: id } });
       for (const connectionId of this.connectionIds(definition)) {
         await tx.workflowConnection.create({
-          data: { workflowId: id, connectionId, nodeId: this.nodeFor(definition, connectionId) },
+          data: {
+            workflowId: id,
+            connectionId,
+            nodeId: this.nodeFor(definition, connectionId),
+          },
         });
       }
       await tx.workflow.update({
@@ -165,7 +175,9 @@ export class WorkflowCrudService {
   async enable(userId: string, id: string) {
     const workflow = await this.own(userId, id);
     if (!workflow.latestVersionId) {
-      throw new BadRequestException('Save a definition before enabling the workflow');
+      throw new BadRequestException(
+        'Save a definition before enabling the workflow',
+      );
     }
     const version = await this.prisma.workflowVersion.findUniqueOrThrow({
       where: { id: workflow.latestVersionId },
@@ -187,15 +199,24 @@ export class WorkflowCrudService {
     const inputs = definition.trigger.inputs;
     const intervalSec =
       triggerDefinition.type === 'polling'
-        ? Math.max(15, Number(inputs.intervalSec) || triggerDefinition.defaultIntervalSec)
+        ? Math.max(
+            15,
+            Number(inputs.intervalSec) || triggerDefinition.defaultIntervalSec,
+          )
         : undefined;
-    const cron = triggerDefinition.type === 'polling' && typeof inputs.cron === 'string' ? inputs.cron : null;
+    const cron =
+      triggerDefinition.type === 'polling' && typeof inputs.cron === 'string'
+        ? inputs.cron
+        : null;
     const due = nextRunAt({ cron, intervalSec });
 
     const existing = await this.prisma.workflowTrigger.findUnique({
       where: { workflowId: id },
     });
-    const secret = triggerDefinition.type === 'webhook' ? randomBytes(32).toString('hex') : undefined;
+    const secret =
+      triggerDefinition.type === 'webhook'
+        ? randomBytes(32).toString('hex')
+        : undefined;
     const encrypted = secret ? this.crypto.encrypt({ secret }) : undefined;
     const data = {
       versionId: version.id,
@@ -208,7 +229,9 @@ export class WorkflowCrudService {
       cron,
       nextRunAt: triggerDefinition.type === 'polling' ? due : null,
       enabled: true,
-      webhookToken: existing?.webhookToken ?? (secret ? randomBytes(24).toString('hex') : null),
+      webhookToken:
+        existing?.webhookToken ??
+        (secret ? randomBytes(24).toString('hex') : null),
       webhookSecretEnc: encrypted
         ? new Uint8Array(encrypted.credentialsEnc)
         : existing?.webhookSecretEnc,
@@ -218,8 +241,13 @@ export class WorkflowCrudService {
     };
 
     const trigger = existing
-      ? await this.prisma.workflowTrigger.update({ where: { id: existing.id }, data })
-      : await this.prisma.workflowTrigger.create({ data: { workflowId: id, ...data } });
+      ? await this.prisma.workflowTrigger.update({
+          where: { id: existing.id },
+          data,
+        })
+      : await this.prisma.workflowTrigger.create({
+          data: { workflowId: id, ...data },
+        });
 
     await this.prisma.workflow.update({
       where: { id },
@@ -250,13 +278,19 @@ export class WorkflowCrudService {
       });
     });
     const definition = await this.definition(workflow);
-    return this.resource({ ...workflow, status: 'off' }, definition.value, definition.version);
+    return this.resource(
+      { ...workflow, status: 'off' },
+      definition.value,
+      definition.version,
+    );
   }
 
   async runNow(userId: string, id: string) {
     const workflow = await this.own(userId, id);
     if (!workflow.latestVersionId) {
-      throw new BadRequestException('Save a definition before running the workflow');
+      throw new BadRequestException(
+        'Save a definition before running the workflow',
+      );
     }
     const version = await this.prisma.workflowVersion.findUniqueOrThrow({
       where: { id: workflow.latestVersionId },
@@ -301,17 +335,24 @@ export class WorkflowCrudService {
     }
   }
 
-  private async assertCredentials(userId: string, definition: ValidatedDefinition) {
+  private async assertCredentials(
+    userId: string,
+    definition: ValidatedDefinition,
+  ) {
     for (const { connectionId, appId } of this.connectionRefs(definition)) {
       const connection = await this.prisma.connection.findFirst({
         where: { id: connectionId, userId },
         select: { appId: true, status: true },
       });
       if (!connection || connection.appId !== appId) {
-        throw new BadRequestException(`Connection ${connectionId} is not valid for ${appId}`);
+        throw new BadRequestException(
+          `Connection ${connectionId} is not valid for ${appId}`,
+        );
       }
       if (connection.status !== 'active') {
-        throw new BadRequestException(`Connection ${appId} needs to be reconnected`);
+        throw new BadRequestException(
+          `Connection ${appId} needs to be reconnected`,
+        );
       }
     }
   }
@@ -319,22 +360,40 @@ export class WorkflowCrudService {
   private connectionRefs(definition: ValidatedDefinition) {
     const refs: { connectionId: string; appId: string }[] = [];
     if (definition.trigger.credentialId) {
-      refs.push({ connectionId: definition.trigger.credentialId, appId: definition.trigger.appId });
+      refs.push({
+        connectionId: definition.trigger.credentialId,
+        appId: definition.trigger.appId,
+      });
     }
     for (const node of definition.nodes) {
-      if (node.type === 'action' && 'credentialId' in node && node.credentialId) {
-        refs.push({ connectionId: String(node.credentialId), appId: node.appId });
+      if (
+        node.type === 'action' &&
+        'credentialId' in node &&
+        node.credentialId
+      ) {
+        refs.push({
+          connectionId: String(node.credentialId),
+          appId: node.appId,
+        });
       }
     }
     return refs;
   }
 
   private connectionIds(definition: ValidatedDefinition): string[] {
-    return [...new Set(this.connectionRefs(definition).map((ref) => ref.connectionId))];
+    return [
+      ...new Set(
+        this.connectionRefs(definition).map((ref) => ref.connectionId),
+      ),
+    ];
   }
 
-  private nodeFor(definition: ValidatedDefinition, connectionId: string): string {
-    if (definition.trigger.credentialId === connectionId) return definition.trigger.id;
+  private nodeFor(
+    definition: ValidatedDefinition,
+    connectionId: string,
+  ): string {
+    if (definition.trigger.credentialId === connectionId)
+      return definition.trigger.id;
     const node = definition.nodes.find(
       (item) => 'credentialId' in item && item.credentialId === connectionId,
     );
@@ -350,8 +409,11 @@ export class WorkflowCrudService {
     return [...ids].map((id) => findApp(id)?.name ?? id);
   }
 
-  private async definition(workflow: WorkflowRow): Promise<{ value: DefinitionView; version: number }> {
-    if (!workflow.latestVersionId) return { value: EMPTY_DEFINITION, version: 0 };
+  private async definition(
+    workflow: WorkflowRow,
+  ): Promise<{ value: DefinitionView; version: number }> {
+    if (!workflow.latestVersionId)
+      return { value: EMPTY_DEFINITION, version: 0 };
     const version = await this.prisma.workflowVersion.findUnique({
       where: { id: workflow.latestVersionId },
     });
@@ -361,7 +423,11 @@ export class WorkflowCrudService {
     };
   }
 
-  private resource(workflow: WorkflowRow, definition: DefinitionView, version: number) {
+  private resource(
+    workflow: WorkflowRow,
+    definition: DefinitionView,
+    version: number,
+  ) {
     return {
       id: workflow.id,
       userId: workflow.userId,
@@ -408,7 +474,9 @@ export class WorkflowCrudService {
   }
 
   private async own(userId: string, id: string): Promise<WorkflowRow> {
-    const workflow = await this.prisma.workflow.findFirst({ where: { id, userId } });
+    const workflow = await this.prisma.workflow.findFirst({
+      where: { id, userId },
+    });
     if (!workflow) throw new NotFoundException('Workflow not found');
     return workflow as WorkflowRow;
   }

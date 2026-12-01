@@ -1,9 +1,5 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import {
-  Injectable,
-  OnModuleDestroy,
-  OnModuleInit,
-} from '@nestjs/common';
+import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { JOBS, QUEUE } from './queue.constants';
 import { pollJobId, stepJobId } from './job-ids';
@@ -50,7 +46,11 @@ export class WorkflowQueue implements OnModuleInit, OnModuleDestroy {
     const jobId = stepJobId(input.stepId, input.attempt);
     return withSpan(
       'WorkflowQueue.enqueueStep',
-      { 'job.id': jobId, 'step.id': input.stepId, 'step.attempt': input.attempt },
+      {
+        'job.id': jobId,
+        'step.id': input.stepId,
+        'step.attempt': input.attempt,
+      },
       async (span) => {
         if (await this.queue.getJob(jobId)) {
           span.setAttribute('job.deduplicated', true);

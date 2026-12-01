@@ -24,14 +24,33 @@ you do, set `DISABLE_CRONS=1`.
 
 ## Known baseline
 
-`src/app.controller.spec.ts` fails in this environment with a Jest/CJS + ESM
-mismatch from the generated Prisma client. It is pre-existing and unrelated to a
-normal change. Name the failing suite in the PR if it appears; do not "fix" it by
-deleting the test.
+Run backend tests through `pnpm test` (it sets `NODE_OPTIONS=--experimental-vm-modules`).
+Calling `jest` directly fails `app.controller.spec.ts` and `poll-claim-settings.spec.ts`
+with `Must use import to load ES Module`.
 
-ESLint is currently unusable repo-wide: ESLint 10 expects `eslint.config.*`, the
-repo has the legacy `.eslintrc.js`. Prettier is the formatting source of truth.
-Do not add lint to a PR unless you are also fixing the config.
+Lint is `pnpm --filter backend-nestjs run lint:check` (ESLint flat config in
+`eslint.config.mjs`, Prettier enforced through it). `lint` is the same with `--fix`.
+
+## Pull request CI
+
+`.github/workflows/ci.yml` runs on every pull request. Any failing step fails the check.
+
+| Job | Steps |
+|---|---|
+| `backend` | `lint:check`, `pnpm test`, `pnpm build` |
+| `openapi` | Postgres + Redis services, `prisma migrate deploy`, `test:openapi`, then client generation |
+| `kotlin` | `:androidApp:lintDebug`, `:core:jvmTest :shared:jvmTest`, `:androidApp:assembleDebug` |
+
+`test:openapi` (`test/openapi.e2e-spec.ts`) boots `AppModule`, serves the document
+built by `src/openapi.ts` (the same one `main.ts` serves) and fails once per MVP
+route missing from `GET /api-json`. Add a route to `MVP_ROUTES` when a client starts
+calling it.
+
+Client generation: the old `build.yml` was removed in `c472b86`. The `openapi` job
+replaces it: it starts the built server, fetches `/api-json`, runs
+`scripts/generate-api-client.sh` and uploads `openapi.json`, `api-client-ts` and
+`api-client-kt` as the `api-clients` artifact. The script is unchanged for local
+use. The job publishes no images or releases.
 
 ## Backend tests
 

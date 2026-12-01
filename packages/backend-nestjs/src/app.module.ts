@@ -27,7 +27,8 @@ import { TelemetryModule } from './telemetry/telemetry.module';
 import { HealthModule } from './health/health.module';
 import { bullmqTelemetry } from './queue/queue.telemetry';
 
-const crons = process.env.DISABLE_CRONS === '1' ? [] : [ScheduleModule.forRoot()];
+const crons =
+  process.env.DISABLE_CRONS === '1' ? [] : [ScheduleModule.forRoot()];
 
 @Module({
   imports: [

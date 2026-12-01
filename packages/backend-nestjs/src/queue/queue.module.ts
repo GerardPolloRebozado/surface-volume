@@ -5,7 +5,9 @@ import { WorkflowQueue } from './workflow.queue';
 import { bullmqTelemetry } from './queue.telemetry';
 
 @Module({
-  imports: [BullModule.registerQueue({ name: QUEUE, telemetry: bullmqTelemetry })],
+  imports: [
+    BullModule.registerQueue({ name: QUEUE, telemetry: bullmqTelemetry }),
+  ],
   providers: [WorkflowQueue],
   exports: [BullModule, WorkflowQueue],
 })

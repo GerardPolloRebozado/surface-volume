@@ -8,7 +8,6 @@ commands doc instead.
 | Symptom | Cause | Fix |
 |---|---|---|
 | `Property 'x' does not exist on type 'PrismaClient'` | The generated client is gitignored and stale | `pnpm --filter backend-nestjs exec prisma generate` |
-| `ESLint couldn't find an eslint.config.* file` | ESLint 10 is installed, the repo has `.eslintrc.js` | Use Prettier; do not add lint to a PR unless fixing the config |
 | `Must use import to load ES Module` / `exports is not defined in ES module scope` in CI | Prisma 7 client emits `import.meta.url`; Nest emits CommonJS and Node re-parses it as ESM | Known CI issue. If you touch it, pin the module format consistently; otherwise do not claim CI is green |
 | `app.controller.spec.ts` fails with an ESM/Jest error | Pre-existing `@nestjs/testing` + generated client mismatch | Unrelated. Name it in the PR; do not delete the test |
 | `astro build` succeeds but a `.tsx` prop is wrong | Astro does not type-check React islands | `pnpm --filter surface-web exec tsc --noEmit` |

@@ -19,7 +19,10 @@ interface ClaimedTrigger {
   next_run_at: Date;
 }
 
-export function pollClaimSettings(rawCron?: string, rawBatch?: string): {
+export function pollClaimSettings(
+  rawCron?: string,
+  rawBatch?: string,
+): {
   cron: string;
   batch: number;
 } {
@@ -28,9 +31,8 @@ export function pollClaimSettings(rawCron?: string, rawBatch?: string): {
       ? rawCron
       : DEFAULT_CLAIM_CRON;
   const parsed = rawBatch === undefined ? NaN : Number(rawBatch);
-  const batch = Number.isInteger(parsed) && parsed > 0
-    ? parsed
-    : DEFAULT_CLAIM_BATCH;
+  const batch =
+    Number.isInteger(parsed) && parsed > 0 ? parsed : DEFAULT_CLAIM_BATCH;
   return { cron, batch };
 }
 
@@ -90,8 +92,9 @@ export class ScheduleService implements OnModuleInit {
     this.isPolling = true;
 
     try {
-      const claimed = await this.prisma.$transaction((tx) =>
-        tx.$queryRaw<ClaimedTrigger[]>`
+      const claimed = await this.prisma.$transaction(
+        (tx) =>
+          tx.$queryRaw<ClaimedTrigger[]>`
           WITH due AS (
             SELECT id, next_run_at
             FROM workflow_triggers

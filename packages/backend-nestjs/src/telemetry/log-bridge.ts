@@ -38,7 +38,8 @@ export const otelLogStream = new Writable({
         }
         if (record.req && typeof record.req === 'object') {
           const req = record.req as Record<string, unknown>;
-          if (req.method) attributes['http.request.method'] = String(req.method);
+          if (req.method)
+            attributes['http.request.method'] = String(req.method);
           if (req.url) attributes['url.path'] = String(req.url);
         }
 

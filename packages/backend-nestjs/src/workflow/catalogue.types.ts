@@ -8,7 +8,9 @@ export interface AppDefinition {
   name: string;
   logoUrl?: string;
   auth: AuthDefinition;
-  verify?: (credentials: Record<string, unknown>) => Promise<VerifiedCredential>;
+  verify?: (
+    credentials: Record<string, unknown>,
+  ) => Promise<VerifiedCredential>;
   triggers: Record<string, TriggerDefinition>;
   actions: Record<string, ActionDefinition>;
 }

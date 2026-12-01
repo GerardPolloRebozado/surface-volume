@@ -2,7 +2,12 @@ import type { TriggerEvent } from '../../../workflow';
 import { mastodonPollingTrigger } from './poll-helpers';
 import { toNotificationEvent } from '../mastodon.parse';
 import type { MastodonNotification } from '../mastodon.client';
-import { notificationOutputFields, notificationSample, timelineOutputFields, timelineSample } from '../mastodon.outputs';
+import {
+  notificationOutputFields,
+  notificationSample,
+  timelineOutputFields,
+  timelineSample,
+} from '../mastodon.outputs';
 
 function notificationsPath(type: string): () => string {
   return () => `/api/v1/notifications?types[]=${type}`;
@@ -12,10 +17,14 @@ function directMessageEvent(item: Record<string, unknown>): TriggerEvent {
   const value = (item.account ?? {}) as Record<string, unknown>;
   return {
     id: String(item.id),
-    occurredAt: typeof item.created_at === 'string' ? item.created_at : undefined,
+    occurredAt:
+      typeof item.created_at === 'string' ? item.created_at : undefined,
     data: {
       statusId: String(item.id),
-      account: typeof value.acct === 'string' ? value.acct : `@${String(value.username ?? 'unknown')}`,
+      account:
+        typeof value.acct === 'string'
+          ? value.acct
+          : `@${String(value.username ?? 'unknown')}`,
       accountId: typeof value.id === 'string' ? value.id : '',
       content: typeof item.content === 'string' ? item.content : '',
       url: typeof item.url === 'string' ? item.url : '',

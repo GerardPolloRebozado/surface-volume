@@ -36,10 +36,11 @@ export class TelemetryRouteInterceptor implements NestInterceptor {
     const route = request.route?.path;
     if (!route) return next.handle();
 
-    const name = `${request.method ?? 'HTTP'} ${request.baseUrl ?? ''}${route}`.replace(
-      /\/{2,}/g,
-      '/',
-    );
+    const name =
+      `${request.method ?? 'HTTP'} ${request.baseUrl ?? ''}${route}`.replace(
+        /\/{2,}/g,
+        '/',
+      );
 
     return new Observable((subscriber) => {
       const span = this.tracer.startSpan(name, {

@@ -3,7 +3,18 @@ import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { apps } from './index';
 import { AppCatalogueDto, AppFieldDto } from './apps.dto';
 
-function fields(items: { key: string; label: string; type: string; required?: boolean; secret?: boolean; helpText?: string; default?: unknown; choices?: { value: string; label: string }[] }[]): AppFieldDto[] {
+function fields(
+  items: {
+    key: string;
+    label: string;
+    type: string;
+    required?: boolean;
+    secret?: boolean;
+    helpText?: string;
+    default?: unknown;
+    choices?: { value: string; label: string }[];
+  }[],
+): AppFieldDto[] {
   return items.map((field) => ({
     key: field.key,
     label: field.label,
@@ -13,7 +24,9 @@ function fields(items: { key: string; label: string; type: string; required?: bo
     helpText: field.helpText,
     default: field.default,
     choices: field.choices
-      ? Object.fromEntries(field.choices.map((choice) => [choice.value, choice.label]))
+      ? Object.fromEntries(
+          field.choices.map((choice) => [choice.value, choice.label]),
+        )
       : undefined,
   }));
 }
@@ -32,22 +45,37 @@ export class AppsController {
         name: app.name,
         auth: { type: app.auth.type, fields: fields(authFields) },
         triggers: Object.fromEntries(
-          Object.values(app.triggers).map((trigger) => [trigger.key, trigger.name]),
+          Object.values(app.triggers).map((trigger) => [
+            trigger.key,
+            trigger.name,
+          ]),
         ),
         actions: Object.fromEntries(
           Object.values(app.actions).map((action) => [action.key, action.name]),
         ),
         triggerFields: Object.fromEntries(
-          Object.values(app.triggers).map((trigger) => [trigger.key, fields(trigger.inputFields)]),
+          Object.values(app.triggers).map((trigger) => [
+            trigger.key,
+            fields(trigger.inputFields),
+          ]),
         ),
         actionFields: Object.fromEntries(
-          Object.values(app.actions).map((action) => [action.key, fields(action.inputFields)]),
+          Object.values(app.actions).map((action) => [
+            action.key,
+            fields(action.inputFields),
+          ]),
         ),
         triggerOutputs: Object.fromEntries(
-          Object.values(app.triggers).map((trigger) => [trigger.key, fields(trigger.outputFields)]),
+          Object.values(app.triggers).map((trigger) => [
+            trigger.key,
+            fields(trigger.outputFields),
+          ]),
         ),
         actionOutputs: Object.fromEntries(
-          Object.values(app.actions).map((action) => [action.key, fields(action.outputFields)]),
+          Object.values(app.actions).map((action) => [
+            action.key,
+            fields(action.outputFields),
+          ]),
         ),
       };
     });
