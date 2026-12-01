@@ -8,16 +8,22 @@ import { randomUUID } from 'node:crypto';
 import { findApp } from '../apps';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service';
+import { CustomConnectorService } from '../custom-connectors/custom-connector.service';
 import { ActionError } from '../workflow';
 import { assertSafeBaseUrl } from './egress';
 import { ConnectionCryptoService } from './connection-crypto.service';
-import type { ConnectionResourceDto, ConnectionTestDto, CreateConnectionDto } from './connections.dto';
+import type {
+  ConnectionResourceDto,
+  ConnectionTestDto,
+  CreateConnectionDto,
+} from './connections.dto';
 
 @Injectable()
 export class ConnectionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly crypto: ConnectionCryptoService,
+    private readonly custom: CustomConnectorService,
   ) {}
 
   async list(userId: string): Promise<ConnectionResourceDto[]> {
@@ -28,9 +34,15 @@ export class ConnectionsService {
     return rows.map((row) => this.resource(row));
   }
 
-  async create(userId: string, dto: CreateConnectionDto): Promise<ConnectionResourceDto> {
+  async create(
+    userId: string,
+    dto: CreateConnectionDto,
+  ): Promise<ConnectionResourceDto> {
     const app = findApp(dto.appId);
     if (!app) {
+      throw new UnprocessableEntityException(`Unknown app ${dto.appId}`);
+    }
+    if (!(await this.custom.owns(userId, dto.appId))) {
       throw new UnprocessableEntityException(`Unknown app ${dto.appId}`);
     }
 
@@ -130,7 +142,11 @@ export class ConnectionsService {
           ...(identity.expiresAt ? { expiresAt: identity.expiresAt } : {}),
         },
       });
-      return { ok: true, account: identity.displayName, scopes: identity.scopes };
+      return {
+        ok: true,
+        account: identity.displayName,
+        scopes: identity.scopes,
+      };
     } catch (error) {
       const message = this.message(error);
       await this.prisma.connection.update({
@@ -149,7 +165,12 @@ export class ConnectionsService {
         where: { id },
         data: { status: 'revoked', lastError: 'Disconnected by the user' },
       });
-      await this.disableDependents(tx, id, 'Connection revoked', 'A connection was disconnected');
+      await this.disableDependents(
+        tx,
+        id,
+        'Connection revoked',
+        'A connection was disconnected',
+      );
     });
   }
 
@@ -157,7 +178,12 @@ export class ConnectionsService {
     await this.own(userId, id);
 
     await this.prisma.$transaction(async (tx) => {
-      await this.disableDependents(tx, id, 'Connection deleted', 'A connection was deleted');
+      await this.disableDependents(
+        tx,
+        id,
+        'Connection deleted',
+        'A connection was deleted',
+      );
       await tx.workflowTrigger.updateMany({
         where: { connectionId: id },
         data: { connectionId: null },
@@ -166,7 +192,10 @@ export class ConnectionsService {
     });
   }
 
-  async markCredentialRejected(connectionId: string, message: string): Promise<void> {
+  async markCredentialRejected(
+    connectionId: string,
+    message: string,
+  ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await tx.connection.update({
         where: { id: connectionId },
@@ -245,7 +274,9 @@ export class ConnectionsService {
   }
 
   private async own(userId: string, id: string) {
-    const row = await this.prisma.connection.findFirst({ where: { id, userId } });
+    const row = await this.prisma.connection.findFirst({
+      where: { id, userId },
+    });
     if (!row) throw new NotFoundException('Connection not found');
     return row;
   }
