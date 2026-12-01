@@ -38,9 +38,13 @@ export function ServicesRoute({
   const [busy, setBusy] = useState(false)
   const [customOpen, setCustomOpen] = useState(false)
   const [customSlug, setCustomSlug] = useState('')
+  const [customColor, setCustomColor] = useState('#4756a8')
+  const [customIcon, setCustomIcon] = useState('bolt')
   const [customSpec, setCustomSpec] = useState('')
   const [customError, setCustomError] = useState('')
   const [customBusy, setCustomBusy] = useState(false)
+
+  const iconChoices = ['bolt', 'mail', 'folder', 'chat', 'page', 'calendar', 'layers', 'code', 'check', 'user', 'link', 'clock', 'filter', 'search']
 
   const connected = connections.filter((item) => item.status === 'active').length
 
@@ -106,8 +110,11 @@ export function ServicesRoute({
     setCustomBusy(true)
     setCustomError('')
     try {
-      const payload = { slug: customSlug.trim(), spec: JSON.parse(customSpec) }
-      await createCustomConnector(payload)
+      const spec = JSON.parse(customSpec) as Record<string, unknown>
+      if (customColor.trim()) spec.color = customColor.trim()
+      if (customIcon.trim()) spec.icon = customIcon.trim()
+      const payload = { slug: customSlug.trim(), spec }
+      await createCustomConnector(payload as never)
       window.location.reload()
     } catch (err) {
       setCustomError((err as Error).message)
@@ -280,7 +287,7 @@ export function ServicesRoute({
               customConnectors.map((connector, index) => (
                 <div key={connector.id} className={index > 0 ? 'border-t border-line' : ''}>
                   <ListRow
-                    leading={<ServiceMark id={connector.appId} size={28} />}
+                    leading={<ServiceMark id={connector.appId} color={connector.spec.color} icon={connector.spec.icon} size={28} />}
                     content={
                       <>
                         <div className="text-[13px] font-medium">{connector.name}</div>
@@ -325,6 +332,28 @@ export function ServicesRoute({
                   placeholder="acme-crm"
                   onChange={(event) => setCustomSlug(event.target.value)}
                 />
+              </label>
+              <label className="mb-3 block">
+                <span className="label">Colour</span>
+                <input
+                  className="input mt-1"
+                  type="text"
+                  value={customColor}
+                  placeholder="#4756a8"
+                  onChange={(event) => setCustomColor(event.target.value)}
+                />
+              </label>
+              <label className="mb-3 block">
+                <span className="label">Icon</span>
+                <select
+                  className="input mt-1"
+                  value={customIcon}
+                  onChange={(event) => setCustomIcon(event.target.value)}
+                >
+                  {iconChoices.map((name) => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+                </select>
               </label>
               <label className="mb-3 block">
                 <span className="label">Spec (JSON)</span>

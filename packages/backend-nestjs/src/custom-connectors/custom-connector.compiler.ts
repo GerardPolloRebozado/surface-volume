@@ -233,6 +233,8 @@ export function compileCustomConnector(
   return {
     id: appId,
     name: spec.name,
+    color: spec.color,
+    icon: spec.icon,
     auth,
     verify: async (credentials) => {
       if (!spec.verifyUrl) {

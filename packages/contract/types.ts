@@ -112,6 +112,8 @@ export interface CatalogueAuth {
 export interface AppCatalogueEntry {
   id: string
   name: string
+  color?: string
+  icon?: string
   auth: CatalogueAuth
   triggers: Record<string, string>
   actions: Record<string, string>

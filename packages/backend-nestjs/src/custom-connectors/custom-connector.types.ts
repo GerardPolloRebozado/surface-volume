@@ -45,6 +45,8 @@ export interface CustomTrigger {
 
 export interface CustomConnectorSpec {
   name: string;
+  color?: string;
+  icon?: string;
   auth: {
     type: 'none' | 'api_key';
     fields?: CustomField[];

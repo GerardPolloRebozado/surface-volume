@@ -215,6 +215,18 @@ export class CustomConnectorSpecDto {
   @MaxLength(120)
   name: string;
 
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @Matches(/^#[0-9a-fA-F]{6}$/)
+  color?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  icon?: string;
+
   @ApiProperty({ type: () => CustomAuthDto })
   @ValidateNested()
   @Type(() => CustomAuthDto)

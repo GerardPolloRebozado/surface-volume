@@ -40,6 +40,8 @@ function toDto(app: AppDefinition): AppCatalogueDto {
   return {
     id: app.id,
     name: app.name,
+    color: app.color,
+    icon: app.icon,
     auth: { type: app.auth.type, fields: fields(authFields) },
     triggers: Object.fromEntries(
       Object.values(app.triggers).map((trigger) => [trigger.key, trigger.name]),
