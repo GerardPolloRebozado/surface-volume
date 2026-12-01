@@ -1,6 +1,7 @@
 {
   "name": "surface-volume-monorepo",
   "private": true,
+  "packageManager": "pnpm@12.23.0",
   "workspaces": [
     "packages/*"
   ],

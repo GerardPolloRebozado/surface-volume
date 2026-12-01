@@ -4,8 +4,17 @@ describe('planFromInputs', () => {
   it('builds a list of calls with generated ids', () => {
     const plan = planFromInputs({
       calls: [
-        { method: 'get', url: 'https://example.com/items', outputs: { ids: '$.items[*].id' } },
-        { id: 'second', method: 'post', url: 'https://example.com/send', body: { id: 1 } },
+        {
+          method: 'get',
+          url: 'https://example.com/items',
+          outputs: { ids: '$.items[*].id' },
+        },
+        {
+          id: 'second',
+          method: 'post',
+          url: 'https://example.com/send',
+          body: { id: 1 },
+        },
       ],
     });
 

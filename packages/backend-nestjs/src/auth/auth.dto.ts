@@ -107,7 +107,8 @@ export class SignInResponseDto {
 export class RefreshTokenDto {
   @ApiPropertyOptional({
     example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
-    description: 'Valid JWT refresh token (optional if sent via refresh_token cookie)',
+    description:
+      'Valid JWT refresh token (optional if sent via refresh_token cookie)',
   })
   @IsOptional()
   @IsString()

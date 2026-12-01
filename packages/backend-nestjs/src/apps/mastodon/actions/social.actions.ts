@@ -1,10 +1,6 @@
 import type { ActionDefinition } from '../../../workflow';
 import { ActionError } from '../../../workflow';
-import {
-  contextCredential,
-  idempotencyKey,
-  request,
-} from '../mastodon.client';
+import { contextCredential, idempotencyKey, request } from '../mastodon.client';
 import {
   accountOutputFields,
   accountSample,
@@ -25,8 +21,18 @@ const idField = {
 };
 
 function planFor(
-  ctx: { credential?: { credentials: Record<string, unknown> }; runId?: string; nodeId?: string },
-  call: { id: string; method: 'POST' | 'PATCH'; path: string; body?: Record<string, unknown>; outputs: Record<string, string> },
+  ctx: {
+    credential?: { credentials: Record<string, unknown> };
+    runId?: string;
+    nodeId?: string;
+  },
+  call: {
+    id: string;
+    method: 'POST' | 'PATCH';
+    path: string;
+    body?: Record<string, unknown>;
+    outputs: Record<string, string>;
+  },
 ) {
   const credential = contextCredential(ctx as never);
   return {
@@ -48,7 +54,12 @@ function planFor(
 }
 
 async function runCall(
-  ctx: { credential?: { credentials: Record<string, unknown> }; runId?: string; nodeId?: string; inputs: Record<string, unknown> },
+  ctx: {
+    credential?: { credentials: Record<string, unknown> };
+    runId?: string;
+    nodeId?: string;
+    inputs: Record<string, unknown>;
+  },
   path: string,
   method: 'POST' | 'PATCH',
   body?: Record<string, unknown>,
@@ -78,7 +89,11 @@ export const favouriteStatus: ActionDefinition = {
     });
   },
   run(ctx) {
-    return runCall(ctx, `/api/v1/statuses/${encodeURIComponent(str(ctx.inputs.id))}/favourite`, 'POST');
+    return runCall(
+      ctx,
+      `/api/v1/statuses/${encodeURIComponent(str(ctx.inputs.id))}/favourite`,
+      'POST',
+    );
   },
 };
 
@@ -98,7 +113,11 @@ export const reblogStatus: ActionDefinition = {
     });
   },
   run(ctx) {
-    return runCall(ctx, `/api/v1/statuses/${encodeURIComponent(str(ctx.inputs.id))}/reblog`, 'POST');
+    return runCall(
+      ctx,
+      `/api/v1/statuses/${encodeURIComponent(str(ctx.inputs.id))}/reblog`,
+      'POST',
+    );
   },
 };
 
@@ -124,7 +143,11 @@ export const followAccount: ActionDefinition = {
     });
   },
   run(ctx) {
-    return runCall(ctx, `/api/v1/accounts/${encodeURIComponent(str(ctx.inputs.id))}/follow`, 'POST');
+    return runCall(
+      ctx,
+      `/api/v1/accounts/${encodeURIComponent(str(ctx.inputs.id))}/follow`,
+      'POST',
+    );
   },
 };
 
@@ -152,7 +175,8 @@ export const createList: ActionDefinition = {
   sample: { id: '42', title: 'Friends' },
   plan(ctx) {
     const body: Record<string, unknown> = { title: str(ctx.inputs.title) };
-    if (ctx.inputs.repliesPolicy) body.replies_policy = str(ctx.inputs.repliesPolicy);
+    if (ctx.inputs.repliesPolicy)
+      body.replies_policy = str(ctx.inputs.repliesPolicy);
     return planFor(ctx, {
       id: 'list',
       method: 'POST',
@@ -163,7 +187,8 @@ export const createList: ActionDefinition = {
   },
   run(ctx) {
     const body: Record<string, unknown> = { title: str(ctx.inputs.title) };
-    if (ctx.inputs.repliesPolicy) body.replies_policy = str(ctx.inputs.repliesPolicy);
+    if (ctx.inputs.repliesPolicy)
+      body.replies_policy = str(ctx.inputs.repliesPolicy);
     return runCall(ctx, '/api/v1/lists', 'POST', body);
   },
 };
@@ -191,9 +216,14 @@ export const addToList: ActionDefinition = {
     });
   },
   run(ctx) {
-    return runCall(ctx, `/api/v1/lists/${encodeURIComponent(str(ctx.inputs.listId))}/accounts`, 'POST', {
-      account_ids: [str(ctx.inputs.id)],
-    });
+    return runCall(
+      ctx,
+      `/api/v1/lists/${encodeURIComponent(str(ctx.inputs.listId))}/accounts`,
+      'POST',
+      {
+        account_ids: [str(ctx.inputs.id)],
+      },
+    );
   },
 };
 

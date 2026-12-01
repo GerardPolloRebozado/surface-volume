@@ -26,9 +26,7 @@ export class AuthenticationStorageService
     });
   }
 
-  async getRefreshToken(
-    id: string,
-  ): Promise<RefreshTokenRecord | undefined> {
+  async getRefreshToken(id: string): Promise<RefreshTokenRecord | undefined> {
     const token = await this.prisma.authenticationRefreshToken.findUnique({
       where: { id },
     });

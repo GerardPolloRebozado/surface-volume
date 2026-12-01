@@ -7,12 +7,7 @@ import { HooksController } from './hooks.controller';
 import { HooksService } from './hooks.service';
 
 @Module({
-  imports: [
-    ConnectionsModule,
-    TriggersModule,
-    UsersModule,
-    WorkflowsModule,
-  ],
+  imports: [ConnectionsModule, TriggersModule, UsersModule, WorkflowsModule],
   controllers: [HooksController],
   providers: [HooksService],
 })

@@ -13,7 +13,12 @@ export class InternalGuard implements CanActivate {
       .switchToHttp()
       .getRequest<{ headers: Record<string, string | undefined> }>();
 
-    if (!verifyToken(request.headers['x-service-token'], process.env.INTERNAL_SERVICE_TOKEN)) {
+    if (
+      !verifyToken(
+        request.headers['x-service-token'],
+        process.env.INTERNAL_SERVICE_TOKEN,
+      )
+    ) {
       throw new UnauthorizedException();
     }
 
