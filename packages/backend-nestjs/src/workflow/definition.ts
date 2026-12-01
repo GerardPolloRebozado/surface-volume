@@ -5,7 +5,13 @@ import type { PlannerWindow } from './planner';
 import type { WorkflowNode } from './workflow.types';
 
 export interface ValidatedDefinition extends PlannerWindow {
-  trigger: { id: string; appId: string; triggerKey: string; credentialId?: string; inputs: Record<string, unknown> };
+  trigger: {
+    id: string;
+    appId: string;
+    triggerKey: string;
+    credentialId?: string;
+    inputs: Record<string, unknown>;
+  };
 }
 
 const NODE_TYPES = new Set(['action', 'filter', 'delay', 'branch', 'loop']);
@@ -26,11 +32,15 @@ export function validateDefinition(value: unknown): ValidatedDefinition {
     typeof trigger.triggerKey !== 'string' ||
     !trigger.id
   ) {
-    throw new DefinitionError('definition.trigger needs id, appId and triggerKey');
+    throw new DefinitionError(
+      'definition.trigger needs id, appId and triggerKey',
+    );
   }
 
   if (!Array.isArray(definition.nodes) || !Array.isArray(definition.links)) {
-    throw new DefinitionError('definition.nodes and definition.links must be arrays');
+    throw new DefinitionError(
+      'definition.nodes and definition.links must be arrays',
+    );
   }
 
   const nodes: WorkflowNode[] = [];
@@ -44,8 +54,13 @@ export function validateDefinition(value: unknown): ValidatedDefinition {
       throw new DefinitionError(`Unknown node type ${node.type}`);
     }
     if (node.type === 'action') {
-      if (typeof node.appId !== 'string' || typeof node.actionKey !== 'string') {
-        throw new DefinitionError(`Action ${node.id} needs appId and actionKey`);
+      if (
+        typeof node.appId !== 'string' ||
+        typeof node.actionKey !== 'string'
+      ) {
+        throw new DefinitionError(
+          `Action ${node.id} needs appId and actionKey`,
+        );
       }
     }
     ids.add(node.id);
@@ -69,7 +84,10 @@ export function validateDefinition(value: unknown): ValidatedDefinition {
       id: trigger.id,
       appId: trigger.appId,
       triggerKey: trigger.triggerKey,
-      credentialId: typeof trigger.credentialId === 'string' ? trigger.credentialId : undefined,
+      credentialId:
+        typeof trigger.credentialId === 'string'
+          ? trigger.credentialId
+          : undefined,
       inputs: object(trigger.inputs ?? {}),
     },
     nodes,
@@ -85,7 +103,9 @@ export function assertRunnable(definition: ValidatedDefinition): void {
   for (const node of definition.nodes) {
     if (node.type !== 'action') continue;
     if (!findAction(node.appId, node.actionKey)) {
-      throw new DefinitionError(`Action ${node.appId}.${node.actionKey} is not installed`);
+      throw new DefinitionError(
+        `Action ${node.appId}.${node.actionKey} is not installed`,
+      );
     }
     const app = findApp(node.appId);
     if (app && app.auth.type !== 'none' && !node.credentialId) {
@@ -106,7 +126,9 @@ export function assertRunnable(definition: ValidatedDefinition): void {
   }
   for (const node of definition.nodes) {
     if (!reachable.has(node.id)) {
-      throw new DefinitionError(`Node ${node.id} is not connected to the trigger`);
+      throw new DefinitionError(
+        `Node ${node.id} is not connected to the trigger`,
+      );
     }
   }
 }

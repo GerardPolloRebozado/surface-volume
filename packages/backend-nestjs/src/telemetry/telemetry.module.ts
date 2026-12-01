@@ -1,4 +1,9 @@
-import { Global, Injectable, Module, OnApplicationShutdown } from '@nestjs/common';
+import {
+  Global,
+  Injectable,
+  Module,
+  OnApplicationShutdown,
+} from '@nestjs/common';
 import { LoggerModule } from 'nestjs-pino';
 import pino from 'pino';
 import { otelLogStream } from './log-bridge';

@@ -81,7 +81,20 @@ erDiagram
 3. **Failure.** If the refresh token is rejected, the connection is set to `status=expired`. All workflows in `workflow_connections` for it go to `status=error` with `status_reason`, which drives the "Reconnect X" banner.
 4. **Revoke/delete.** In one transaction: call the provider's revoke endpoint (best effort), flag the dependent workflows, delete the row, and write an audit entry.
 
-### 3. Workflows
+### 3. Custom connectors
+
+| Table | Purpose |
+|---|---|
+| `custom_connectors` | A user-defined service: owner, name, URL slug and a pointer to the active version. Slugs are unique per owner. |
+| `custom_connector_versions` | Immutable JSONB spec of one version. The spec declares auth fields, actions and polling triggers; it never contains executable code. |
+
+The app id exposed through `GET /apps` is `custom_<connector id>`. Connections
+and workflows reference that string, so the existing encrypted-credential and
+graph tables need no new columns. Editing a connector inserts a new version and
+moves `active_version_id`; future runs use it. Deleting a connector disables
+workflows that reference it and revokes its connections.
+
+### 4. Workflows
 
 | Table | Purpose |
 |---|---|
@@ -101,7 +114,7 @@ erDiagram
 
 A webhook trigger then calls the provider's `subscribe` outside the transaction and stores `external_subscription_id`. If that call fails, the trigger stays disabled and the workflow goes to `error`. Turning off sets `enabled=false` and unsubscribes.
 
-### 4. Hooks and deduplication
+### 5. Hooks and deduplication
 
 `trigger_events` holds one row per occurrence a hook detected. **Unique `(trigger_id, external_id)`** is the guarantee that one occurrence is never processed as a new event twice:
 
@@ -118,7 +131,7 @@ RETURNING id;   -- no row returned => already seen, do not start a run
 - **Webhooks** are routed by the unguessable `webhook_token` in the URL. The signature is checked with `webhook_secret_enc` before anything is stored.
 - **Retention.** A daily job sets `payload = NULL` on events older than 30 days. The dedup key stays, so an old event that comes back is still recognized.
 
-### 5. Runs and steps
+### 6. Runs and steps
 
 | Table | Purpose |
 |---|---|
@@ -137,11 +150,11 @@ RETURNING id;   -- no row returned => already seen, do not start a run
 
 **Durability (ENG-ASYNC).** The run row is committed (`status=queued`) **before** the job is pushed to the queue. Workers set `lease_until` while running. A sweeper uses the partial index `workflow_runs_inflight_idx` to re-enqueue `queued`/`running` runs whose lease expired. If the queue loses a job or a worker crashes, the run is delayed, not lost.
 
-### 6. Templates (ENG-TEMPLATES)
+### 7. Templates (ENG-TEMPLATES)
 
 `templates` stores a definition with **all `credentialId`s stripped**, `required_apps` (GIN-indexed, for "templates I can use with my connections"), localized `title`/`description` (`{"en": …, "fr": …}`), `visibility`, and an optional `share_token` for unlisted links. Using a template creates a `draft` workflow with version 1 and `template_id` set. The user then picks their own connections.
 
-### 7. AI features
+### 8. AI features
 
 | Table | Feature |
 |---|---|
@@ -151,7 +164,7 @@ RETURNING id;   -- no row returned => already seen, do not start a run
 | `eval_datasets`, `eval_cases`, `eval_runs`, `eval_results` | AI-EVAL: run a prompt version against a dataset and compare scores between versions. |
 | `files` | AI-MULTIMODAL, `file` input fields and exports: metadata only (`storage_key`, mime, size, sha256). The bytes live in object storage. |
 
-### 8. Admin, audit, privacy, notifications
+### 9. Admin, audit, privacy, notifications
 
 | Table | Purpose |
 |---|---|
@@ -208,4 +221,4 @@ These features add no tables:
 - **SYS-OBS**: logs, metrics and traces go to the observability stack. Run and step timings above are the product-facing part.
 - **SYS-SECRETS**: keys live in Key Vault or env.
 - **SEC-DEPS, SEC-SSRF, SEC-THREAT, SYS-RELEASE, ENG-ADR.**
-- **ENG-EXT**: connectors are registered in code. If user-defined HTTP connectors are added later, they get a `custom_connectors(owner_id, spec jsonb, version)` table.
+- **ENG-EXT**: built-in connectors are registered in code. User-defined HTTP connectors live in `custom_connectors` and `custom_connector_versions`; their spec is validated JSON, never executable code.

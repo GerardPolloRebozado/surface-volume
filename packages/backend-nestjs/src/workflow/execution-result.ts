@@ -32,7 +32,9 @@ export function actionErrorResult(error: unknown): ActionResult {
   };
 }
 
-export function jsonOutputs(value: Record<string, unknown>): Prisma.InputJsonValue {
+export function jsonOutputs(
+  value: Record<string, unknown>,
+): Prisma.InputJsonValue {
   return value as Prisma.InputJsonValue;
 }
 

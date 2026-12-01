@@ -1,8 +1,11 @@
 import { Injectable } from '@nestjs/common';
+import type { Span } from '@opentelemetry/api';
 import { randomUUID } from 'node:crypto';
 import { findTrigger } from '../apps';
+import { PlanEgressService } from '../connections/plan-egress';
 import { PrismaService } from '../prisma/prisma.service';
 import { WorkflowQueue } from '../queue/workflow.queue';
+import { withSpan } from '../telemetry/tracing';
 import { nextRunAt } from '../scheduler/next-run';
 import { RunContextService } from '../workflow/run-context';
 import { RunsService } from '../workflow/runs.service';
@@ -18,9 +21,7 @@ export type PollOutcome =
   | { events: number; nextRunAt: string }
   | { reason: 'not_found' | 'disabled' | 'leased' };
 
-export type PollClaim =
-  | { triggerId: string; plan: PollingPlan }
-  | PollOutcome;
+export type PollClaim = { triggerId: string; plan: PollingPlan } | PollOutcome;
 
 export interface PollSubmit {
   outputs?: Record<string, unknown>;
@@ -36,9 +37,22 @@ export class TriggersService {
     private readonly contexts: RunContextService,
     private readonly runs: RunsService,
     private readonly queue: WorkflowQueue,
+    private readonly planEgress: PlanEgressService,
   ) {}
 
   async claim(triggerId: string, dueAt: string): Promise<PollClaim> {
+    return withSpan(
+      'TriggersService.claim',
+      { 'trigger.id': triggerId, 'trigger.due_at': dueAt },
+      (span) => this.claimInner(triggerId, dueAt, span),
+    );
+  }
+
+  private async claimInner(
+    triggerId: string,
+    dueAt: string,
+    span: Span,
+  ): Promise<PollClaim> {
     const trigger = await this.prisma.workflowTrigger.findUnique({
       where: { id: triggerId },
     });
@@ -74,9 +88,22 @@ export class TriggersService {
       inputs: trigger.inputs as Record<string, unknown>,
     });
 
+    span.setAttributes({
+      'trigger.app_id': trigger.appId,
+      'trigger.key': trigger.triggerKey,
+    });
+
     if (polling.plan) {
-      const plan = await polling.plan(context);
-      return { triggerId, plan };
+      try {
+        const plan = await polling.plan(context);
+        await this.planEgress.assertPlan(plan, {
+          targetType: 'workflow_trigger',
+          targetId: trigger.id,
+        });
+        return { triggerId, plan };
+      } catch (error) {
+        return this.fail(trigger, error, dueAt);
+      }
     }
 
     if (!polling.poll) {
@@ -100,17 +127,38 @@ export class TriggersService {
     dueAt: string,
     body: PollSubmit,
   ): Promise<PollOutcome> {
+    return withSpan(
+      'TriggersService.submit',
+      { 'trigger.id': triggerId, 'trigger.due_at': dueAt },
+      (span) => this.submitInner(triggerId, dueAt, body, span),
+    );
+  }
+
+  private async submitInner(
+    triggerId: string,
+    dueAt: string,
+    body: PollSubmit,
+    span: Span,
+  ): Promise<PollOutcome> {
     const trigger = await this.prisma.workflowTrigger.findUnique({
       where: { id: triggerId },
     });
     if (!trigger) return { reason: 'not_found' };
 
     if (body.errorKind || body.errorMessage) {
-      return this.fail(trigger, new Error(body.errorMessage ?? body.errorKind), dueAt, body.retryAfterMs);
+      return this.fail(
+        trigger,
+        new Error(body.errorMessage ?? body.errorKind),
+        dueAt,
+        body.retryAfterMs,
+      );
     }
 
     const definition = findTrigger(trigger.appId, trigger.triggerKey);
-    const polling = definition?.type === 'polling' ? (definition as PollingTrigger) : undefined;
+    const polling =
+      definition?.type === 'polling'
+        ? (definition as PollingTrigger)
+        : undefined;
     if (!polling?.map) return { reason: 'not_found' };
 
     const context = await this.contexts.build({
@@ -120,8 +168,14 @@ export class TriggersService {
       inputs: trigger.inputs as Record<string, unknown>,
     });
 
+    span.setAttributes({
+      'trigger.app_id': trigger.appId,
+      'trigger.key': trigger.triggerKey,
+    });
+
     try {
       const events = await polling.map(body.outputs ?? {}, context);
+      span.setAttribute('events.count', events.length);
       return await this.finish(trigger, events);
     } catch (error) {
       return this.fail(trigger, error, dueAt);
@@ -223,10 +277,9 @@ export class TriggersService {
     dueAt: string,
     retryAfterMs?: number,
   ): Promise<PollOutcome> {
-    const wait = retryAfterMs ?? Math.min(
-      60_000 * 2 ** trigger.consecutiveFailures,
-      3_600_000,
-    );
+    const wait =
+      retryAfterMs ??
+      Math.min(60_000 * 2 ** trigger.consecutiveFailures, 3_600_000);
     const next = nextRunAt(
       { cron: null, intervalSec: null },
       new Date(Date.now() + wait),

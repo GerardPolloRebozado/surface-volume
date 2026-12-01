@@ -19,7 +19,9 @@ describe('resolveInputs', () => {
   });
 
   it('interpolates a reference inside a string', () => {
-    expect(resolveInputs({ text: 'video {{ trigger.video.title }}' }, outputs)).toEqual({
+    expect(
+      resolveInputs({ text: 'video {{ trigger.video.title }}' }, outputs),
+    ).toEqual({
       text: 'video Hello',
     });
   });
@@ -27,7 +29,10 @@ describe('resolveInputs', () => {
   it('recurses into arrays and objects, and blanks missing paths', () => {
     expect(
       resolveInputs(
-        { items: [{ id: '{{ trigger.video.id }}' }], missing: '{{ nope.value }}' },
+        {
+          items: [{ id: '{{ trigger.video.id }}' }],
+          missing: '{{ nope.value }}',
+        },
         outputs,
       ),
     ).toEqual({ items: [{ id: 'abc-123' }], missing: '' });

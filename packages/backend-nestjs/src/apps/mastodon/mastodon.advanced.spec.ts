@@ -1,4 +1,8 @@
-import { deleteStatus, postPoll, bookmarkStatus } from './actions/status.actions';
+import {
+  deleteStatus,
+  postPoll,
+  bookmarkStatus,
+} from './actions/status.actions';
 import { muteAccount, reportAccount } from './actions/moderation.actions';
 import { newMention, newDirectMessage } from './triggers/notification.triggers';
 
@@ -21,17 +25,30 @@ const context = {
 
 describe('advanced mastodon nodes', () => {
   it('plans status mutations', () => {
-    const del = deleteStatus.plan!(context as never) as { calls: { method: string; url: string }[] };
+    const del = deleteStatus.plan!(context as never) as {
+      calls: { method: string; url: string }[];
+    };
     expect(del.calls[0].method).toBe('DELETE');
-    expect(del.calls[0].url).toBe('https://mastodon.social/api/v1/statuses/123');
+    expect(del.calls[0].url).toBe(
+      'https://mastodon.social/api/v1/statuses/123',
+    );
 
-    const bookmark = bookmarkStatus.plan!(context as never) as { calls: { url: string }[] };
-    expect(bookmark.calls[0].url).toBe('https://mastodon.social/api/v1/statuses/123/bookmark');
+    const bookmark = bookmarkStatus.plan!(context as never) as {
+      calls: { url: string }[];
+    };
+    expect(bookmark.calls[0].url).toBe(
+      'https://mastodon.social/api/v1/statuses/123/bookmark',
+    );
   });
 
   it('builds nested poll bodies', () => {
     const plan = postPoll.plan!(context as never) as {
-      calls: { body: { status: string; poll: { options: string[]; expires_in: number } } }[];
+      calls: {
+        body: {
+          status: string;
+          poll: { options: string[]; expires_in: number };
+        };
+      }[];
     };
     expect(plan.calls[0].body.status).toBe('Which one?');
     expect(plan.calls[0].body.poll.options).toEqual(['A', 'B', 'C']);
@@ -39,8 +56,12 @@ describe('advanced mastodon nodes', () => {
   });
 
   it('plans moderation actions', () => {
-    const mute = muteAccount.plan!(context as never) as { calls: { url: string }[] };
-    expect(mute.calls[0].url).toBe('https://mastodon.social/api/v1/accounts/123/mute');
+    const mute = muteAccount.plan!(context as never) as {
+      calls: { url: string }[];
+    };
+    expect(mute.calls[0].url).toBe(
+      'https://mastodon.social/api/v1/accounts/123/mute',
+    );
 
     const report = reportAccount.plan!(context as never) as {
       calls: { url: string; body: Record<string, unknown> }[];
@@ -57,8 +78,12 @@ describe('advanced mastodon nodes', () => {
       credential: context.credential,
       store: {
         get: async <T>(key: string) => memory[key] as T | undefined,
-        set: async (key: string, value: unknown) => { memory[key] = value; },
-        delete: async (key: string) => { delete memory[key]; },
+        set: async (key: string, value: unknown) => {
+          memory[key] = value;
+        },
+        delete: async (key: string) => {
+          delete memory[key];
+        },
       },
     };
     const mention = await newMention.plan!(ctx as never);

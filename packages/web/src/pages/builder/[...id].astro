@@ -14,6 +14,13 @@ const [workflow, apps, connections] = await Promise.all([
 ])
 ---
 <App title="Builder · area" active="builder">
+  <script is:inline>
+    try {
+      if (localStorage.getItem('area.configure-panel-collapsed') === '1') {
+        document.documentElement.setAttribute('data-configure-collapsed', 'true')
+      }
+    } catch (e) {}
+  </script>
   <BuilderRoute
     client:load
     workflowId={workflowId}
@@ -22,3 +29,15 @@ const [workflow, apps, connections] = await Promise.all([
     connections={connections}
   />
 </App>
+
+<style is:global>
+  html[data-configure-collapsed='true'] aside[aria-label='Configure'] {
+    width: 44px;
+  }
+  html[data-configure-collapsed='true'] aside[aria-label='Configure'] .configure-body {
+    display: none;
+  }
+  html[data-configure-collapsed='true'] aside[aria-label='Configure'] .configure-rail {
+    display: flex;
+  }
+</style>

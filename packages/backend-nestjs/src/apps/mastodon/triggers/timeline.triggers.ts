@@ -13,11 +13,14 @@ function account(item: Record<string, unknown>): string {
 function statusEvent(item: Record<string, unknown>): TriggerEvent {
   return {
     id: String(item.id),
-    occurredAt: typeof item.created_at === 'string' ? item.created_at : undefined,
+    occurredAt:
+      typeof item.created_at === 'string' ? item.created_at : undefined,
     data: {
       statusId: String(item.id),
       account: account(item),
-      accountId: String((item.account as Record<string, unknown> | undefined)?.id ?? ''),
+      accountId: String(
+        (item.account as Record<string, unknown> | undefined)?.id ?? '',
+      ),
       content: typeof item.content === 'string' ? item.content : '',
       url: typeof item.url === 'string' ? item.url : '',
       createdAt: typeof item.created_at === 'string' ? item.created_at : '',
@@ -29,11 +32,13 @@ function followEvent(item: Record<string, unknown>): TriggerEvent {
   const value = (item.account ?? {}) as Record<string, unknown>;
   return {
     id: String(item.id),
-    occurredAt: typeof item.created_at === 'string' ? item.created_at : undefined,
+    occurredAt:
+      typeof item.created_at === 'string' ? item.created_at : undefined,
     data: {
       notificationId: String(item.id),
       acct: typeof value.acct === 'string' ? value.acct : '',
-      displayName: typeof value.display_name === 'string' ? value.display_name : '',
+      displayName:
+        typeof value.display_name === 'string' ? value.display_name : '',
       accountId: typeof value.id === 'string' ? value.id : '',
     },
   };
@@ -62,7 +67,12 @@ export const newFollower = mastodonPollingTrigger({
     { key: 'displayName', label: 'Display name', type: 'string' },
     { key: 'accountId', label: 'Account id', type: 'string' },
   ],
-  sample: { notificationId: '1', acct: 'friend@mastodon.social', displayName: 'Friend', accountId: '42' },
+  sample: {
+    notificationId: '1',
+    acct: 'friend@mastodon.social',
+    displayName: 'Friend',
+    accountId: '42',
+  },
   cursorKey: 'followers:seen',
   path: () => '/api/v1/notifications?types[]=follow',
   map: followEvent,
@@ -85,7 +95,9 @@ export const newHashtagStatus = mastodonPollingTrigger({
   sample: timelineSample,
   cursorKey: 'hashtag:seen',
   path: (ctx: RunContext) => {
-    const hashtag = String(ctx.inputs?.hashtag ?? '').replace(/^#/, '').trim();
+    const hashtag = String(ctx.inputs?.hashtag ?? '')
+      .replace(/^#/, '')
+      .trim();
     return `/api/v1/timelines/tag/${encodeURIComponent(hashtag || 'mastodon')}`;
   },
   map: statusEvent,

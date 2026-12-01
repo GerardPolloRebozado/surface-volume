@@ -2,14 +2,16 @@
 import App from '../layouts/App.astro'
 import { ServicesRoute } from '../routes/Services'
 import { ACCESS_COOKIE, BACKEND_URL } from '../lib/auth'
-import { fetchApps, fetchConnections } from '../lib/services'
+import { fetchApps, fetchConnections, fetchCustomConnectors } from '../lib/services'
 
 const token = Astro.cookies.get(ACCESS_COOKIE)?.value ?? ''
-const [apps, connections] = await Promise.all([
+const focusApp = Astro.url.searchParams.get('app')
+const [apps, connections, customConnectors] = await Promise.all([
   fetchApps(token, BACKEND_URL).catch(() => []),
   fetchConnections(token, BACKEND_URL).catch(() => []),
+  fetchCustomConnectors(token, BACKEND_URL).catch(() => []),
 ])
 ---
 <App title="Services · area" active="services">
-  <ServicesRoute client:load apps={apps} connections={connections} />
+  <ServicesRoute client:load apps={apps} connections={connections} customConnectors={customConnectors} initialApp={focusApp} />
 </App>

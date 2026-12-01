@@ -1,11 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import { findApp } from '../apps';
 import { ConnectionCryptoService } from '../connections/connection-crypto.service';
+import type { Connection } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { toAppCredential } from './app-credential';
 import type { RunContext } from './context.types';
 import type { AppCredential } from './credential.types';
 import { createStore } from './store-adapter';
 import { withSpan } from '../telemetry/tracing';
+
+const REFRESH_SKEW_MS = 60_000;
 
 interface BuildContextInput {
   workflowId: string;
@@ -41,10 +45,7 @@ export class RunContextService {
       const connection = await this.prisma.connection.findUniqueOrThrow({
         where: { id: input.connectionId },
       });
-      credential = toAppCredential(
-        connection,
-        this.crypto.decrypt(connection.credentialsEnc),
-      );
+      credential = await this.credentialFor(connection);
     }
 
     return {
@@ -54,5 +55,47 @@ export class RunContextService {
       credential,
       store: createStore(this.prisma, input.workflowId, input.nodeId),
     };
+  }
+
+  private async credentialFor(connection: Connection): Promise<AppCredential> {
+    let credentials = this.crypto.decrypt(connection.credentialsEnc);
+    const app = findApp(connection.appId);
+    const refresh = app?.auth.type === 'oauth2' ? app.auth.refresh : undefined;
+    const refreshToken = credentials.refreshToken;
+    const due =
+      !connection.expiresAt ||
+      connection.expiresAt.getTime() <= Date.now() + REFRESH_SKEW_MS;
+    if (
+      refresh &&
+      due &&
+      typeof refreshToken === 'string' &&
+      refreshToken.length > 0
+    ) {
+      try {
+        const tokens = await refresh(toAppCredential(connection, credentials));
+        credentials = {
+          ...credentials,
+          accessToken: tokens.accessToken,
+          refreshToken: tokens.refreshToken ?? refreshToken,
+        };
+        const encrypted = this.crypto.encrypt(credentials);
+        const expiresAt = new Date(tokens.expiresAt ?? Date.now() + 3_600_000);
+        await this.prisma.connection.update({
+          where: { id: connection.id },
+          data: {
+            credentialsEnc: new Uint8Array(encrypted.credentialsEnc),
+            keyVersion: encrypted.keyVersion,
+            expiresAt,
+            lastRefreshedAt: new Date(),
+            status: 'active',
+            lastError: null,
+          },
+        });
+      } catch {
+        // The stored access token is left in place. A 401 from the provider
+        // still rejects the connection.
+      }
+    }
+    return toAppCredential(connection, credentials);
   }
 }

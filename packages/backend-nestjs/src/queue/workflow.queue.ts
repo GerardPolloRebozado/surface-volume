@@ -1,9 +1,5 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import {
-  Injectable,
-  OnModuleDestroy,
-  OnModuleInit,
-} from '@nestjs/common';
+import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { JOBS, QUEUE } from './queue.constants';
 import { pollJobId, stepJobId } from './job-ids';
@@ -50,7 +46,11 @@ export class WorkflowQueue implements OnModuleInit, OnModuleDestroy {
     const jobId = stepJobId(input.stepId, input.attempt);
     return withSpan(
       'WorkflowQueue.enqueueStep',
-      { 'job.id': jobId, 'step.id': input.stepId, 'step.attempt': input.attempt },
+      {
+        'job.id': jobId,
+        'step.id': input.stepId,
+        'step.attempt': input.attempt,
+      },
       async (span) => {
         if (await this.queue.getJob(jobId)) {
           span.setAttribute('job.deduplicated', true);
@@ -81,29 +81,22 @@ export class WorkflowQueue implements OnModuleInit, OnModuleDestroy {
 
   async enqueuePoll(triggerId: string, dueAt: Date) {
     const jobId = pollJobId(triggerId, dueAt);
-    return withSpan(
-      'WorkflowQueue.enqueuePoll',
-      { 'job.id': jobId, 'trigger.id': triggerId },
-      async (span) => {
-        if (await this.queue.getJob(jobId)) {
-          span.setAttribute('job.deduplicated', true);
-          return;
-        }
+    if (await this.queue.getJob(jobId)) {
+      return;
+    }
 
-        backendMetrics.queueEnqueued.add(1, { job_name: JOBS.poll });
-        return this.queue.add(
-          JOBS.poll,
-          { triggerId, dueAt: dueAt.toISOString(), trace: traceCarrier() },
-          {
-            jobId,
-            priority: 1,
-            delay: Math.max(0, dueAt.getTime() - Date.now()),
-            attempts: 2,
-            backoff: { type: 'exponential', delay: 2000 },
-            removeOnComplete: { age: 3600, count: 1000 },
-            removeOnFail: { age: 86400, count: 5000 },
-          },
-        );
+    backendMetrics.queueEnqueued.add(1, { job_name: JOBS.poll });
+    return this.queue.add(
+      JOBS.poll,
+      { triggerId, dueAt: dueAt.toISOString() },
+      {
+        jobId,
+        priority: 1,
+        delay: Math.max(0, dueAt.getTime() - Date.now()),
+        attempts: 2,
+        backoff: { type: 'exponential', delay: 2000 },
+        removeOnComplete: { age: 3600, count: 1000 },
+        removeOnFail: { age: 86400, count: 5000 },
       },
     );
   }

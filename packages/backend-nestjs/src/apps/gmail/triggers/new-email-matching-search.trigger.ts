@@ -1,17 +1,11 @@
-import type {
-  GmailMessage,
-} from '../gmail.client';
+import type { GmailMessage } from '../gmail.client';
 import type {
   PollingPlan,
   PollingTrigger,
   RunContext,
   TriggerEvent,
 } from '../../../workflow';
-import {
-  getAccessToken,
-  getMessage,
-  listMessageIds,
-} from '../gmail.client';
+import { getAccessToken, getMessage, listMessageIds } from '../gmail.client';
 import { emailOutputFields, emailSample } from '../gmail.outputs';
 import { toEmailEvent } from '../gmail.parse';
 
@@ -35,7 +29,8 @@ function timestamp(message: GmailMessage, fallback: number): number {
 export const newEmailMatchingSearch: PollingTrigger = {
   key: 'new_email_matching_search',
   name: 'New email matching search',
-  description: 'Fires when a new email arrives that matches a Gmail search query.',
+  description:
+    'Fires when a new email arrives that matches a Gmail search query.',
   type: 'polling',
   defaultIntervalSec: 60,
   inputFields: [
@@ -44,7 +39,8 @@ export const newEmailMatchingSearch: PollingTrigger = {
       label: 'Search query',
       type: 'string',
       required: true,
-      helpText: 'Gmail search syntax, e.g. from:boss@company.com has:attachment',
+      helpText:
+        'Gmail search syntax, e.g. from:boss@company.com has:attachment',
     },
   ],
   outputFields: emailOutputFields,
@@ -136,7 +132,8 @@ export const newEmailMatchingSearch: PollingTrigger = {
 
     if (lastCheck === undefined) {
       const seen: SeenMap = {};
-      for (const message of messages) seen[message.id] = timestamp(message, now);
+      for (const message of messages)
+        seen[message.id] = timestamp(message, now);
       await ctx.store.set(SEEN_KEY, seen);
       await ctx.store.set(LAST_CHECK_KEY, now);
       return [];

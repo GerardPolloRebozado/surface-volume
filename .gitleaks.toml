@@ -1,0 +1,25 @@
+title = "Surface Volume secret scan"
+
+[allowlist]
+description = "Known synthetic values and build output; see docs/evidence/SYS-SECRETS.md"
+
+paths = [
+  '''(^|/)\.env$''',
+  '''(^|/)target/''',
+  '''(^|/)dist/''',
+]
+
+regexes = [
+  '''token=abc123def456''',
+  '''api_key: lo-[0-9a-f-]{36}''',
+]
+
+commits = [
+  "e3f3062c87aeefcffddb32584dd951cbffc3ff16",
+  "a92a773bd1e8d57b154131fe9b4bfb020ed60017",
+  "d4200c25003a5a5510fc01a54b8baf9eedf89411",
+  "81d96152fbc4812e64a28875b69fda37aaa05dfc",
+  "c9693e0f799ca7283840db3d56f72eb30964541e",
+  "7c1a7ffe6d8d75961fd40dd3f13335fc11810396",
+  "86e784e7fbbd267cd92ede9a937ab72a87a807aa",
+]

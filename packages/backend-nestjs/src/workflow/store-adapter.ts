@@ -3,10 +3,22 @@ import type { KeyValueStore } from './context.types';
 export interface StoreDb {
   connectorStoreEntry: {
     findUnique(args: {
-      where: { workflowId_nodeId_key: { workflowId: string; nodeId: string; key: string } };
+      where: {
+        workflowId_nodeId_key: {
+          workflowId: string;
+          nodeId: string;
+          key: string;
+        };
+      };
     }): Promise<{ value: unknown } | null>;
     upsert(args: {
-      where: { workflowId_nodeId_key: { workflowId: string; nodeId: string; key: string } };
+      where: {
+        workflowId_nodeId_key: {
+          workflowId: string;
+          nodeId: string;
+          key: string;
+        };
+      };
       create: {
         workflowId: string;
         nodeId: string;

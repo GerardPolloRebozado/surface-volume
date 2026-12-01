@@ -1,4 +1,4 @@
-import type { AppCatalogueEntry, ConnectionResource } from '@/data/contract'
+import type { AppCatalogueEntry, ConnectionResource, CustomConnectorResource, CustomConnectorSpec } from '@/data/contract'
 import { PUBLIC_BACKEND_URL } from './api-client'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -63,4 +63,32 @@ export function testConnection(
 
 export function disconnect(id: string): Promise<void> {
   return request(`/connections/${id}`, { method: 'DELETE' })
+}
+
+export function fetchCustomConnectors(
+  token: string,
+  backend: string,
+): Promise<CustomConnectorResource[]> {
+  return serverRequest('/custom-connectors', token, backend)
+}
+
+export function createCustomConnector(
+  payload: { slug: string; spec: CustomConnectorSpec },
+): Promise<CustomConnectorResource> {
+  return request('/custom-connectors', { method: 'POST', body: JSON.stringify(payload) })
+}
+
+export function updateCustomConnector(
+  id: string,
+  payload: { slug: string; spec: CustomConnectorSpec },
+): Promise<CustomConnectorResource> {
+  return request(`/custom-connectors/${id}`, { method: 'PUT', body: JSON.stringify(payload) })
+}
+
+export function deleteCustomConnector(id: string): Promise<void> {
+  return request(`/custom-connectors/${id}`, { method: 'DELETE' })
+}
+
+export function deleteConnection(id: string): Promise<void> {
+  return request(`/connections/${id}/credentials`, { method: 'DELETE' })
 }

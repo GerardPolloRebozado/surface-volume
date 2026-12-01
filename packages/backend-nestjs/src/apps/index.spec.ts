@@ -6,6 +6,37 @@ describe('app catalogue', () => {
     expect(findTrigger('gmail', 'new_starred_email')?.key).toBe(
       'new_starred_email',
     );
+    expect(findAction('gmail', 'send_email')?.key).toBe('send_email');
+  });
+
+  it('finds the discord app and its components', () => {
+    expect(findApp('discord')?.id).toBe('discord');
+    expect(Object.keys(findApp('discord')?.actions ?? {})).toEqual([
+      'send_message',
+      'send_embed',
+      'delete_message',
+      'create_invite',
+    ]);
+    expect(Object.keys(findApp('discord')?.triggers ?? {})).toEqual([
+      'new_message_in_channel',
+      'new_member',
+      'new_thread',
+    ]);
+  });
+
+  it('finds the drive app and its triggers', () => {
+    expect(findApp('drive')?.id).toBe('drive');
+    expect(Object.keys(findApp('drive')?.triggers ?? {})).toEqual([
+      'new_file_in_folder',
+      'file_updated',
+    ]);
+  });
+
+  it('finds the spotify add_tracks_to_playlist action', () => {
+    expect(findApp('spotify')?.id).toBe('spotify');
+    expect(findAction('spotify', 'add_tracks_to_playlist')?.key).toBe(
+      'add_tracks_to_playlist',
+    );
   });
 
   it('returns undefined for unknown apps and keys', () => {

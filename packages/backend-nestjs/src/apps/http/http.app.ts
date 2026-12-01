@@ -25,7 +25,8 @@ export const httpRequest: ActionDefinition = {
 export const httpPoll: PollingTrigger = {
   key: 'poll',
   name: 'HTTP poll',
-  description: 'Calls an endpoint on the worker and turns the response into events.',
+  description:
+    'Calls an endpoint on the worker and turns the response into events.',
   type: 'polling',
   defaultIntervalSec: 60,
   inputFields: [],

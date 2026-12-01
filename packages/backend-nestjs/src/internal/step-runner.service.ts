@@ -3,7 +3,11 @@ import type { ActionPlan } from '../workflow/action-plan';
 import { PrismaService } from '../prisma/prisma.service';
 import { WorkflowQueue } from '../queue/workflow.queue';
 import { ExecutorService } from '../workflow/executor.service';
-import { jsonOutputs, jsonValue, type ActionResult } from '../workflow/execution-result';
+import {
+  jsonOutputs,
+  jsonValue,
+  type ActionResult,
+} from '../workflow/execution-result';
 import { resolveInputs } from '../workflow/inputs';
 import {
   findNode,
@@ -71,7 +75,10 @@ export class StepRunnerService {
     );
   }
 
-  private async claimInner(stepId: string, attempt: number): Promise<ClaimOutcome> {
+  private async claimInner(
+    stepId: string,
+    attempt: number,
+  ): Promise<ClaimOutcome> {
     const step = await this.prisma.runStep.findUnique({
       where: { id: stepId },
       include: { run: true },
@@ -107,7 +114,8 @@ export class StepRunnerService {
       workflowId: step.run.workflowId,
       nodeId: step.nodeId,
       runId: step.runId,
-      connectionId: node && 'credentialId' in node ? node.credentialId : undefined,
+      connectionId:
+        node && 'credentialId' in node ? node.credentialId : undefined,
       inputs,
     });
 
@@ -123,10 +131,18 @@ export class StepRunnerService {
     return this.finish(prepared, result, attempt);
   }
 
-  async result(stepId: string, attempt: number, body: StepResultBody): Promise<RunOutcome> {
+  async result(
+    stepId: string,
+    attempt: number,
+    body: StepResultBody,
+  ): Promise<RunOutcome> {
     return withSpan(
       'StepRunnerService.result',
-      { 'step.id': stepId, 'step.attempt': attempt, 'step.status': body.status },
+      {
+        'step.id': stepId,
+        'step.attempt': attempt,
+        'step.status': body.status,
+      },
       () => this.resultInner(stepId, attempt, body),
     );
   }
@@ -234,7 +250,10 @@ export class StepRunnerService {
           attempt: String(attempt),
         };
         backendMetrics.stepsFinished.add(1, labels);
-        backendMetrics.stepDuration.record((Date.now() - startedAt) / 1000, labels);
+        backendMetrics.stepDuration.record(
+          (Date.now() - startedAt) / 1000,
+          labels,
+        );
         return outcome;
       },
     );
@@ -249,7 +268,8 @@ export class StepRunnerService {
     if (result.status === 'planned') return { reason: 'done' };
     const inputs = this.resolveInputs(prepared);
 
-    const credentialId = node && 'credentialId' in node ? node.credentialId : undefined;
+    const credentialId =
+      node && 'credentialId' in node ? node.credentialId : undefined;
     if (
       result.status === 'failed' &&
       result.errorKind === 'auth_expired' &&
@@ -262,9 +282,13 @@ export class StepRunnerService {
     }
 
     const onError = node && 'onError' in node ? node.onError : undefined;
-    const strategy = result.status === 'failed' ? (onError?.strategy ?? 'stop') : 'stop';
+    const strategy =
+      result.status === 'failed' ? (onError?.strategy ?? 'stop') : 'stop';
+    const safeToRepeat =
+      result.errorKind === 'retryable' || result.errorKind === 'rate_limited';
     const shouldRetry =
       result.status === 'failed' &&
+      safeToRepeat &&
       strategy === 'retry' &&
       attempt < (onError?.maxRetries ?? 3);
     const retryDelayMs = Math.min(
@@ -284,7 +308,9 @@ export class StepRunnerService {
           })
         : [];
     const branchTaken = continuations.find((c) => c.branchTaken)?.branchTaken;
-    const conditionEval = continuations.find((c) => c.conditionEval)?.conditionEval;
+    const conditionEval = continuations.find(
+      (c) => c.conditionEval,
+    )?.conditionEval;
 
     const created = await this.prisma.$transaction(async (tx) => {
       await tx.stepAttempt.create({
@@ -323,7 +349,8 @@ export class StepRunnerService {
           errorKind: result.errorKind,
           errorMessage: result.errorMessage,
           branchTaken: branchTaken ?? null,
-          conditionEval: conditionEval === undefined ? undefined : jsonValue(conditionEval),
+          conditionEval:
+            conditionEval === undefined ? undefined : jsonValue(conditionEval),
           finishedAt: new Date(),
         },
       });
@@ -350,7 +377,10 @@ export class StepRunnerService {
               ? {}
               : {
                   inputs: jsonValue({
-                    loop: { item: continuation.loopItem, index: continuation.iteration - 1 },
+                    loop: {
+                      item: continuation.loopItem,
+                      index: continuation.iteration - 1,
+                    },
                   }),
                 }),
           },

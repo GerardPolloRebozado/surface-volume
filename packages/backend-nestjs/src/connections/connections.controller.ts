@@ -1,4 +1,12 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+} from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import {
   ApiConflictResponse,
@@ -24,7 +32,9 @@ export class ConnectionsController {
   @Get()
   @ApiOperation({ summary: 'List the current user connections' })
   @ApiOkResponse({ type: [ConnectionResourceDto] })
-  async list(@CurrentUser() user: { id: string }): Promise<ConnectionResourceDto[]> {
+  async list(
+    @CurrentUser() user: { id: string },
+  ): Promise<ConnectionResourceDto[]> {
     return this.connections.list(user.id);
   }
 
@@ -50,6 +60,17 @@ export class ConnectionsController {
     @Param('id') id: string,
   ): Promise<ConnectionTestDto> {
     return this.connections.test(user.id, id);
+  }
+
+  @Delete(':id/credentials')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Delete saved credentials for a connection' })
+  @ApiNotFoundResponse()
+  async remove(
+    @CurrentUser() user: { id: string },
+    @Param('id') id: string,
+  ): Promise<void> {
+    await this.connections.remove(user.id, id);
   }
 
   @Delete(':id')

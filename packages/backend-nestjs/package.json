@@ -14,13 +14,18 @@
     "start:debug": "nest start --debug --watch",
     "start:prod": "node -r ./dist/telemetry/instrumentation.js dist/main",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
-    "test": "jest",
-    "test:watch": "jest --watch",
-    "test:cov": "jest --coverage",
-    "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest",
+    "test:watch": "NODE_OPTIONS=--experimental-vm-modules jest --watch",
+    "test:cov": "NODE_OPTIONS=--experimental-vm-modules jest --coverage",
+    "test:debug": "NODE_OPTIONS=--experimental-vm-modules node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "try:gmail": "ts-node -P tsconfig.json --transpile-only scripts/try-gmail-trigger.ts",
     "try:notion": "ts-node -P tsconfig.json --transpile-only scripts/try-notion-trigger.ts"
+    "try:drive": "ts-node -P tsconfig.json --transpile-only scripts/try-drive-trigger.ts",
+    "lint:check": "eslint \"{src,test}/**/*.ts\"",
+    "test:openapi": "NODE_OPTIONS=--experimental-vm-modules jest --config ./test/jest-openapi.json --forceExit",
+    "fake:http": "ts-node -P tsconfig.json --transpile-only scripts/fake-http-server.ts",
+    "seed:observability": "ts-node -P tsconfig.json --transpile-only scripts/seed-observability.ts"
   },
   "dependencies": {
     "@nestjs/authentication": "0.1.6",
@@ -53,6 +58,7 @@
     "class-transformer": "0.5.1",
     "class-validator": "0.15.1",
     "cookie-parser": "^1.4.7",
+    "cron": "4.4.0",
     "cron-parser": "^5.10.6",
     "ioredis": "^6.0.0",
     "nestjs-pino": "^5.3.2",
@@ -76,6 +82,7 @@
     "eslint": "10.15.0",
     "eslint-config-prettier": "10.1.8",
     "eslint-plugin-prettier": "5.5.7",
+    "globals": "^17.14.0",
     "jest": "30.5.2",
     "prettier": "3.10.1",
     "prisma": "7.10.1",
@@ -85,7 +92,8 @@
     "ts-loader": "9.6.2",
     "ts-node": "10.9.2",
     "tsconfig-paths": "4.2.0",
-    "typescript": "6.0.2"
+    "typescript": "6.0.2",
+    "typescript-eslint": "8.73.0"
   },
   "jest": {
     "moduleFileExtensions": [
@@ -95,6 +103,9 @@
     ],
     "rootDir": "src",
     "testRegex": ".*\\.spec\\.ts$",
+    "moduleNameMapper": {
+      "^(\\.{1,2}/.*)\\.js$": "$1"
+    },
     "transform": {
       ".+\\.(t|j)s$": "ts-jest"
     },

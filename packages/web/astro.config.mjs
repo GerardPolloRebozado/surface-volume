@@ -11,6 +11,19 @@ export default defineConfig({
   },
   integrations: [react()],
   vite: {
+    build: {
+      rolldownOptions: {
+        onLog(level, log, defaultHandler) {
+          if (
+            log.code === 'MODULE_LEVEL_DIRECTIVE' &&
+            log.message.includes('react-compiler-runtime')
+          ) {
+            return
+          }
+          defaultHandler(level, log)
+        },
+      },
+    },
     plugins: [tailwindcss()],
     resolve: {
       alias: {

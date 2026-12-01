@@ -1,0 +1,137 @@
+# Testing
+
+The test strategy is layered: pure logic is unit-tested, the cross-language
+contract is decoded strictly, the runner is tested in Rust, and the whole path is
+exercised by the smoke scripts. Nothing replaces running the app.
+
+## What to run
+
+| Area touched | Minimum |
+|---|---|
+| `src/workflow/*` | `pnpm --filter backend-nestjs exec jest src/workflow` |
+| An app connector | `pnpm --filter backend-nestjs exec jest src/apps/<id>` |
+| Connections / crypto / egress | `pnpm --filter backend-nestjs exec jest src/connections` |
+| Queue, scheduler, internal guard | the matching `jest src/<dir>` |
+| Anything backend-wide | `pnpm test:backend` |
+| Runner | `cd packages/runner-rs && cargo test` |
+| Web | `pnpm build:web`, plus `pnpm --filter surface-web exec tsc --noEmit` |
+| Contract / mobile models | `cd packages/frontend-kmp && ./gradlew :core:jvmTest` |
+| Android compile | `./gradlew :androidApp:assembleDebug` |
+
+`pnpm test:backend` sets no `DISABLE_CRONS`; the unit suites do not start the app,
+so this is only a risk if you add an integration suite that boots `AppModule`. If
+you do, set `DISABLE_CRONS=1`.
+
+## Known baseline
+
+Run backend tests through `pnpm test` (it sets `NODE_OPTIONS=--experimental-vm-modules`).
+Calling `jest` directly fails `app.controller.spec.ts` and `poll-claim-settings.spec.ts`
+with `Must use import to load ES Module`.
+
+Lint is `pnpm --filter backend-nestjs run lint:check` (ESLint flat config in
+`eslint.config.mjs`, Prettier enforced through it). `lint` is the same with `--fix`.
+
+## Pull request CI
+
+`.github/workflows/ci.yml` runs on every pull request. Any failing step fails the check.
+
+| Job | Steps |
+|---|---|
+| `backend` | `lint:check`, `pnpm test`, `pnpm build` |
+| `openapi` | Postgres + Redis services, `prisma migrate deploy`, `test:openapi`, then client generation |
+| `kotlin` | `:androidApp:lintDebug`, `:core:jvmTest :shared:jvmTest`, `:androidApp:assembleDebug` |
+
+`test:openapi` (`test/openapi.e2e-spec.ts`) boots `AppModule`, serves the document
+built by `src/openapi.ts` (the same one `main.ts` serves) and fails once per MVP
+route missing from `GET /api-json`. Add a route to `MVP_ROUTES` when a client starts
+calling it.
+
+Client generation: the old `build.yml` was removed in `c472b86`. The `openapi` job
+replaces it: it starts the built server, fetches `/api-json`, runs
+`scripts/generate-api-client.sh` and uploads `openapi.json`, `api-client-ts` and
+`api-client-kt` as the `api-clients` artifact. The script is unchanged for local
+use. The job publishes no images or releases.
+
+## Backend tests
+
+- Live next to the code as `*.spec.ts`.
+- `ts-jest`, `rootDir: src`. Import the unit directly; do not boot Nest unless the
+  test is about wiring.
+- Time is injected where it matters (`next-run`, retries); do not sleep.
+- Provider calls are faked by replacing `global.fetch` (see
+  `gmail.testing-spec.ts`) or by asserting the `plan` output. No live network.
+- A cursor test must cover: first poll emits nothing and stores the cursor; second
+  poll emits only newer items; the same item twice is deduped by `id`.
+
+A good backend test asserts a behaviour, not an implementation detail:
+
+```ts
+expect(await service.claim(stepId, 1)).toEqual({ reason: 'already_running' });
+```
+
+not `expect(updateMany).toHaveBeenCalledTimes(1)`.
+
+## Runner tests
+
+`cargo test` covers the executor and helpers. The hot spots are:
+
+- JSON path extraction (`$.items[*].id`);
+- template substitution and its empty-string fallback;
+- status classification (`429` vs `5xx` vs `401`);
+- redaction of headers and bodies before logging.
+
+If you change `executor.rs`, add a test with a concrete plan and a fake response.
+The runner has no database; a test that needs Postgres is in the wrong package.
+
+## Contract and mobile
+
+`packages/frontend-kmp/core/src/commonTest/.../ContractTest.kt` decodes every
+fixture with `ignoreUnknownKeys = false`. It also checks relational invariants:
+
+- every workflow list projection matches its graph;
+- every node has an inbound link;
+- every `lastRun` matches the corresponding run fixture;
+- branch paths and statuses are the ones the server writes.
+
+When you change an API shape, update `packages/contract/types.ts` and the fixtures
+in the same commit. A fixture edited only to make a test pass is a contract bug.
+
+`:core` also builds the fixture Kotlin source from `contract/fixtures/*.json`. If a
+fixture is missing or malformed, the Gradle task fails before the test does.
+
+## Web
+
+`astro build` compiles the SSR pages but does not type-check the React islands.
+Run `tsc --noEmit` in `packages/web` when you change a `.tsx` or a prop type. There
+is no browser-based visual test suite in the repo; do not claim a visual check you
+did not do. SSR HTML can be inspected with `curl` against `pnpm dev:web`.
+
+## End-to-end and smoke
+
+| Script | Use |
+|---|---|
+| `scripts/start-everything.sh` | Start datastores, API, worker; writes logs to `/tmp/opencode` |
+| `scripts/smoke-branch.sh` | Branch/filter behaviour against a live stack |
+| `scripts/smoke-mastodon.sh` | Connect, poll, and post against Mastodon |
+| `scripts/smoke-runner.sh` | Claim/execute/report a step through the runner |
+
+The smoke scripts need real services and credentials. They are for local
+verification, not CI. A PR that changes the runner or the queue should report one
+of them, or state why it could not run.
+
+## What a passing change looks like
+
+1. The new test fails on the old code. Prove it, then apply the change.
+2. The touched package's full suite passes, not only the new file.
+3. The build passes (`pnpm build:backend`, `pnpm build:web`, `cargo build`).
+4. No new warning in the test output.
+5. The PR lists the commands and the result, including the known failing suite if
+   it appeared.
+
+## Do not
+
+- Skip a test to get green.
+- Assert on log text.
+- Use `sleep` to wait for a queue; inject the due time or call the handler.
+- Add a live provider call to CI.
+- Update a fixture without updating the type or DTO it represents.

@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { QueueModule } from '../queue/queue.module';
 import { UsersModule } from '../users/users.module';
 import { ConnectionsModule } from '../connections/connections.module';
+import { PlanEgressService } from '../connections/plan-egress';
+import { CustomConnectorsModule } from '../custom-connectors/custom-connectors.module';
 import { ScheduleService } from '../scheduler/schedule.service';
 import { WorkflowService } from './workflow.service';
 import { RunsService } from './runs.service';
@@ -12,7 +14,12 @@ import { WorkflowsController } from './workflows.controller';
 import { WorkflowCrudService } from './workflow-crud.service';
 
 @Module({
-  imports: [QueueModule, UsersModule, ConnectionsModule],
+  imports: [
+    QueueModule,
+    UsersModule,
+    ConnectionsModule,
+    CustomConnectorsModule,
+  ],
   controllers: [RunsController, WorkflowsController],
   providers: [
     ScheduleService,
@@ -20,7 +27,12 @@ import { WorkflowCrudService } from './workflow-crud.service';
     RunsService,
     WorkflowCrudService,
     RunContextService,
-    ExecutorService,
+    {
+      provide: ExecutorService,
+      useFactory: (planEgress: PlanEgressService) =>
+        new ExecutorService(planEgress),
+      inject: [PlanEgressService],
+    },
   ],
   exports: [RunsService, RunContextService, ExecutorService],
 })

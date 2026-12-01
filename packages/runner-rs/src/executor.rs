@@ -4,6 +4,9 @@ use reqwest::{Client, Method, StatusCode};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
+use std::net::IpAddr;
+use std::time::Duration;
+use tokio::time::timeout;
 use tracing::Instrument;
 
 use crate::redaction;
@@ -19,6 +22,9 @@ pub struct PlanCall {
     pub for_each: Option<String>,
     #[serde(rename = "as")]
     pub item_name: Option<String>,
+    /// Absent means the call may be retried. False makes a transport error or a 5xx fatal.
+    #[serde(default)]
+    pub retryable: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -188,7 +194,17 @@ async fn execute_one_inner(
         request = request.json(&resolve_value(body, values));
     }
 
-    let response = request.send().await?;
+    if let Some(error) = check_egress(&url, call_is_retryable(call)).await {
+        return Ok((Value::Null, Some(error)));
+    }
+
+    let response = match request.send().await {
+        Ok(response) => response,
+        Err(error) if !call_is_retryable(call) => {
+            return Ok((Value::Null, Some(fatal_transport(error.to_string()))));
+        }
+        Err(error) => return Err(error.into()),
+    };
     let status = response.status();
     let retry_after_ms = response
         .headers()
@@ -209,16 +225,28 @@ async fn execute_one_inner(
             let remaining = reset.checked_sub(now)?;
             if remaining <= 0 { None } else { Some(remaining as u64) }
         });
-    let text = response.text().await?;
-    let parsed: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+    let bytes = match response.bytes().await {
+        Ok(bytes) => bytes,
+        Err(error) if !call_is_retryable(call) => {
+            return Ok((Value::Null, Some(fatal_transport(error.to_string()))));
+        }
+        Err(error) => return Err(error.into()),
+    };
+    let limit = max_response_bytes();
+    if response_too_large(bytes.len(), limit) {
+        return Ok((
+            Value::Null,
+            Some(fatal_transport(format!(
+                "{} response exceeds {} bytes",
+                call.id, limit
+            ))),
+        ));
+    }
+    let text = String::from_utf8_lossy(&bytes);
+    let parsed: Value = serde_json::from_str(text.as_ref()).unwrap_or(Value::Null);
 
     if !status.is_success() {
-        let kind = match status {
-            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => "auth_expired",
-            StatusCode::TOO_MANY_REQUESTS => "rate_limited",
-            status if status.is_server_error() => "retryable",
-            _ => "fatal",
-        };
+        let kind = error_kind(status, &parsed, call_is_retryable(call));
         return Ok((
             parsed,
             Some(CallError {
@@ -287,6 +315,154 @@ pub async fn execute_plan(http: &Client, plan: ActionPlan) -> Result<(Value, Opt
     Ok((values, None))
 }
 
+fn call_is_retryable(call: &PlanCall) -> bool {
+    call.retryable.unwrap_or(true)
+}
+
+fn is_private_ip(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => {
+            let octets = v4.octets();
+            octets[0] == 0
+                || octets[0] == 10
+                || octets[0] == 127
+                || (octets[0] == 169 && octets[1] == 254)
+                || (octets[0] == 172 && (16..=31).contains(&octets[1]))
+                || (octets[0] == 192 && octets[1] == 168)
+                || (octets[0] == 100 && (64..=127).contains(&octets[1]))
+                || octets[0] == 224
+                || octets[0] == 255
+        }
+        IpAddr::V6(v6) => {
+            if v6.is_loopback()
+                || v6.is_unique_local()
+                || v6.is_unicast_link_local()
+                || v6.is_multicast()
+                || v6.is_unspecified()
+            {
+                return true;
+            }
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return is_private_ip(IpAddr::V4(v4));
+            }
+            false
+        }
+    }
+}
+
+async fn check_egress(url: &str, retryable: bool) -> Option<CallError> {
+    let parsed = match reqwest::Url::parse(url) {
+        Ok(url) => url,
+        Err(_) => {
+            return Some(CallError {
+                kind: "fatal",
+                message: "invalid request URL".to_string(),
+                retry_after_ms: None,
+            });
+        }
+    };
+
+    let host = match parsed.host_str() {
+        Some(host) if !host.is_empty() => host,
+        _ => {
+            return Some(CallError {
+                kind: "fatal",
+                message: "request URL has no host".to_string(),
+                retry_after_ms: None,
+            });
+        }
+    };
+
+    if host.eq_ignore_ascii_case("localhost") {
+        return Some(CallError {
+            kind: "fatal",
+            message: "localhost is not allowed".to_string(),
+            retry_after_ms: None,
+        });
+    }
+
+    if let Ok(ip) = host.parse::<IpAddr>() {
+        if is_private_ip(ip) {
+            return Some(CallError {
+                kind: "fatal",
+                message: format!("private address is not allowed: {}", ip),
+                retry_after_ms: None,
+            });
+        }
+        return None;
+    }
+
+    let port = parsed.port_or_known_default().unwrap_or(80);
+    let address = format!("{}:{}", host, port);
+    let lookup = timeout(Duration::from_secs(5), tokio::net::lookup_host(&address)).await;
+    match lookup {
+        Ok(Ok(addrs)) => {
+            for addr in addrs {
+                if is_private_ip(addr.ip()) {
+                    return Some(CallError {
+                        kind: "fatal",
+                        message: format!("{} resolves to a private address", host),
+                        retry_after_ms: None,
+                    });
+                }
+            }
+            None
+        }
+        Ok(Err(_)) => Some(CallError {
+            kind: if retryable { "retryable" } else { "fatal" },
+            message: format!("could not resolve {}", host),
+            retry_after_ms: None,
+        }),
+        Err(_) => Some(CallError {
+            kind: if retryable { "retryable" } else { "fatal" },
+            message: format!("DNS lookup for {} timed out", host),
+            retry_after_ms: None,
+        }),
+    }
+}
+
+fn fatal_transport(message: String) -> CallError {
+    CallError { kind: "fatal", message, retry_after_ms: None }
+}
+
+fn max_response_bytes() -> usize {
+    std::env::var("MAX_RESPONSE_BYTES")
+        .ok()
+        .and_then(|value| value.parse::<usize>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(5_000_000)
+}
+
+fn response_too_large(len: usize, limit: usize) -> bool {
+    len > limit
+}
+
+/// 401 is the only status that means the credential itself was rejected.
+/// Gmail also uses 403 for rate limits, and that must not disable the connection.
+fn error_kind(status: StatusCode, body: &Value, retryable: bool) -> &'static str {
+    match status {
+        StatusCode::UNAUTHORIZED => "auth_expired",
+        StatusCode::FORBIDDEN if rate_limited_body(body) => "rate_limited",
+        StatusCode::FORBIDDEN => "fatal",
+        StatusCode::TOO_MANY_REQUESTS => "rate_limited",
+        status if status.is_server_error() && retryable => "retryable",
+        status if status.is_server_error() => "fatal",
+        _ => "fatal",
+    }
+}
+
+fn rate_limited_body(body: &Value) -> bool {
+    let Some(errors) = body.pointer("/error/errors").and_then(Value::as_array) else {
+        return false;
+    };
+    errors.iter().any(|error| {
+        error.get("reason").and_then(Value::as_str).map(|reason| {
+            let reason = reason.to_ascii_lowercase();
+            reason.contains("ratelimit") || reason.contains("quota")
+        }).unwrap_or(false)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -310,5 +486,35 @@ mod tests {
         let values = json!({ "ids": ["1", "2"] });
         assert_eq!(resolve_string("id={{ ids[0] }}", &values), "id=1");
         assert_eq!(resolve_string("{{ ids }}", &values), "[\"1\",\"2\"]");
+    }
+
+    #[test]
+    fn caps_response_size() {
+        assert!(!response_too_large(100, 200));
+        assert!(response_too_large(201, 200));
+    }
+
+    #[test]
+    fn blocks_private_addresses() {
+        assert!(is_private_ip("127.0.0.1".parse().unwrap()));
+        assert!(is_private_ip("10.0.0.1".parse().unwrap()));
+        assert!(is_private_ip("169.254.169.254".parse().unwrap()));
+        assert!(is_private_ip("::1".parse().unwrap()));
+        assert!(!is_private_ip("8.8.8.8".parse().unwrap()));
+    }
+
+    #[test]
+    fn only_401_expires_the_credential() {
+        let rate_limit = json!({
+            "error": { "errors": [{ "reason": "userRateLimitExceeded" }] }
+        });
+        let denied = json!({
+            "error": { "errors": [{ "reason": "insufficientPermissions" }] }
+        });
+        assert_eq!(error_kind(StatusCode::UNAUTHORIZED, &json!({}), true), "auth_expired");
+        assert_eq!(error_kind(StatusCode::FORBIDDEN, &rate_limit, true), "rate_limited");
+        assert_eq!(error_kind(StatusCode::FORBIDDEN, &denied, true), "fatal");
+        assert_eq!(error_kind(StatusCode::INTERNAL_SERVER_ERROR, &json!({}), false), "fatal");
+        assert_eq!(error_kind(StatusCode::INTERNAL_SERVER_ERROR, &json!({}), true), "retryable");
     }
 }

@@ -1,9 +1,5 @@
 import type { ActionDefinition } from '../../../workflow';
-import {
-  contextCredential,
-  idempotencyKey,
-  request,
-} from '../mastodon.client';
+import { contextCredential, idempotencyKey, request } from '../mastodon.client';
 import { accountOutputFields, accountSample } from '../mastodon.outputs';
 import { stringValue } from './status.actions';
 
@@ -14,7 +10,12 @@ type Ctx = {
   nodeId?: string;
 };
 
-function planFor(ctx: Ctx, id: string, path: string, body?: Record<string, unknown>) {
+function planFor(
+  ctx: Ctx,
+  id: string,
+  path: string,
+  body?: Record<string, unknown>,
+) {
   const credential = contextCredential(ctx as never);
   return {
     calls: [
@@ -40,7 +41,11 @@ function planFor(ctx: Ctx, id: string, path: string, body?: Record<string, unkno
   };
 }
 
-async function runCall(ctx: Ctx, path: string, body?: Record<string, unknown>): Promise<Record<string, unknown>> {
+async function runCall(
+  ctx: Ctx,
+  path: string,
+  body?: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
   const credential = contextCredential(ctx as never);
   return request<Record<string, unknown>>(credential, path, {
     method: 'POST',
@@ -57,7 +62,12 @@ const accountIdField = {
   helpText: 'Use an output reference, e.g. {{ trigger.accountId }}',
 };
 
-function accountAction(key: string, name: string, description: string, suffix: string): ActionDefinition {
+function accountAction(
+  key: string,
+  name: string,
+  description: string,
+  suffix: string,
+): ActionDefinition {
   return {
     key,
     name,
@@ -66,10 +76,17 @@ function accountAction(key: string, name: string, description: string, suffix: s
     outputFields: accountOutputFields,
     sample: accountSample,
     plan(ctx) {
-      return planFor(ctx, key, `/api/v1/accounts/${encodeURIComponent(stringValue(ctx.inputs.id))}/${suffix}`);
+      return planFor(
+        ctx,
+        key,
+        `/api/v1/accounts/${encodeURIComponent(stringValue(ctx.inputs.id))}/${suffix}`,
+      );
     },
     run(ctx) {
-      return runCall(ctx, `/api/v1/accounts/${encodeURIComponent(stringValue(ctx.inputs.id))}/${suffix}`);
+      return runCall(
+        ctx,
+        `/api/v1/accounts/${encodeURIComponent(stringValue(ctx.inputs.id))}/${suffix}`,
+      );
     },
   };
 }

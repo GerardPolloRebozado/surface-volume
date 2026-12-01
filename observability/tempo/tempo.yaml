@@ -23,7 +23,7 @@ storage:
 
 backend_worker:
   compaction:
-    block_retention: 168h
+    block_retention: 720h
 
 usage_report:
   reporting_enabled: false
