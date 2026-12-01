@@ -24,6 +24,14 @@ describe('app catalogue', () => {
     ]);
   });
 
+  it('finds the drive app and its triggers', () => {
+    expect(findApp('drive')?.id).toBe('drive');
+    expect(Object.keys(findApp('drive')?.triggers ?? {})).toEqual([
+      'new_file_in_folder',
+      'file_updated',
+    ]);
+  });
+
   it('returns undefined for unknown apps and keys', () => {
     expect(findApp('unknown')).toBeUndefined();
     expect(findTrigger('gmail', 'unknown')).toBeUndefined();
