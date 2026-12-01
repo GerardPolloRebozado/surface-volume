@@ -1,7 +1,19 @@
 # SEC-SSRF — outbound plan URLs
 
-## Claim
+## Attack demonstration
 
+1. Create a directory with a file named `secret` and start a controlled target:
+   ```bash
+   mkdir -p /tmp/ssrf-target && printf 'SECRET' > /tmp/ssrf-target/secret
+   python3 -m http.server 9876 --bind 127.0.0.1 --directory /tmp/ssrf-target
+   ```
+2. With the guard removed from `src/connections/plan-egress.ts`, save a workflow whose
+   HTTP action URL is `http://127.0.0.1:9876/secret` and run it. The target log
+   shows the request and the run step stores the response.
+3. Restore the guard and repeat. The run fails, `security.ssrf.blocked` is written
+   to `audit_logs`, and the target log shows no request.
+
+## Claim
 A workflow definition cannot make the runner send an HTTP request to private,
 loopback, link-local or reserved addresses, and a provider redirect cannot turn
 an allowed request into one.
