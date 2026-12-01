@@ -21,6 +21,7 @@ export interface NotionPage {
   id: string;
   url?: string;
   created_time: string;
+  last_edited_time?: string;
   created_by?: { id?: string };
   properties?: Record<string, NotionProperty>;
 }
@@ -30,6 +31,12 @@ export interface NotionDataSource {
   id: string;
   title?: NotionRichText[];
   parent?: { type?: string; database_id?: string };
+}
+
+export interface NotionDataSourceSchema {
+  object: 'data_source';
+  id: string;
+  properties?: Record<string, { id: string; name?: string; type: string }>;
 }
 
 export interface NotionDatabase {
@@ -117,12 +124,28 @@ export interface PageQueryResult {
   complete: boolean;
 }
 
-/** Pages of a data source created on or after `since`, oldest first. */
-export async function queryPagesCreatedSince(
+export function retrieveDataSource(
   token: string,
   dataSourceId: string,
-  since: string,
-  maxPages = 5,
+): Promise<NotionDataSourceSchema> {
+  return notionFetch<NotionDataSourceSchema>(
+    token,
+    'GET',
+    `/data_sources/${encodeURIComponent(dataSourceId)}`,
+  );
+}
+
+export interface DataSourceQuery {
+  filter?: unknown;
+  sorts?: unknown[];
+  maxPages?: number;
+}
+
+/** Queries a data source, following `next_cursor` for at most `maxPages` pages. */
+export async function queryDataSource(
+  token: string,
+  dataSourceId: string,
+  { filter, sorts, maxPages = 5 }: DataSourceQuery = {},
 ): Promise<PageQueryResult> {
   const pages: NotionPage[] = [];
   let cursor: string | undefined;
@@ -132,11 +155,8 @@ export async function queryPagesCreatedSince(
       'POST',
       `/data_sources/${encodeURIComponent(dataSourceId)}/query`,
       {
-        filter: {
-          timestamp: 'created_time',
-          created_time: { on_or_after: since },
-        },
-        sorts: [{ timestamp: 'created_time', direction: 'ascending' }],
+        ...(filter ? { filter } : {}),
+        ...(sorts ? { sorts } : {}),
         page_size: 100,
         ...(cursor ? { start_cursor: cursor } : {}),
       },
@@ -146,6 +166,20 @@ export async function queryPagesCreatedSince(
     if (!cursor) return { pages, complete: true };
   }
   return { pages, complete: false };
+}
+
+/** Pages of a data source created on or after `since`, oldest first. */
+export function queryPagesCreatedSince(
+  token: string,
+  dataSourceId: string,
+  since: string,
+  maxPages = 5,
+): Promise<PageQueryResult> {
+  return queryDataSource(token, dataSourceId, {
+    filter: { timestamp: 'created_time', created_time: { on_or_after: since } },
+    sorts: [{ timestamp: 'created_time', direction: 'ascending' }],
+    maxPages,
+  });
 }
 
 /** Every data source shared with the integration. */

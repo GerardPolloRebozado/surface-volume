@@ -1,14 +1,14 @@
-import { ActionError } from '../../../workflow';
 import type {
   PollingTrigger,
   RunContext,
   TriggerEvent,
 } from '../../../workflow';
+import { getAccessToken, queryPagesCreatedSince } from '../notion.client';
 import {
-  getAccessToken,
-  queryPagesCreatedSince,
-  retrieveDatabase,
-} from '../notion.client';
+  databaseId,
+  nowToMinute,
+  resolveDataSource,
+} from '../notion.datasource';
 import { databaseChoices } from '../notion.choices';
 import { pageOutputFields, pageSample } from '../notion.outputs';
 import { toPageEvent } from '../notion.parse';
@@ -23,34 +23,6 @@ export const MAX_PAGES = 5;
 export interface NewItemCursor {
   time: string;
   ids: string[];
-}
-
-function databaseId(ctx: RunContext): string {
-  const value = ctx.inputs?.database_id;
-  if (typeof value !== 'string' || value.trim() === '') {
-    throw new ActionError('database_id is required', 'fatal');
-  }
-  return value.trim();
-}
-
-async function resolveDataSource(
-  ctx: RunContext,
-  token: string,
-  dbId: string,
-): Promise<string> {
-  const key = `data_source:${dbId}`;
-  const cached = await ctx.store.get<string>(key);
-  if (cached) return cached;
-  const database = await retrieveDatabase(token, dbId);
-  const id = database.data_sources?.[0]?.id;
-  if (!id) {
-    throw new ActionError(
-      `Notion database ${dbId} has no data source`,
-      'fatal',
-    );
-  }
-  await ctx.store.set(key, id);
-  return id;
 }
 
 export const newDatabaseItem: PollingTrigger = {
@@ -79,11 +51,8 @@ export const newDatabaseItem: PollingTrigger = {
     const cursor = await ctx.store.get<NewItemCursor>(CURSOR_KEY);
 
     if (cursor === undefined) {
-      // Truncate to the minute: Notion rounds created_time down
-      const now = new Date();
-      now.setUTCSeconds(0, 0);
       await ctx.store.set(CURSOR_KEY, {
-        time: now.toISOString(),
+        time: nowToMinute(),
         ids: [],
       } satisfies NewItemCursor);
       return [];

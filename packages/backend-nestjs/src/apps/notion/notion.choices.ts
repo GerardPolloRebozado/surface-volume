@@ -1,5 +1,10 @@
 import type { RunContext } from '../../workflow';
-import { getAccessToken, searchDataSources } from './notion.client';
+import {
+  getAccessToken,
+  retrieveDataSource,
+  searchDataSources,
+} from './notion.client';
+import { databaseId, resolveDataSource } from './notion.datasource';
 import { plainText } from './notion.parse';
 
 export interface Choice {
@@ -17,4 +22,15 @@ export async function databaseChoices(ctx: RunContext): Promise<Choice[]> {
     byDatabase.set(databaseId, plainText(source.title) || 'Untitled');
   }
   return [...byDatabase].map(([value, label]) => ({ value, label }));
+}
+
+/** Properties of the selected database (needs `database_id` in the inputs). */
+export async function propertyChoices(ctx: RunContext): Promise<Choice[]> {
+  const token = getAccessToken(ctx);
+  const dataSourceId = await resolveDataSource(ctx, token, databaseId(ctx));
+  const schema = await retrieveDataSource(token, dataSourceId);
+  return Object.entries(schema.properties ?? {}).map(([name, prop]) => ({
+    value: prop.id,
+    label: `${prop.name ?? name} (${prop.type})`,
+  }));
 }

@@ -1,4 +1,5 @@
 import type { AppDefinition } from '../../workflow';
+import { databaseItemPropertyChanged } from './triggers/database-item-property-changed.trigger';
 import { newDatabaseItem } from './triggers/new-database-item.trigger';
 
 /**
@@ -18,6 +19,7 @@ export const notionApp: AppDefinition = {
   },
   triggers: {
     [newDatabaseItem.key]: newDatabaseItem,
+    [databaseItemPropertyChanged.key]: databaseItemPropertyChanged,
   },
   actions: {},
 };

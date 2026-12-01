@@ -24,3 +24,23 @@ export const pageSample: Record<string, unknown> = {
     Status: { id: 'abcd', type: 'status', status: { name: 'Open' } },
   },
 };
+
+export const propertyChangeOutputFields: OutputField[] = [
+  { key: 'page_id', label: 'Page ID', type: 'string' },
+  { key: 'url', label: 'URL', type: 'string' },
+  { key: 'title', label: 'Title', type: 'string' },
+  { key: 'property', label: 'Property', type: 'string' },
+  { key: 'old_value', label: 'Old value', type: 'string' },
+  { key: 'new_value', label: 'New value', type: 'string' },
+  { key: 'last_edited_time', label: 'Last edited at', type: 'datetime' },
+];
+
+export const propertyChangeSample: Record<string, unknown> = {
+  page_id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d',
+  url: 'https://www.notion.so/Fix-login-1a2b3c4d5e6f4a7b8c9d0e1f2a3b4c5d',
+  title: 'Fix login',
+  property: 'Status',
+  old_value: 'In progress',
+  new_value: 'Done',
+  last_edited_time: '2026-11-20T16:42:00.000Z',
+};
