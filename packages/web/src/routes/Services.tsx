@@ -6,8 +6,8 @@ import { ListRow } from '@/components/ListRow'
 import { Page } from '@/components/Page'
 import { Pill } from '@/components/Pill'
 import { ServiceMark } from '@/components/ServiceMark'
-import type { AppCatalogueEntry, ConnectionResource } from '@/data/contract'
-import { connectApp, deleteConnection, disconnect, testConnection } from '@/lib/services'
+import type { AppCatalogueEntry, ConnectionResource, CustomConnectorResource } from '@/data/contract'
+import { connectApp, createCustomConnector, deleteConnection, deleteCustomConnector, disconnect, testConnection } from '@/lib/services'
 
 type Tone = 'ok' | 'bad' | 'warn'
 
@@ -21,10 +21,12 @@ function status(status: ConnectionResource['status']): { label: string; tone: To
 export function ServicesRoute({
   apps,
   connections,
+  customConnectors = [],
   initialApp = null,
 }: {
   apps: AppCatalogueEntry[]
   connections: ConnectionResource[]
+  customConnectors?: CustomConnectorResource[]
   initialApp?: string | null
 }) {
   const [open, setOpen] = useState<string | null>(() => {
@@ -34,6 +36,11 @@ export function ServicesRoute({
   const [values, setValues] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [customOpen, setCustomOpen] = useState(false)
+  const [customSlug, setCustomSlug] = useState('')
+  const [customSpec, setCustomSpec] = useState('')
+  const [customError, setCustomError] = useState('')
+  const [customBusy, setCustomBusy] = useState(false)
 
   const connected = connections.filter((item) => item.status === 'active').length
 
@@ -92,6 +99,31 @@ export function ServicesRoute({
     } catch (err) {
       setError((err as Error).message)
       setBusy(false)
+    }
+  }
+
+  async function createCustom() {
+    setCustomBusy(true)
+    setCustomError('')
+    try {
+      const payload = { slug: customSlug.trim(), spec: JSON.parse(customSpec) }
+      await createCustomConnector(payload)
+      window.location.reload()
+    } catch (err) {
+      setCustomError((err as Error).message)
+      setCustomBusy(false)
+    }
+  }
+
+  async function removeCustom(id: string) {
+    setCustomBusy(true)
+    setCustomError('')
+    try {
+      await deleteCustomConnector(id)
+      window.location.reload()
+    } catch (err) {
+      setCustomError((err as Error).message)
+      setCustomBusy(false)
     }
   }
 
@@ -237,6 +269,83 @@ export function ServicesRoute({
               )
             })}
           </div>
+
+          <div className="mt-5 text-[11px] font-semibold uppercase tracking-[.09em] text-faint">
+            Custom connectors
+          </div>
+          <div className="card p-0">
+            {customConnectors.length === 0 ? (
+              <div className="px-4 py-4 text-[12px] text-mute">No custom connectors yet.</div>
+            ) : (
+              customConnectors.map((connector, index) => (
+                <div key={connector.id} className={index > 0 ? 'border-t border-line' : ''}>
+                  <ListRow
+                    leading={<ServiceMark id={connector.appId} size={28} />}
+                    content={
+                      <>
+                        <div className="text-[13px] font-medium">{connector.name}</div>
+                        <div className="text-[11.5px] text-mute">
+                          {Object.keys(connector.spec.actions).length} actions · {Object.keys(connector.spec.triggers).length} triggers
+                        </div>
+                      </>
+                    }
+                    trailing={
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm btn-danger"
+                        disabled={customBusy}
+                        onClick={() => removeCustom(connector.id)}
+                      >
+                        Delete
+                      </button>
+                    }
+                  />
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="mt-3">
+            <button
+              type="button"
+              className="btn btn-sm btn-accent"
+              onClick={() => setCustomOpen((value) => !value)}
+            >
+              {customOpen ? 'Close' : 'New custom connector'}
+            </button>
+          </div>
+
+          {customOpen ? (
+            <div className="mt-3 card">
+              <label className="mb-3 block">
+                <span className="label">Slug</span>
+                <input
+                  className="input mt-1"
+                  value={customSlug}
+                  placeholder="acme-crm"
+                  onChange={(event) => setCustomSlug(event.target.value)}
+                />
+              </label>
+              <label className="mb-3 block">
+                <span className="label">Spec (JSON)</span>
+                <textarea
+                  className="input mt-1"
+                  rows={12}
+                  value={customSpec}
+                  onChange={(event) => setCustomSpec(event.target.value)}
+                />
+              </label>
+              {customError ? <div className="err mb-3">{customError}</div> : null}
+              <button
+                type="button"
+                className="btn btn-accent btn-sm"
+                disabled={customBusy}
+                onClick={() => createCustom()}
+              >
+                {customBusy ? 'Saving…' : 'Save connector'}
+              </button>
+            </div>
+          ) : null}
         </Page>
       </div>
     </div>
