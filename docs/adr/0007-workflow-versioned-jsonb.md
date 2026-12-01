@@ -4,6 +4,7 @@
 * Date: 2026-11-16
 * Deciders: the whole team
 * Refines: [ADR 0003](0003-postgresql-database.md)
+* Numbering note: the number `0007` is shared with [0007-triggers](0007-triggers.md). Both records are current; neither supersedes the other.
 
 ## Context
 

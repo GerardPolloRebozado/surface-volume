@@ -1,8 +1,9 @@
 # Testing
 
 The test strategy is layered: pure logic is unit-tested, the cross-language
-contract is decoded strictly, the runner is tested in Rust, and the whole path is
-exercised by the smoke scripts. Nothing replaces running the app.
+contract is decoded strictly, the runner is tested in Rust, and the served
+OpenAPI document is checked in CI. There are no committed smoke scripts. Nothing
+replaces running the app.
 
 ## What to run
 
@@ -33,7 +34,7 @@ Lint is `pnpm --filter backend-nestjs run lint:check` (ESLint flat config in
 
 ## Pull request CI
 
-`.github/workflows/ci.yml` runs on every pull request. Any failing step fails the check.
+`.github/workflows/magic_action.yml` runs on every pull request. Any failing step fails the check.
 
 | Job | Steps |
 |---|---|
@@ -108,16 +109,19 @@ did not do. SSR HTML can be inspected with `curl` against `pnpm dev:web`.
 
 ## End-to-end and smoke
 
+No smoke scripts are committed. The scripts that exist are operational helpers,
+not end-to-end tests:
+
 | Script | Use |
 |---|---|
-| `scripts/start-everything.sh` | Start datastores, API, worker; writes logs to `/tmp/opencode` |
-| `scripts/smoke-branch.sh` | Branch/filter behaviour against a live stack |
-| `scripts/smoke-mastodon.sh` | Connect, poll, and post against Mastodon |
-| `scripts/smoke-runner.sh` | Claim/execute/report a step through the runner |
+| `scripts/scan-secrets.sh` | gitleaks over the tree and full history |
+| `scripts/check-logs-for-secrets.sh` | boot all three stacks with a dummy secret and grep the logs |
+| `scripts/generate-api-client.sh` | regenerate the Kotlin and TypeScript clients from OpenAPI |
 
-The smoke scripts need real services and credentials. They are for local
-verification, not CI. A PR that changes the runner or the queue should report one
-of them, or state why it could not run.
+A PR that changes the runner or the queue should name the manual verification it
+ran, or state why it could not run. The backend
+[`seed:observability`](../../packages/backend-nestjs/package.json) and
+`fake:http` scripts can drive a local stack without live provider credentials.
 
 ## What a passing change looks like
 

@@ -158,12 +158,16 @@ Android base URL precedence:
 `deploy/app` expects an external network `surface-net`; the datastores stack creates
 it. Start datastores first.
 
-## Local helper
+## Local helpers
 
-`scripts/start-everything.sh` requires Postgres, starts a Redis container if one is
-not reachable, builds the API/worker if needed, then starts the API and the worker.
-Logs and PIDs go to `${LOG_DIR:-/tmp/opencode}`. `--stop` stops only the API and
-worker it started. It does not start the web app.
+| Script | Use |
+|---|---|
+| `bash scripts/scan-secrets.sh` | gitleaks over the working tree and full history |
+| `bash scripts/check-logs-for-secrets.sh` | boots all three Compose stacks with a dummy secret and greps the logs |
+| `bash scripts/generate-api-client.sh` | regenerates the Kotlin and TypeScript clients from OpenAPI |
+
+There is no `start-everything.sh`; start the stacks with the Compose commands
+above, or run the processes directly as described in the root README.
 
 The trigger probes `pnpm --filter backend-nestjs run try:gmail` and `try:drive`
 take `GMAIL_TOKEN` and `DRIVE_TOKEN` from the environment. They are developer

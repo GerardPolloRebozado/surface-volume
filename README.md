@@ -10,7 +10,8 @@ surface-volume-monorepo/
 │   ├── web/                # Astro SSR web app (React islands + Tailwind)
 │   ├── frontend-kmp/       # Kotlin Multiplatform (Android, desktop, iOS)
 │   │   └── core/           # API DTOs and business rules shared by both UIs
-│   └── api-client/         # Generated Kotlin client from OpenAPI spec
+│   ├── api-client-kt/      # Generated Kotlin client (gitignored)
+│   └── api-client-ts/      # Generated TypeScript client (gitignored)
 ├── scripts/
 │   └── generate-api-client.sh   # OpenAPI Generator → Kotlin client
 ├── docs/adr/               # Architecture Decision Records
@@ -18,7 +19,8 @@ surface-volume-monorepo/
 ├── spikes/                 # Timeboxed technology spikes
 └── .github/
     └── workflows/
-        └── generate-api-client.yml   # CI: regenerate client on spec change
+        ├── magic_action.yml          # PR CI: lint, tests, build, OpenAPI, APK
+        └── mirror.yml                # Repository mirror
 ```
 
 ---
