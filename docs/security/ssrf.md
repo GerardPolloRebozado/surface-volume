@@ -52,6 +52,10 @@ each attempted call. No credential or query string is stored in that row.
   followed. Provider calls use `PROVIDER_TIMEOUT_MS` and a maximum response
   body of `MAX_RESPONSE_BYTES`.
 - `PlanEgressService` records the rejection in `audit_logs` before throwing.
+- Before a call, the Rust runner resolves the host with a 5-second timeout and
+  rejects any resolved address in the private, loopback, link-local, multicast
+  and reserved ranges. A public hostname that resolves to `127.0.0.1` is
+  therefore refused even though its name is not on the literal block list.
 - The Discord action uses a stricter allowlist: https, host exactly `discord.com`
   or `discordapp.com`, path `/api/webhooks/{id}/{token}`. It is checked on
   connect and again in the action plan.
@@ -61,14 +65,16 @@ each attempted call. No credential or query string is stored in that row.
 Add a private URL to an HTTP action and save the workflow: the request fails
 with a `DefinitionError`, no job appears in the `workflow` queue, and
 `security.ssrf.blocked` appears in the audit log. Re-running the suite after
-removing the guard fails the six rejection tests.
+removing the guard fails the six rejection tests. The runner unit test
+`blocks_private_addresses` covers loopback, private and link-local literals.
 
 ## Limits
 
-- DNS rebinding is not pinned: a public hostname that resolves to a private
-  address at connect time is not detected. Public DNS names are accepted. The
-  mitigation is to keep `ALLOW_PRIVATE_EGRESS` unset in production and to run
-  workers in a network without routes to instance metadata.
+- DNS rebinding is checked at connect time but not pinned: a hostname that
+  resolves to a private address when the call is made is blocked, but a later
+  call may see a different answer. The mitigation is to keep
+  `ALLOW_PRIVATE_EGRESS` unset in production and to run workers in a network
+  without routes to instance metadata.
 - The guard checks URLs in plans. A connector that performs its own fetch in an
   in-process `run` implementation is not covered; production connectors should
   use `plan`.
