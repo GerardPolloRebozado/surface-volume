@@ -324,7 +324,7 @@ export function ServicesRoute({
           </div>
 
           {customOpen ? (
-            <div className="mt-3 card">
+            <div className="mt-3 card p-5">
               <label className="mb-3 block">
                 <span className="label">Slug</span>
                 <input
@@ -343,7 +343,7 @@ export function ServicesRoute({
               </div>
               <div className="mb-3">
                 <span className="label">Colour</span>
-                <div className="mt-2 flex flex-wrap gap-2">
+                <div className="mt-2 flex flex-wrap gap-3">
                   {colorChoices.map((value) => (
                     <button
                       key={value}
