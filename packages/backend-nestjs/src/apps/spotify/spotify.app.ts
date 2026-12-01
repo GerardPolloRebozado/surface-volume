@@ -1,0 +1,45 @@
+import type { AppDefinition } from '../../workflow';
+import { addTracksToPlaylistAction } from './actions/add-tracks-to-playlist.action';
+import {
+  SPOTIFY_ACCOUNT_SCOPES,
+  refreshSpotify,
+  verifySpotify,
+} from './spotify.client';
+
+export const spotifyApp: AppDefinition = {
+  id: 'spotify',
+  name: 'Spotify',
+  auth: {
+    type: 'oauth2',
+    authorizeUrl: 'https://accounts.spotify.com/authorize',
+    tokenUrl: 'https://accounts.spotify.com/api/token',
+    scopes: [...SPOTIFY_ACCOUNT_SCOPES],
+    pkce: true,
+    refresh: refreshSpotify,
+    fields: [
+      {
+        key: 'accessToken',
+        label: 'Access token',
+        type: 'string',
+        required: true,
+        secret: true,
+        helpText:
+          'Spotify OAuth access token. Triggers need user-follow-read and user-library-read. Adding tracks to a playlist needs playlist-modify-public or playlist-modify-private.',
+      },
+      {
+        key: 'refreshToken',
+        label: 'Refresh token',
+        type: 'string',
+        required: false,
+        secret: true,
+        helpText:
+          'Spotify OAuth refresh token. Without it the connection stops working when the access token expires.',
+      },
+    ],
+  },
+  verify: verifySpotify,
+  triggers: {},
+  actions: {
+    [addTracksToPlaylistAction.key]: addTracksToPlaylistAction,
+  },
+};
