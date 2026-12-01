@@ -3,11 +3,17 @@ import type {
   AppDefinition,
   TriggerDefinition,
 } from '../workflow';
+import { discordApp } from './discord/discord.app';
 import { gmailApp } from './gmail/gmail.app';
 import { httpApp } from './http/http.app';
 import { mastodonApp } from './mastodon/mastodon.app';
 
-export const apps: AppDefinition[] = [gmailApp, httpApp, mastodonApp];
+export const apps: AppDefinition[] = [
+  discordApp,
+  gmailApp,
+  httpApp,
+  mastodonApp,
+];
 
 export function findApp(appId: string): AppDefinition | undefined {
   return apps.find((app) => app.id === appId);
