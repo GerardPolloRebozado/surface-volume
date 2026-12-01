@@ -49,7 +49,9 @@ failure. Any other non-2xx is an error and is retried by BullMQ.
 
 | Status | Kind |
 |---|---|
-| `401`, `403` | `auth_expired` |
+| `401` | `auth_expired` |
+| `403` with a Gmail-style quota/rate-limit reason | `rate_limited` |
+| any other `403` | `fatal` |
 | `429` | `rate_limited` (with `Retry-After`) |
 | `5xx` | `retryable` |
 | anything else | `fatal` |
