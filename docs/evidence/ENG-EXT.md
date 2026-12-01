@@ -1,0 +1,53 @@
+# ENG-EXT — Extensible connectors
+
+## Feature
+
+- Identifier: `ENG-EXT`
+- Claim: a new service, action or trigger is added as TypeScript data in the
+  connector folder and one registration line. The engine, the discovery payload
+  shape and both clients stay unchanged.
+
+## Interface
+
+`AppDefinition`, `ActionDefinition`, `TriggerDefinition`, `InputField` and
+`OutputField` are declared in `src/workflow/`. They cover validation, execution,
+auth, declared inputs and declared outputs. `HOWTOCONTRIBUTE.md` documents the
+procedure and includes a trivial action an evaluator can add during the defence.
+
+## Observed evidence
+
+| Criterion | Evidence |
+|---|---|
+| One documented interface | `HOWTOCONTRIBUTE.md` maps each contract type to its file |
+| Startup registration | `src/apps/index.ts` exports the `apps` array; `AppsController` serialises it |
+| No dynamic loading | No plugin loader, no runtime import of third-party connector code |
+| Adding a service does not change the engine | `ccd0bce` added Discord in 13 files: the new app folder, ADR/evidence docs, and two catalogue files. No engine, client, schema or contract file changed |
+| Adding more actions/triggers does not change the engine | `03b2c5c` added three actions and two triggers in 13 files: the new node files, their specs, the app definition and ADR. No engine or client file changed |
+| Registering existing code is a two-file change | `e9f7b9a` added Drive to the catalogue in 2 files, 10 insertions |
+| Discovery shape unchanged | `GET /apps` uses the same `AppCatalogueDto` for every app; the Discord and Drive commits did not touch `apps.dto.ts` |
+| Clients need no change | The Discord commit touched no file under `packages/web` or `packages/frontend-kmp`; both clients render from `GET /apps` |
+| Trivial node on demand | `HOWTOCONTRIBUTE.md` gives a complete `demo.ping` action and registration diff |
+
+## Reproduction
+
+```bash
+git show --stat ccd0bce
+git show --stat 03b2c5c
+git show --stat e9f7b9a
+pnpm --filter backend-nestjs exec jest src/apps/index.spec.ts
+pnpm build:backend
+```
+
+With the API running, `GET /apps` lists Discord with four actions and three
+triggers, and Drive with two triggers. The response shape is
+`AppCatalogueDto[]` for every app.
+
+## Limits
+
+- `InputField.type` is a fixed union. A genuinely new field type needs an
+  interface change and client work.
+- The mobile Builder lists action keys but does not render `actionFields` or
+  `triggerFields`. Adding an action makes it visible on mobile, but configuring
+  its fields remains web-only.
+- A connector that needs a new node kind (not action/trigger) changes the graph
+  type and the planner, which is outside this feature.

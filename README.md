@@ -329,7 +329,9 @@ decrypted.
 
 ## Documentation
 
-- `docs/adr/` — Architecture Decision Records (10 ADRs)
+- `HOWTOCONTRIBUTE.md` — Add a service, action or trigger
+- `docs/adr/` — Architecture Decision Records
+- `docs/evidence/` — Acceptance evidence for additional features
 - `decision/RECOMMENDATION.md` — Stack selection rationale
 - `docs/STACK-DECISION.md` — Full stack decision document
 - `spikes/` — Technology spikes and comparisons
