@@ -118,7 +118,9 @@ export const newStarredEmail: PollingTrigger = {
     }
     const events = freshIds
       .map((id) => byId.get(id))
-      .filter((message): message is Parameters<typeof toEmailEvent>[0] => !!message)
+      .filter(
+        (message): message is Parameters<typeof toEmailEvent>[0] => !!message,
+      )
       .map(toEmailEvent)
       .sort((a, b) => a.occurredAt!.localeCompare(b.occurredAt!));
 
