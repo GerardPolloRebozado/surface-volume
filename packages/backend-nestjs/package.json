@@ -20,6 +20,7 @@
     "test:debug": "NODE_OPTIONS=--experimental-vm-modules node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "try:gmail": "ts-node -P tsconfig.json --transpile-only scripts/try-gmail-trigger.ts",
+    "try:notion": "ts-node -P tsconfig.json --transpile-only scripts/try-notion-trigger.ts",
     "try:drive": "ts-node -P tsconfig.json --transpile-only scripts/try-drive-trigger.ts",
     "lint:check": "eslint \"{src,test}/**/*.ts\"",
     "test:openapi": "NODE_OPTIONS=--experimental-vm-modules jest --config ./test/jest-openapi.json --forceExit",
