@@ -12,7 +12,7 @@ allowBuilds:
   protobufjs: true
 overrides:
   picomatch: ">=4.0.4"
-  effect: ">=3.22.1"
+  effect: ">=3.22.1 <4.0.0"
   cross-spawn: ">=7.1.0"
   glob: ">=12.0.0"
   axios: ">=1.16.0"
