@@ -189,6 +189,7 @@ helpers, not stack variables, and are deliberately absent from `.env.example`.
 | `APP_URL` | `http://localhost:8080` | Verification link base |
 | `SMTP_URL` | unset | If unset, mail is logged, links included |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | placeholders | Refresh Gmail tokens |
+| `SLACK_SIGNING_SECRET` | unset | Verifies `POST /hooks/slack`; unset answers `503` |
 | `DISABLE_CRONS` | `0` | `1` disables `ScheduleModule` |
 | `ALLOW_PRIVATE_EGRESS` | `0` | `1` allows `http` and private base URLs; local only |
 | `POLL_CLAIM_CRON` | `*/15 * * * *` | Scheduler tick for due polling triggers |
