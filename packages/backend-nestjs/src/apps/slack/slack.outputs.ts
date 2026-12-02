@@ -19,3 +19,23 @@ export const messageSample: Record<string, unknown> = {
   permalink: 'https://example.slack.com/archives/C0123456789/p1764633600000100',
   thread_ts: '',
 };
+
+export const reactionOutputFields: OutputField[] = [
+  { key: 'emoji', label: 'Emoji', type: 'string' },
+  { key: 'reacting_user_id', label: 'Reacting user id', type: 'string' },
+  { key: 'message_ts', label: 'Message timestamp', type: 'string' },
+  { key: 'message_text', label: 'Message text', type: 'text' },
+  { key: 'message_author_id', label: 'Message author id', type: 'string' },
+  { key: 'channel_id', label: 'Channel id', type: 'string' },
+  { key: 'permalink', label: 'Permalink', type: 'string' },
+];
+
+export const reactionSample: Record<string, unknown> = {
+  emoji: 'ticket',
+  reacting_user_id: 'U0123456789',
+  message_ts: '1764633600.000100',
+  message_text: 'The export button is broken on Safari',
+  message_author_id: 'U0987654321',
+  channel_id: 'C0123456789',
+  permalink: 'https://example.slack.com/archives/C0123456789/p1764633600000100',
+};

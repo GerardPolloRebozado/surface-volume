@@ -41,6 +41,16 @@ interface UserInfoResponse extends SlackResponse {
   };
 }
 
+export interface SlackMessage {
+  ts?: string;
+  text?: string;
+  user?: string;
+}
+
+interface MessageListResponse extends SlackResponse {
+  messages?: SlackMessage[];
+}
+
 interface PermalinkResponse extends SlackResponse {
   permalink?: string;
 }
@@ -186,4 +196,38 @@ export async function getPermalink(
   } catch {
     return '';
   }
+}
+
+async function findMessage(
+  token: string,
+  method: 'conversations.history' | 'conversations.replies',
+  params: Record<string, string>,
+  messageTs: string,
+): Promise<SlackMessage | null> {
+  try {
+    const res = await slackFetch<MessageListResponse>(token, method, params);
+    return res.messages?.find((message) => message.ts === messageTs) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function getMessage(
+  token: string,
+  channelId: string,
+  messageTs: string,
+): Promise<SlackMessage | null> {
+  const topLevel = await findMessage(
+    token,
+    'conversations.history',
+    { channel: channelId, latest: messageTs, inclusive: 'true', limit: '1' },
+    messageTs,
+  );
+  if (topLevel) return topLevel;
+  return findMessage(
+    token,
+    'conversations.replies',
+    { channel: channelId, ts: messageTs, limit: '200' },
+    messageTs,
+  );
 }

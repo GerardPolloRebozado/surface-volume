@@ -5,7 +5,11 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { findTrigger } from '../apps';
-import { asMessageEvent, eventTeamId } from '../apps/slack/slack.parse';
+import {
+  eventTeamId,
+  routeAccepts,
+  slackEventRoute,
+} from '../apps/slack/slack.parse';
 import { verifySlackSignature } from '../apps/slack/slack.signature';
 import { PrismaService } from '../prisma/prisma.service';
 import { withSpan } from '../telemetry/tracing';
@@ -65,19 +69,22 @@ export class SlackEventsService {
       return { status: 200, body: { challenge } };
     }
 
-    const message = asMessageEvent(request.body);
+    const route = slackEventRoute(request.body);
     const teamId = eventTeamId(request.body);
-    if (!message || !teamId) return { status: 200, body: { ok: true } };
+    if (!route || !teamId) return { status: 200, body: { ok: true } };
 
-    const triggers = await this.prisma.workflowTrigger.findMany({
+    const candidates = await this.prisma.workflowTrigger.findMany({
       where: {
         appId: SLACK_APP_ID,
+        triggerKey: route.triggerKey,
         type: 'webhook',
         enabled: true,
-        inputs: { path: ['channel_id'], equals: message.channel },
         connection: { externalAccountId: teamId, status: 'active' },
       },
     });
+    const triggers = candidates.filter((trigger) =>
+      routeAccepts(route, trigger.inputs),
+    );
 
     const incoming: IncomingWebhook = {
       workflowId: '',

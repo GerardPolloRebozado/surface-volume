@@ -51,7 +51,28 @@ const messageBody = {
   },
 };
 
-function trigger(id: string) {
+const reactionBody = {
+  type: 'event_callback',
+  team_id: 'T1',
+  event: {
+    type: 'reaction_added',
+    user: 'U2',
+    reaction: 'ticket',
+    item: { type: 'message', channel: 'C123', ts: '1700000000.000100' },
+  },
+};
+
+interface TriggerRow {
+  id: string;
+  workflowId: string;
+  versionId: string;
+  connectionId: string;
+  appId: string;
+  triggerKey: string;
+  inputs: Record<string, unknown>;
+}
+
+function trigger(id: string): TriggerRow {
   return {
     id,
     workflowId: `wf-${id}`,
@@ -63,7 +84,7 @@ function trigger(id: string) {
   };
 }
 
-function setup(rows: ReturnType<typeof trigger>[]) {
+function setup(rows: TriggerRow[]) {
   const findMany = jest.fn(async () => rows);
   const deliver = jest.fn(async () => 1);
   const prisma = { workflowTrigger: { findMany } } as unknown as PrismaService;
@@ -107,7 +128,7 @@ describe('SlackEventsService', () => {
     );
   });
 
-  it('looks up enabled triggers by team and channel, and delivers to each', async () => {
+  it('looks up enabled triggers by team and trigger key, and delivers to each', async () => {
     const { service, findMany, deliver } = setup([trigger('a'), trigger('b')]);
     await expect(service.receive(signed(messageBody))).resolves.toEqual({
       status: 200,
@@ -116,9 +137,9 @@ describe('SlackEventsService', () => {
     expect(findMany).toHaveBeenCalledWith({
       where: {
         appId: 'slack',
+        triggerKey: 'new_channel_message',
         type: 'webhook',
         enabled: true,
-        inputs: { path: ['channel_id'], equals: 'C123' },
         connection: { externalAccountId: 'T1', status: 'active' },
       },
     });
@@ -127,6 +148,22 @@ describe('SlackEventsService', () => {
       expect.objectContaining({ workflowId: 'wf-a', body: messageBody }),
       expect.objectContaining({ workflowId: 'wf-b', body: messageBody }),
     ]);
+  });
+
+  it('skips triggers watching another channel and keeps any-channel triggers', async () => {
+    const other = { ...trigger('other'), inputs: { channel_id: 'C999' } };
+    const any = {
+      ...trigger('any'),
+      triggerKey: 'reaction_added',
+      inputs: { emoji: 'ticket' },
+    };
+    const { service, findMany, deliver } = setup([other, any]);
+    await service.receive(signed(reactionBody));
+    expect(findMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({ triggerKey: 'reaction_added' }),
+    });
+    expect(deliver).toHaveBeenCalledTimes(1);
+    expect((deliver.mock.calls[0] as unknown[])[0]).toBe(any);
   });
 
   it('keeps delivering when one trigger fails', async () => {

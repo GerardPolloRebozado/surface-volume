@@ -1,6 +1,7 @@
 import type { AppDefinition } from '../../workflow';
 import { verifySlack } from './slack.client';
 import { newChannelMessage } from './triggers/new-channel-message.trigger';
+import { reactionAdded } from './triggers/reaction-added.trigger';
 
 export const slackApp: AppDefinition = {
   id: 'slack',
@@ -19,6 +20,7 @@ export const slackApp: AppDefinition = {
   verify: verifySlack,
   triggers: {
     [newChannelMessage.key]: newChannelMessage,
+    [reactionAdded.key]: reactionAdded,
   },
   actions: {},
 };
