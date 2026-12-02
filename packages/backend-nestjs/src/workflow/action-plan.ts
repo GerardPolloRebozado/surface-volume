@@ -17,7 +17,8 @@ export interface ActionPlan {
 
 export function planFromInputs(inputs: Record<string, unknown>): ActionPlan {
   const raw = inputs.calls;
-  if (!Array.isArray(raw)) throw new Error('The HTTP action needs a calls array');
+  if (!Array.isArray(raw))
+    throw new Error('The HTTP action needs a calls array');
 
   const calls = raw.map((item, index) => {
     const call = item as Record<string, unknown>;

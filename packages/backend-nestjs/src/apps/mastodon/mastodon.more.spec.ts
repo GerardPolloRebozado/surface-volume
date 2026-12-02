@@ -1,4 +1,8 @@
-import { favouriteStatus, createList, followAccount } from './actions/social.actions';
+import {
+  favouriteStatus,
+  createList,
+  followAccount,
+} from './actions/social.actions';
 import { newStatus } from './triggers/timeline.triggers';
 
 const context = {
@@ -18,13 +22,17 @@ describe('additional mastodon nodes', () => {
     const favourite = favouriteStatus.plan!(context as never) as {
       calls: { url: string; headers: Record<string, string> }[];
     };
-    expect(favourite.calls[0].url).toBe('https://mastodon.social/api/v1/statuses/123/favourite');
+    expect(favourite.calls[0].url).toBe(
+      'https://mastodon.social/api/v1/statuses/123/favourite',
+    );
     expect(favourite.calls[0].headers['Idempotency-Key']).toBe('run-1:step-1');
 
     const follow = followAccount.plan!(context as never) as {
       calls: { url: string }[];
     };
-    expect(follow.calls[0].url).toBe('https://mastodon.social/api/v1/accounts/123/follow');
+    expect(follow.calls[0].url).toBe(
+      'https://mastodon.social/api/v1/accounts/123/follow',
+    );
 
     const list = createList.plan!(context as never) as {
       calls: { body: Record<string, unknown> }[];
@@ -39,8 +47,12 @@ describe('additional mastodon nodes', () => {
       credential: context.credential,
       store: {
         get: async <T>(key: string) => memory[key] as T | undefined,
-        set: async (key: string, value: unknown) => { memory[key] = value; },
-        delete: async (key: string) => { delete memory[key]; },
+        set: async (key: string, value: unknown) => {
+          memory[key] = value;
+        },
+        delete: async (key: string) => {
+          delete memory[key];
+        },
       },
     };
     const plan = await newStatus.plan!(ctx as never);
@@ -48,7 +60,9 @@ describe('additional mastodon nodes', () => {
     expect(url.pathname).toBe('/api/v1/timelines/home');
     expect(url.searchParams.get('since_id')).toBeNull();
 
-    expect(await newStatus.map!({ items: [{ id: '10' }] }, ctx as never)).toEqual([]);
+    expect(
+      await newStatus.map!({ items: [{ id: '10' }] }, ctx as never),
+    ).toEqual([]);
     expect(memory['timeline:seen']).toBe('10');
 
     const events = await newStatus.map!(

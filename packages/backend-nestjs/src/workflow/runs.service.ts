@@ -52,15 +52,20 @@ export class RunsService {
       });
 
       const steps = [];
-      for (const [index, continuation] of planContinuations(input.window, 'trigger', {
-        iteration: 0,
-        values: { trigger: input.event.data },
-      }).entries()) {
+      for (const [index, continuation] of planContinuations(
+        input.window,
+        'trigger',
+        {
+          iteration: 0,
+          values: { trigger: input.event.data },
+        },
+      ).entries()) {
         const step = await tx.runStep.create({
           data: {
             run: { connect: { id: run.id } },
             nodeId: continuation.nodeId,
-            nodeType: findNode(input.window, continuation.nodeId)?.type ?? 'action',
+            nodeType:
+              findNode(input.window, continuation.nodeId)?.type ?? 'action',
             seq: index + 1,
             iteration: continuation.iteration,
             status: 'pending',

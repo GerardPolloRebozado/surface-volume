@@ -2,7 +2,7 @@ import type { InputField, OutputField } from './fields.types';
 import type { RunContext } from './context.types';
 import type { ActionPlan } from './action-plan';
 
-export interface PollingPlan extends ActionPlan {}
+export type PollingPlan = ActionPlan;
 
 export interface TriggerEvent {
   id: string;
@@ -63,6 +63,4 @@ export interface ScheduleTrigger extends TriggerBase {
 }
 
 export type TriggerDefinition =
-  | WebhookTrigger
-  | PollingTrigger
-  | ScheduleTrigger;
+  WebhookTrigger | PollingTrigger | ScheduleTrigger;

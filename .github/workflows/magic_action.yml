@@ -1,0 +1,263 @@
+name: MAGIC ACTION
+
+on:
+  pull_request:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  DISABLE_CRONS: "1"
+  OTEL_SDK_DISABLED: "true"
+
+jobs:
+  backend:
+    name: Backend - lint, test, build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/backend-nestjs
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm exec prisma generate
+
+      - name: Lint
+        run: pnpm run lint:check
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+  openapi:
+    name: Backend - served OpenAPI + client generation
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/backend-nestjs
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: surface_volume
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/surface_volume
+      REDIS_HOST: localhost
+      REDIS_PORT: "6379"
+      JWT_SECRET: ci-only-jwt-secret-not-used-outside-ci
+      INTERNAL_SERVICE_TOKEN: ci-only-internal-token
+      CONNECTION_KEY: Y2ktb25seS1jb25uZWN0aW9uLWtleS0zMi1ieXRlcyE=
+      APP_URL: http://localhost:8080
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm exec prisma generate
+
+      - name: Migrate
+        run: pnpm exec prisma migrate deploy
+
+      - name: MVP routes are in the served OpenAPI document
+        run: pnpm run test:openapi
+
+      - name: Build
+        run: pnpm build
+
+      - name: Fetch the served OpenAPI document
+        run: |
+          rm -f openapi.json
+          node dist/main > server.log 2>&1 &
+          echo $! > server.pid
+          for i in $(seq 1 60); do
+            if curl --fail --silent --max-time 2 http://localhost:8080/api-json -o openapi.json; then
+              break
+            fi
+            sleep 1
+          done
+          kill "$(cat server.pid)" || true
+          if [ ! -s openapi.json ]; then
+            cat server.log
+            exit 1
+          fi
+
+      - name: Generate API clients
+        working-directory: .
+        run: bash scripts/generate-api-client.sh
+
+      - name: Upload OpenAPI document and clients
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-clients
+          path: |
+            packages/backend-nestjs/openapi.json
+            packages/api-client-ts
+            packages/api-client-kt
+          retention-days: 7
+
+  images:
+    name: Docker images
+    needs: openapi
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: backend
+            file: packages/backend-nestjs/Dockerfile
+          - name: web
+            file: packages/web/Dockerfile
+            build_args: PUBLIC_BACKEND_URL=http://localhost:8080
+          - name: runner
+            file: packages/runner-rs/Dockerfile
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: api-clients
+          path: .
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          push: false
+          load: true
+          build-args: ${{ matrix.build_args }}
+          tags: surface-volume/${{ matrix.name }}:pr-${{ github.event.pull_request.number || github.sha }}
+
+  kotlin:
+    name: Kotlin client - lint, test, build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/frontend-kmp
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Lint
+        run: ./gradlew :androidApp:lintDebug
+
+      - name: Test
+        run: ./gradlew :core:jvmTest :shared:jvmTest
+
+      - name: Build
+        run: ./gradlew :androidApp:assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-apk
+          path: packages/frontend-kmp/androidApp/build/outputs/apk/debug/*.apk
+          retention-days: 7
+
+  dependency-review:
+    name: Dependency review
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Audit backend (JSON)
+        run: pnpm --filter backend-nestjs audit --audit-level high --json > backend-audit.json || true
+
+      - name: Upload backend audit
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-audit
+          path: backend-audit.json
+
+      - name: Audit backend
+        run: pnpm --filter backend-nestjs audit --audit-level high
+
+      - name: Audit web (JSON)
+        run: pnpm --filter surface-web audit --audit-level high --json > web-audit.json || true
+
+      - name: Upload web audit
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-audit
+          path: web-audit.json
+
+      - name: Audit web
+        run: pnpm --filter surface-web audit --audit-level high

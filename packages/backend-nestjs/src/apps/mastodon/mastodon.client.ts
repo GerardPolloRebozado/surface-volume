@@ -36,20 +36,36 @@ export interface MastodonAppToken {
   scopes: string[];
 }
 
-export function readCredential(credentials: Record<string, unknown>): MastodonCredential {
+export function readCredential(
+  credentials: Record<string, unknown>,
+): MastodonCredential {
   const instanceUrl = credentials.instanceUrl;
   const accessToken = credentials.accessToken;
-  if (typeof instanceUrl !== 'string' || typeof accessToken !== 'string' || !accessToken) {
-    throw new ActionError('Mastodon needs an instance URL and an access token', 'auth_expired');
+  if (
+    typeof instanceUrl !== 'string' ||
+    typeof accessToken !== 'string' ||
+    !accessToken
+  ) {
+    throw new ActionError(
+      'Mastodon needs an instance URL and an access token',
+      'auth_expired',
+    );
   }
-  return { instanceUrl: assertSafeBaseUrl(instanceUrl), accessToken: accessToken.trim() };
+  return {
+    instanceUrl: assertSafeBaseUrl(instanceUrl),
+    accessToken: accessToken.trim(),
+  };
 }
 
 export function contextCredential(ctx: RunContext): MastodonCredential {
   return readCredential(ctx.credential?.credentials ?? {});
 }
 
-export async function request<T>(credential: MastodonCredential, path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(
+  credential: MastodonCredential,
+  path: string,
+  init?: RequestInit,
+): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${credential.instanceUrl}${path}`, {
@@ -62,7 +78,10 @@ export async function request<T>(credential: MastodonCredential, path: string, i
       },
     });
   } catch (error) {
-    throw new ActionError(`Mastodon request failed: ${(error as Error).message}`, 'retryable');
+    throw new ActionError(
+      `Mastodon request failed: ${(error as Error).message}`,
+      'retryable',
+    );
   }
 
   if (response.ok) {
@@ -110,7 +129,9 @@ export async function verifyCredential(credentials: Record<string, unknown>) {
     scopes = [];
   }
   const host = new URL(credential.instanceUrl).host;
-  const acct = account.acct?.includes('@') ? account.acct : `${account.username ?? account.acct}@${host}`;
+  const acct = account.acct?.includes('@')
+    ? account.acct
+    : `${account.username ?? account.acct}@${host}`;
   const label = account.display_name?.trim();
   return {
     externalAccountId: `${account.id}@${host}`,
@@ -166,14 +187,20 @@ export async function listStatuses(
   credential: MastodonCredential,
   params: URLSearchParams,
 ): Promise<MastodonStatus[]> {
-  return request<MastodonStatus[]>(credential, `/api/v1/accounts/verify_credentials/statuses?${params.toString()}`);
+  return request<MastodonStatus[]>(
+    credential,
+    `/api/v1/accounts/verify_credentials/statuses?${params.toString()}`,
+  );
 }
 
 export async function getAccount(
   credential: MastodonCredential,
   id: string,
 ): Promise<MastodonAccount> {
-  return request<MastodonAccount>(credential, `/api/v1/accounts/${encodeURIComponent(id)}`);
+  return request<MastodonAccount>(
+    credential,
+    `/api/v1/accounts/${encodeURIComponent(id)}`,
+  );
 }
 
 export async function searchAccounts(
@@ -181,8 +208,15 @@ export async function searchAccounts(
   query: string,
   limit = 10,
 ): Promise<MastodonAccount[]> {
-  const params = new URLSearchParams({ q: query, type: 'accounts', limit: String(limit) });
-  return request<MastodonAccount[]>(credential, `/api/v2/search?${params.toString()}`);
+  const params = new URLSearchParams({
+    q: query,
+    type: 'accounts',
+    limit: String(limit),
+  });
+  return request<MastodonAccount[]>(
+    credential,
+    `/api/v2/search?${params.toString()}`,
+  );
 }
 
 export async function mastodonRequest(
@@ -192,4 +226,3 @@ export async function mastodonRequest(
 ): Promise<unknown> {
   return request<unknown>(credential, path, init);
 }
-

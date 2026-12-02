@@ -1,4 +1,12 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+} from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import {
   ApiConflictResponse,
@@ -24,7 +32,9 @@ export class ConnectionsController {
   @Get()
   @ApiOperation({ summary: 'List the current user connections' })
   @ApiOkResponse({ type: [ConnectionResourceDto] })
-  async list(@CurrentUser() user: { id: string }): Promise<ConnectionResourceDto[]> {
+  async list(
+    @CurrentUser() user: { id: string },
+  ): Promise<ConnectionResourceDto[]> {
     return this.connections.list(user.id);
   }
 

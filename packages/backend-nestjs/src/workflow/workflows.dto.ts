@@ -17,7 +17,12 @@ export class SaveWorkflowDto extends CreateWorkflowDto {
   @ApiProperty({
     description: '{ trigger, nodes, links }',
     example: {
-      trigger: { id: 'trigger', appId: 'mastodon', triggerKey: 'new_notification', inputs: {} },
+      trigger: {
+        id: 'trigger',
+        appId: 'mastodon',
+        triggerKey: 'new_notification',
+        inputs: {},
+      },
       nodes: [
         {
           id: 'reply',

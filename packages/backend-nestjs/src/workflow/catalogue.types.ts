@@ -10,7 +10,9 @@ export interface AppDefinition {
   auth: AuthDefinition;
   color?: string;
   icon?: string;
-  verify?: (credentials: Record<string, unknown>) => Promise<VerifiedCredential>;
+  verify?: (
+    credentials: Record<string, unknown>,
+  ) => Promise<VerifiedCredential>;
   triggers: Record<string, TriggerDefinition>;
   actions: Record<string, ActionDefinition>;
 }

@@ -1,7 +1,13 @@
 import { assertRunnable, validateDefinition } from './definition';
 
 const valid = {
-  trigger: { id: 'trigger', appId: 'mastodon', triggerKey: 'new_notification', credentialId: 'connection-1', inputs: {} },
+  trigger: {
+    id: 'trigger',
+    appId: 'mastodon',
+    triggerKey: 'new_notification',
+    credentialId: 'connection-1',
+    inputs: {},
+  },
   nodes: [
     {
       id: 'reply',

@@ -10,7 +10,8 @@ surface-volume-monorepo/
 │   ├── web/                # Astro SSR web app (React islands + Tailwind)
 │   ├── frontend-kmp/       # Kotlin Multiplatform (Android, desktop, iOS)
 │   │   └── core/           # API DTOs and business rules shared by both UIs
-│   └── api-client/         # Generated Kotlin client from OpenAPI spec
+│   ├── api-client-kt/      # Generated Kotlin client (gitignored)
+│   └── api-client-ts/      # Generated TypeScript client (gitignored)
 ├── scripts/
 │   └── generate-api-client.sh   # OpenAPI Generator → Kotlin client
 ├── docs/adr/               # Architecture Decision Records
@@ -18,6 +19,7 @@ surface-volume-monorepo/
 ├── spikes/                 # Timeboxed technology spikes
 └── .github/
     └── workflows/
+        ├── magic_action.yml          # PR CI: lint, tests, build, OpenAPI, images, APK
         ├── mirror.yml
         └── release.yml                 # On a GitHub release, publish versioned images
 ```
@@ -195,6 +197,22 @@ The script:
 2. Generates the Kotlin Multiplatform client (library=multiplatform, Ktor-based) -> packages/api-client-kt/
 3. Generates the TypeScript/Axios client -> packages/api-client-ts/
 
+### OpenAPI contract checks
+
+The served OpenAPI document is the contract for web/mobile clients. CI fails if
+an MVP route is missing or the served document cannot be generated.
+
+```bash
+# Check MVP routes against the served OpenAPI document
+pnpm --filter backend-nestjs run test:openapi
+
+# Regenerate TypeScript and Kotlin clients from the served spec
+pnpm generate:api-client
+```
+
+When a client starts calling a new endpoint, add it to `MVP_ROUTES` in
+`packages/backend-nestjs/test/openapi.e2e-spec.ts`.
+
 ### Kotlin client usage (KMP)
 
 ```kotlin
@@ -317,7 +335,7 @@ decrypted.
 
 ## Release images
 
-A pull request runs the same jobs and only builds the images (it does not push). Publishing a GitHub Release (or running the **Release images** workflow by hand with a version) builds the backend, starts it against CI Postgres and Redis, generates the API clients, then pushes three images to Google Artifact Registry. The tag is the release name as-is (for example `v1.0.0`), plus `latest`.
+A pull request runs **MAGIC ACTION**, which generates clients and builds the three images without pushing. Publishing a GitHub Release (or running the **Release images** workflow by hand with a version) builds the backend, starts it against CI Postgres and Redis, generates the API clients, then pushes three images to Google Artifact Registry. The tag is the release name as-is (for example `v1.0.0`), plus `latest`.
 
 | Image | Tags |
 |---|---|
@@ -364,6 +382,7 @@ The web image is built with the generated TypeScript client. The Kotlin client i
 - `HOWTOCONTRIBUTE.md` — Add a service, action or trigger
 - `docs/adr/` — Architecture Decision Records
 - `docs/evidence/` — Acceptance evidence for additional features
+- `docs/FEATURE-STATUS.md` — What is actually implemented, with source links and known gaps
 - `decision/RECOMMENDATION.md` — Stack selection rationale
 - `docs/STACK-DECISION.md` — Full stack decision document
 - `spikes/` — Technology spikes and comparisons

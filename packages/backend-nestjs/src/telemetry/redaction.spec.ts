@@ -19,8 +19,14 @@ describe('telemetry redaction', () => {
 
   it('masks sensitive headers but keeps harmless ones', () => {
     expect(
-      redactHeaders({ 'x-service-token': 'abc', 'content-type': 'application/json' }),
-    ).toEqual({ 'x-service-token': REDACTED, 'content-type': 'application/json' });
+      redactHeaders({
+        'x-service-token': 'abc',
+        'content-type': 'application/json',
+      }),
+    ).toEqual({
+      'x-service-token': REDACTED,
+      'content-type': 'application/json',
+    });
   });
 
   it('caps large payloads', () => {

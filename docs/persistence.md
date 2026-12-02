@@ -13,8 +13,8 @@ The schema covers the common base and every catalogue feature that needs storage
 | `timestamptz` everywhere | Users and workers run in different timezones. |
 | `*_enc` = AES-256-GCM ciphertext + `key_version` | SEC-CRYPTO. Keys live outside the DB (Key Vault / env, SYS-SECRETS). `key_version` allows rotation without downtime: decrypt with the old key, re-encrypt with the new one. |
 | `*_hash` = SHA-256 of a one-time secret | Refresh tokens, recovery codes. A DB dump never contains a usable secret. |
-| JSONB is validated **before** insert | Postgres does not check what is inside a JSONB column. Every JSON column has a Zod schema at the API/domain boundary (ADR 0003). |
-| The service catalogue is **code, not data** | `AppDefinition`s (`src/workflow/`) are declared in TS. Rows reference them by string key (`app_id`, `trigger_key`, `action_key`). `/about.json`-style discovery reads the code registry. |
+| JSONB is checked **before** insert | Postgres does not check what is inside a JSONB column. Workflow definitions are checked in TypeScript by `validateDefinition` and `assertRunnable`; a Zod layer and declared-key-path checks are still future work (see [FEATURE-STATUS.md](FEATURE-STATUS.md)). |
+| The service catalogue is **code, not data** | `AppDefinition`s (`src/workflow/`) are declared in TS. Rows reference them by string key (`app_id`, `trigger_key`, `action_key`). `GET /apps` serialises the code registry. |
 
 ## Entity overview
 
@@ -104,7 +104,17 @@ workflows that reference it and revokes its connections.
 | `workflow_connections` | Every connection referenced by the active version (trigger and action nodes), so revocation can find dependent workflows through a real foreign key. |
 | `connector_store` | Key/value state for connectors (`RunContext.store`), scoped per workflow and node. |
 
-**Saving.** In one transaction: Zod-validate the definition, check the graph rules, check every `{{ key.path }}` against the `outputFields` declared upstream, insert the `workflow_versions` row, and move `latest_version_id`. Graph rules: a linear chain, at most one condition, two branches that never merge. There is **no maximum on the node count**: `nodes` is an array.
+**Saving.** In one transaction the API calls `validateDefinition` and
+`assertRunnable` ([definition.ts](../packages/backend-nestjs/src/workflow/definition.ts)),
+inserts the `workflow_versions` row and moves `latest_version_id`. What is checked
+today: trigger/node shape, unique ids, known node types, link endpoints, installed
+trigger and actions, a credential for authenticated actions, and reachability from
+the trigger. **Not checked on save:** "at most one condition / two successors /
+branches do not merge" and whether each `{{ key.path }}` is declared in an upstream
+`outputFields`. Those are subject rules still to implement, not current behaviour;
+see [FEATURE-STATUS.md §2](FEATURE-STATUS.md). `{{ }}` substitution is data-only
+and a missing value becomes `''`. There is **no maximum on the node count**:
+`nodes` is an array.
 
 **Activating** (turning on, or saving while on). In one transaction:
 - move `active_version_id`

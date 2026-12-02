@@ -20,7 +20,10 @@
     "test:debug": "NODE_OPTIONS=--experimental-vm-modules node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "try:gmail": "ts-node -P tsconfig.json --transpile-only scripts/try-gmail-trigger.ts",
+    "try:notion": "ts-node -P tsconfig.json --transpile-only scripts/try-notion-trigger.ts",
     "try:drive": "ts-node -P tsconfig.json --transpile-only scripts/try-drive-trigger.ts",
+    "lint:check": "eslint \"{src,test}/**/*.ts\"",
+    "test:openapi": "NODE_OPTIONS=--experimental-vm-modules jest --config ./test/jest-openapi.json --forceExit",
     "fake:http": "ts-node -P tsconfig.json --transpile-only scripts/fake-http-server.ts",
     "seed:observability": "ts-node -P tsconfig.json --transpile-only scripts/seed-observability.ts"
   },
@@ -79,6 +82,7 @@
     "eslint": "10.15.0",
     "eslint-config-prettier": "10.1.8",
     "eslint-plugin-prettier": "5.5.7",
+    "globals": "^17.14.0",
     "jest": "30.5.2",
     "prettier": "3.10.1",
     "prisma": "7.10.1",
@@ -88,7 +92,8 @@
     "ts-loader": "9.6.2",
     "ts-node": "10.9.2",
     "tsconfig-paths": "4.2.0",
-    "typescript": "6.0.2"
+    "typescript": "6.0.2",
+    "typescript-eslint": "8.73.0"
   },
   "jest": {
     "moduleFileExtensions": [

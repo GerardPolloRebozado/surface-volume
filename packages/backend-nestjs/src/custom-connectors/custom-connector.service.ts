@@ -147,7 +147,7 @@ export class CustomConnectorService implements OnModuleInit {
     id: string,
     dto: CreateCustomConnectorDto,
   ): Promise<CustomConnectorResourceDto> {
-    const row = await this.own(userId, id);
+    await this.own(userId, id);
     const spec = validateCustomConnectorSpec(dto.spec);
     const aggregate = await this.prisma.customConnectorVersion.aggregate({
       where: { connectorId: id },
