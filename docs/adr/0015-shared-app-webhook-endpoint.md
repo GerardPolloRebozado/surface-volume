@@ -1,6 +1,6 @@
 # ADR 0015 — Shared per-app webhook endpoint (Slack)
 
-- Status: **Accepted**
+- Status: **Proposed**
 - Date: 2026-12-02
 - Deciders: @pallaresrod
 
@@ -16,7 +16,7 @@ Add `POST /hooks/slack`, served by `SlackEventsService`, alongside `/hooks/:toke
 
 - The signature is checked with an app-level secret from `SLACK_SIGNING_SECRET`, not the per-trigger `webhookSecretEnc`.
 - `url_verification` is answered on the shared route.
-- Dispatch matches the event's `team_id` against `Connection.externalAccountId` (set by `verifySlack` from `auth.test`) and the event channel against `inputs.channel_id`. The connection must be `active` and the trigger enabled.
+- Each event is routed to one trigger key (`message` goes to `new_channel_message`, `reaction_added` to `reaction_added`). Dispatch matches that key and the event's `team_id` against `Connection.externalAccountId` (set by `verifySlack` from `auth.test`). It keeps triggers whose `inputs.channel_id` is empty or equals the event channel. The connection must be `active` and the trigger enabled.
 - Each matched trigger goes through the same `HooksService.deliver` (build context → `parse` → `ingestEvents`) as `/hooks/:token`, so dedupe, run creation and the planner are unchanged.
 
 ```mermaid
@@ -29,10 +29,10 @@ sequenceDiagram
   H->>H: verify HMAC + timestamp (SLACK_SIGNING_SECRET)
   alt url_verification
     H-->>S: 200 { challenge }
-  else message event
-    H->>DB: enabled slack triggers where team_id + channel match
+  else message or reaction event
+    H->>DB: enabled slack triggers for trigger key + team_id
     loop each trigger
-      H->>H: parse (filters, users.info, chat.getPermalink)
+      H->>H: channel filter, then parse (filters + Slack lookups)
       H->>T: ingestEvents (dedupe on trigger_id + external_id)
     end
     H-->>S: 200
