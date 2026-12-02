@@ -1,0 +1,189 @@
+import { ActionError } from '../../workflow';
+import type { RunContext, VerifiedCredential } from '../../workflow';
+
+export const SLACK_API = 'https://slack.com/api';
+
+const AUTH_ERRORS = new Set([
+  'invalid_auth',
+  'not_authed',
+  'token_revoked',
+  'token_expired',
+  'account_inactive',
+  'missing_scope',
+]);
+
+interface SlackResponse {
+  ok: boolean;
+  error?: string;
+}
+
+export interface SlackChannel {
+  id: string;
+  name?: string;
+}
+
+interface AuthTestResponse extends SlackResponse {
+  team_id?: string;
+  team?: string;
+  user?: string;
+}
+
+interface ChannelListResponse extends SlackResponse {
+  channels?: SlackChannel[];
+  response_metadata?: { next_cursor?: string };
+}
+
+interface UserInfoResponse extends SlackResponse {
+  user?: {
+    name?: string;
+    real_name?: string;
+    profile?: { display_name?: string };
+  };
+}
+
+interface PermalinkResponse extends SlackResponse {
+  permalink?: string;
+}
+
+export function readAccessToken(credentials: Record<string, unknown>): string {
+  const token = credentials.accessToken;
+  if (typeof token !== 'string' || token.length === 0) {
+    throw new ActionError('Missing Slack access token', 'auth_expired');
+  }
+  return token;
+}
+
+export function getAccessToken(ctx: RunContext): string {
+  return readAccessToken(ctx.credential?.credentials ?? {});
+}
+
+function retryAfterMs(res: Response): number | undefined {
+  const seconds = Number(res.headers.get('retry-after'));
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : undefined;
+}
+
+export async function slackFetch<T extends SlackResponse>(
+  token: string,
+  method: string,
+  params: Record<string, string> = {},
+): Promise<T> {
+  const url = new URL(`${SLACK_API}/${method}`);
+  for (const [key, value] of Object.entries(params)) {
+    url.searchParams.set(key, value);
+  }
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+    });
+  } catch (err) {
+    throw new ActionError(
+      `Slack request failed: ${(err as Error).message}`,
+      'retryable',
+    );
+  }
+  if (res.status === 429) {
+    throw new ActionError(
+      `Slack ${method} rate limited`,
+      'rate_limited',
+      retryAfterMs(res),
+    );
+  }
+  if (res.status >= 500) {
+    throw new ActionError(`Slack ${method} ${res.status}`, 'retryable');
+  }
+  if (!res.ok) {
+    throw new ActionError(`Slack ${method} ${res.status}`, 'fatal');
+  }
+  const body = (await res.json()) as T;
+  if (body.ok) return body;
+  const error = body.error ?? 'unknown_error';
+  const message = `Slack ${method}: ${error}`;
+  if (AUTH_ERRORS.has(error)) throw new ActionError(message, 'auth_expired');
+  if (error === 'ratelimited') {
+    throw new ActionError(message, 'rate_limited', retryAfterMs(res));
+  }
+  throw new ActionError(message, 'fatal');
+}
+
+export async function verifySlack(
+  credentials: Record<string, unknown>,
+): Promise<VerifiedCredential> {
+  const auth = await slackFetch<AuthTestResponse>(
+    readAccessToken(credentials),
+    'auth.test',
+  );
+  if (!auth.team_id) {
+    throw new ActionError('Slack auth.test returned no team', 'fatal');
+  }
+  return {
+    externalAccountId: auth.team_id,
+    displayName: auth.user
+      ? `${auth.team ?? auth.team_id} (@${auth.user})`
+      : (auth.team ?? auth.team_id),
+    scopes: [],
+  };
+}
+
+export async function listPublicChannels(
+  token: string,
+  maxPages = 5,
+): Promise<SlackChannel[]> {
+  const channels: SlackChannel[] = [];
+  let cursor = '';
+  for (let page = 0; page < maxPages; page += 1) {
+    const params: Record<string, string> = {
+      types: 'public_channel',
+      exclude_archived: 'true',
+      limit: '200',
+    };
+    if (cursor) params.cursor = cursor;
+    const res = await slackFetch<ChannelListResponse>(
+      token,
+      'conversations.list',
+      params,
+    );
+    channels.push(...(res.channels ?? []));
+    cursor = res.response_metadata?.next_cursor ?? '';
+    if (!cursor) break;
+  }
+  return channels;
+}
+
+export async function getUserName(
+  token: string,
+  userId: string,
+): Promise<string> {
+  if (!userId) return '';
+  try {
+    const res = await slackFetch<UserInfoResponse>(token, 'users.info', {
+      user: userId,
+    });
+    return (
+      res.user?.profile?.display_name ||
+      res.user?.real_name ||
+      res.user?.name ||
+      ''
+    );
+  } catch {
+    return '';
+  }
+}
+
+export async function getPermalink(
+  token: string,
+  channelId: string,
+  messageTs: string,
+): Promise<string> {
+  try {
+    const res = await slackFetch<PermalinkResponse>(
+      token,
+      'chat.getPermalink',
+      { channel: channelId, message_ts: messageTs },
+    );
+    return res.permalink ?? '';
+  } catch {
+    return '';
+  }
+}
