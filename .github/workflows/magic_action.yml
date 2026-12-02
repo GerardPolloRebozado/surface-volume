@@ -164,14 +164,22 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: api-clients
-          path: .
+          path: ${{ github.workspace }}
+
+      - name: Place TypeScript client
+        run: |
+          if [ ! -d packages/api-client-ts ] && [ -d api-client-ts ]; then
+            mkdir -p packages
+            mv api-client-ts packages/
+          fi
+          test -d packages/api-client-ts
 
       - uses: docker/setup-buildx-action@v3
 
       - uses: docker/build-push-action@v6
         with:
-          context: .
-          file: ${{ matrix.file }}
+          context: ${{ github.workspace }}
+          file: ${{ github.workspace }}/${{ matrix.file }}
           push: false
           load: true
           build-args: ${{ matrix.build_args }}
