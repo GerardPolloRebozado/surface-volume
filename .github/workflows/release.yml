@@ -1,0 +1,179 @@
+name: Release images
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Image tag (for example v1.0.0)
+        required: true
+        type: string
+
+jobs:
+  clients:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: surface_volume
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d surface_volume"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/surface_volume?schema=public
+      REDIS_HOST: localhost
+      REDIS_PORT: 6379
+      PORT: 8080
+      JWT_SECRET: ci-release-jwt-secret-at-least-32-bytes
+      APP_URL: http://localhost:8080
+      INTERNAL_SERVICE_TOKEN: ci-release-internal-service-token
+      CONNECTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      CONNECTION_KEY_VERSION: "1"
+      DISABLE_CRONS: "1"
+      ALLOW_PRIVATE_EGRESS: "0"
+      OTEL_TRACES_EXPORTER: none
+      OTEL_METRICS_EXPORTER: none
+      OTEL_LOGS_EXPORTER: none
+      GENERATOR_VERSION: v7.17.0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client and migrate
+        working-directory: packages/backend-nestjs
+        run: |
+          pnpm exec prisma generate
+          pnpm exec prisma migrate deploy
+
+      - name: Build backend
+        run: pnpm build:backend
+
+      - name: Start API and generate clients
+        run: |
+          cd packages/backend-nestjs
+          setsid pnpm run start:prod > /tmp/api.log 2>&1 &
+          api_pid=$!
+          cd "$GITHUB_WORKSPACE"
+          cleanup() {
+            kill -- -"$api_pid" 2>/dev/null || kill "$api_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          for _ in $(seq 1 60); do
+            if curl -fsS http://localhost:8080/api-json -o packages/backend-nestjs/openapi.json; then
+              bash scripts/generate-api-client.sh
+              exit $?
+            fi
+            sleep 2
+          done
+          echo "API did not become ready"
+          cat /tmp/api.log || true
+          exit 1
+
+      - name: Upload TypeScript client
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-client-ts
+          path: packages/api-client-ts
+          if-no-files-found: error
+
+  images:
+    needs: clients
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: backend
+            file: packages/backend-nestjs/Dockerfile
+          - name: web
+            file: packages/web/Dockerfile
+            build_args: PUBLIC_BACKEND_URL=http://localhost:8080
+          - name: runner
+            file: packages/runner-rs/Dockerfile
+    env:
+      REGISTRY: ${{ vars.GCP_ARTIFACT_REGISTRY }}
+      EVENT_NAME: ${{ github.event_name }}
+      INPUT_VERSION: ${{ inputs.version }}
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download TypeScript client
+        uses: actions/download-artifact@v4
+        with:
+          name: api-client-ts
+          path: packages/api-client-ts
+
+      - name: Require registry and version
+        run: |
+          if [ -z "$REGISTRY" ]; then
+            echo "Set the GCP_ARTIFACT_REGISTRY variable, for example europe-west1-docker.pkg.dev/PROJECT/surface-volume."
+            exit 1
+          fi
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            version="$INPUT_VERSION"
+          else
+            version="$RELEASE_TAG"
+          fi
+          if [ -z "$version" ]; then
+            echo "Release tag or workflow_dispatch version is empty."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Setup gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker "${REGISTRY%%/*}" --quiet
+
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          push: true
+          build-args: ${{ matrix.build_args }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ matrix.name }}:${{ env.VERSION }}
+            ${{ env.REGISTRY }}/${{ matrix.name }}:latest

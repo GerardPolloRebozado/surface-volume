@@ -18,7 +18,8 @@ surface-volume-monorepo/
 ├── spikes/                 # Timeboxed technology spikes
 └── .github/
     └── workflows/
-        └── generate-api-client.yml   # CI: regenerate client on spec change
+        ├── mirror.yml
+        └── release.yml                 # On a GitHub release, publish versioned images
 ```
 
 ---
@@ -31,7 +32,7 @@ surface-volume-monorepo/
 | Frontend | React for web; Kotlin Multiplatform + Compose for Android/desktop/iOS | `docs/adr/0002-kotlin-multiplatform-frontend.md` |
 | Database | PostgreSQL (JSONB for workflow configs) | `docs/adr/0003-postgresql-database.md` |
 | Contingency | MongoDB — deferred with explicit triggers | `docs/adr/0004-mongodb-workflow-json-future.md` |
-| Hosting | Azure, managed with Terraform | `docs/adr/0005-azure-terraform.md` |
+| Hosting | Google Cloud | `docs/adr/0015-google-cloud.md` |
 
 **Stack decision:** `decision/RECOMMENDATION.md`
 
@@ -311,6 +312,31 @@ The observability stack can keep running in Docker; the host processes reach the
 collector at `localhost:4318`. `CONNECTION_KEY` must be the same random 32-byte
 base64 value for both dev and Compose, otherwise saved connections cannot be
 decrypted.
+
+---
+
+## Release images
+
+Publishing a GitHub Release (or running the **Release images** workflow by hand with a version) builds the backend, starts it against CI Postgres and Redis, generates the API clients, then pushes three images to Google Artifact Registry. The tag is the release name as-is (for example `v1.0.0`), plus `latest`.
+
+| Image | Tags |
+|---|---|
+| `$GCP_ARTIFACT_REGISTRY/backend` | `<version>`, `latest` |
+| `$GCP_ARTIFACT_REGISTRY/web` | `<version>`, `latest` |
+| `$GCP_ARTIFACT_REGISTRY/runner` | `<version>`, `latest` |
+
+Before the first run, create an Artifact Registry Docker repository and a service account with `roles/artifactregistry.writer`. In the GitHub repository set:
+
+- Secret `GCP_SA_KEY`: the service account JSON key.
+- Variable `GCP_ARTIFACT_REGISTRY`: the registry prefix only, for example `europe-west1-docker.pkg.dev/PROJECT_ID/surface-volume`.
+
+```bash
+docker pull europe-west1-docker.pkg.dev/PROJECT_ID/surface-volume/backend:v1.0.0
+docker pull europe-west1-docker.pkg.dev/PROJECT_ID/surface-volume/web:v1.0.0
+docker pull europe-west1-docker.pkg.dev/PROJECT_ID/surface-volume/runner:v1.0.0
+```
+
+The web image is built with the generated TypeScript client. The Kotlin client is generated in the same job and is not published as an image.
 
 ---
 

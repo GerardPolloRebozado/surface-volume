@@ -245,3 +245,23 @@ It boots the API if needed, reads `openapi.json`, and generates
 `packages/api-client-ts` and `packages/api-client-kt`. Both are gitignored. After a
 run, check `pnpm-lock.yaml`: a build can add a `packages/api-client-ts` importer;
 revert that line, it is not a real dependency.
+
+## Release images
+
+`.github/workflows/release.yml` runs when a GitHub Release is published, and on
+`workflow_dispatch` with a `version` input. It migrates a CI Postgres, builds and
+starts the API (`DISABLE_CRONS=1`), waits for `/api-json`, runs
+`scripts/generate-api-client.sh`, then pushes:
+
+| Image | Tags |
+|---|---|
+| `$GCP_ARTIFACT_REGISTRY/backend` | release tag and `latest` |
+| `$GCP_ARTIFACT_REGISTRY/web` | release tag and `latest` |
+| `$GCP_ARTIFACT_REGISTRY/runner` | release tag and `latest` |
+
+`GCP_ARTIFACT_REGISTRY` is a repository variable (host, project, and repository,
+for example `europe-west1-docker.pkg.dev/PROJECT_ID/surface-volume`).
+`GCP_SA_KEY` is a secret: the JSON key of a service account with
+`roles/artifactregistry.writer`. Pull with that prefix, for example
+`docker pull "$GCP_ARTIFACT_REGISTRY/backend:v1.0.0"`. The web build uses the
+generated `packages/api-client-ts`; there is no mobile image.
