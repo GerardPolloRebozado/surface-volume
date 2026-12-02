@@ -1,6 +1,7 @@
 name: Release images
 
 on:
+  pull_request:
   release:
     types: [published]
   workflow_dispatch:
@@ -126,6 +127,8 @@ jobs:
       EVENT_NAME: ${{ github.event_name }}
       INPUT_VERSION: ${{ inputs.version }}
       RELEASE_TAG: ${{ github.event.release.tag_name }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      PUSH_IMAGES: ${{ github.event_name != 'pull_request' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -136,14 +139,12 @@ jobs:
           name: api-client-ts
           path: packages/api-client-ts
 
-      - name: Require registry and version
+      - name: Resolve version
         run: |
-          if [ -z "$REGISTRY" ]; then
-            echo "Set the GCP_ARTIFACT_REGISTRY variable, for example europe-west1-docker.pkg.dev/PROJECT/surface-volume."
-            exit 1
-          fi
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             version="$INPUT_VERSION"
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
+            version="pr-${PR_NUMBER}"
           else
             version="$RELEASE_TAG"
           fi
@@ -152,16 +153,28 @@ jobs:
             exit 1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
+          if [ "$PUSH_IMAGES" = "true" ]; then
+            if [ -z "$REGISTRY" ]; then
+              echo "Set the GCP_ARTIFACT_REGISTRY variable, for example europe-west1-docker.pkg.dev/PROJECT/surface-volume."
+              exit 1
+            fi
+            echo "IMAGE_NAME=${REGISTRY}/${{ matrix.name }}" >> "$GITHUB_ENV"
+          else
+            echo "IMAGE_NAME=surface-volume/${{ matrix.name }}" >> "$GITHUB_ENV"
+          fi
 
       - name: Authenticate to Google Cloud
+        if: env.PUSH_IMAGES == 'true'
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
 
       - name: Setup gcloud
+        if: env.PUSH_IMAGES == 'true'
         uses: google-github-actions/setup-gcloud@v2
 
       - name: Configure Docker for Artifact Registry
+        if: env.PUSH_IMAGES == 'true'
         run: gcloud auth configure-docker "${REGISTRY%%/*}" --quiet
 
       - name: Setup Buildx
@@ -172,8 +185,9 @@ jobs:
         with:
           context: .
           file: ${{ matrix.file }}
-          push: true
+          push: ${{ env.PUSH_IMAGES == 'true' }}
+          load: ${{ env.PUSH_IMAGES != 'true' }}
           build-args: ${{ matrix.build_args }}
           tags: |
-            ${{ env.REGISTRY }}/${{ matrix.name }}:${{ env.VERSION }}
-            ${{ env.REGISTRY }}/${{ matrix.name }}:latest
+            ${{ env.IMAGE_NAME }}:${{ env.VERSION }}
+            ${{ env.IMAGE_NAME }}:latest

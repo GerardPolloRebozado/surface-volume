@@ -317,7 +317,7 @@ decrypted.
 
 ## Release images
 
-Publishing a GitHub Release (or running the **Release images** workflow by hand with a version) builds the backend, starts it against CI Postgres and Redis, generates the API clients, then pushes three images to Google Artifact Registry. The tag is the release name as-is (for example `v1.0.0`), plus `latest`.
+A pull request runs the same jobs and only builds the images (it does not push). Publishing a GitHub Release (or running the **Release images** workflow by hand with a version) builds the backend, starts it against CI Postgres and Redis, generates the API clients, then pushes three images to Google Artifact Registry. The tag is the release name as-is (for example `v1.0.0`), plus `latest`.
 
 | Image | Tags |
 |---|---|

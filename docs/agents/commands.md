@@ -248,8 +248,9 @@ revert that line, it is not a real dependency.
 
 ## Release images
 
-`.github/workflows/release.yml` runs when a GitHub Release is published, and on
-`workflow_dispatch` with a `version` input. It migrates a CI Postgres, builds and
+`.github/workflows/release.yml` runs on pull requests (build only, no push),
+when a GitHub Release is published, and on `workflow_dispatch` with a `version`
+input. It migrates a CI Postgres, builds and
 starts the API (`DISABLE_CRONS=1`), waits for `/api-json`, runs
 `scripts/generate-api-client.sh`, then pushes:
 
