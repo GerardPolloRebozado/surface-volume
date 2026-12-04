@@ -9,6 +9,7 @@ import { gmailApp } from './gmail/gmail.app';
 import { httpApp } from './http/http.app';
 import { mastodonApp } from './mastodon/mastodon.app';
 import { notionApp } from './notion/notion.app';
+import { slackApp } from './slack/slack.app';
 import { spotifyApp } from './spotify/spotify.app';
 
 export const apps: AppDefinition[] = [
@@ -19,6 +20,7 @@ export const apps: AppDefinition[] = [
   mastodonApp,
   spotifyApp,
   notionApp,
+  slackApp,
 ];
 
 export interface ConnectorLookup {
