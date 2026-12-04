@@ -1,6 +1,6 @@
 # ADR 0015 — Shared per-app webhook endpoint (Slack)
 
-- Status: **Proposed**
+- Status: **Accepted**
 - Date: 2026-12-02
 - Deciders: @pallaresrod
 
