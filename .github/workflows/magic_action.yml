@@ -143,6 +143,48 @@ jobs:
             packages/api-client-kt
           retention-days: 7
 
+  images:
+    name: Docker images
+    needs: openapi
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: backend
+            file: packages/backend-nestjs/Dockerfile
+          - name: web
+            file: packages/web/Dockerfile
+            build_args: PUBLIC_BACKEND_URL=http://localhost:8080
+          - name: runner
+            file: packages/runner-rs/Dockerfile
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: api-clients
+          path: ${{ github.workspace }}
+
+      - name: Place TypeScript client
+        run: |
+          if [ ! -d packages/api-client-ts ] && [ -d api-client-ts ]; then
+            mkdir -p packages
+            mv api-client-ts packages/
+          fi
+          test -d packages/api-client-ts
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ github.workspace }}
+          file: ${{ github.workspace }}/${{ matrix.file }}
+          push: false
+          load: true
+          build-args: ${{ matrix.build_args }}
+          tags: surface-volume/${{ matrix.name }}:pr-${{ github.event.pull_request.number || github.sha }}
+
   kotlin:
     name: Kotlin client - lint, test, build
     runs-on: ubuntu-latest

@@ -19,8 +19,9 @@ surface-volume-monorepo/
 ├── spikes/                 # Timeboxed technology spikes
 └── .github/
     └── workflows/
-        ├── magic_action.yml          # PR CI: lint, tests, build, OpenAPI, APK
-        └── mirror.yml                # Repository mirror
+        ├── magic_action.yml          # PR CI: lint, tests, build, OpenAPI, images, APK
+        ├── mirror.yml
+        └── release.yml                 # On a GitHub release, publish versioned images
 ```
 
 ---
@@ -33,7 +34,7 @@ surface-volume-monorepo/
 | Frontend | React for web; Kotlin Multiplatform + Compose for Android/desktop/iOS | `docs/adr/0002-kotlin-multiplatform-frontend.md` |
 | Database | PostgreSQL (JSONB for workflow configs) | `docs/adr/0003-postgresql-database.md` |
 | Contingency | MongoDB — deferred with explicit triggers | `docs/adr/0004-mongodb-workflow-json-future.md` |
-| Hosting | Azure, managed with Terraform | `docs/adr/0005-azure-terraform.md` |
+| Hosting | Google Cloud | `docs/adr/0015-google-cloud.md` |
 
 **Stack decision:** `decision/RECOMMENDATION.md`
 
@@ -329,6 +330,38 @@ The observability stack can keep running in Docker; the host processes reach the
 collector at `localhost:4318`. `CONNECTION_KEY` must be the same random 32-byte
 base64 value for both dev and Compose, otherwise saved connections cannot be
 decrypted.
+
+---
+
+## Release images
+
+A pull request runs **MAGIC ACTION**, which generates clients and builds the three images without pushing. **Release images** pushes to Artifact Registry when `dev` or `main` is updated, when a GitHub Release is published, or when the workflow is run by hand.
+
+| Event | Docker tags | Git tag |
+|---|---|---|
+| Push to `dev` | `dev`, short SHA | `dev` (moved) |
+| Push to `main` | `production`, `latest`, short SHA | `production` (moved) |
+| GitHub Release | release tag, `production`, `latest`, short SHA | the release tag |
+| Manual run | the version you type, short SHA | none |
+
+| Image |
+|---|
+| `$GCP_ARTIFACT_REGISTRY/backend` |
+| `$GCP_ARTIFACT_REGISTRY/web` |
+| `$GCP_ARTIFACT_REGISTRY/runner` |
+
+Before the first run, create an Artifact Registry Docker repository and a service account with `roles/artifactregistry.writer`. In the GitHub repository set:
+
+- Secret `GCP_SA_KEY`: the service account JSON key.
+- Variable `GCP_ARTIFACT_REGISTRY`: the registry prefix only, for example `europe-west1-docker.pkg.dev/PROJECT_ID/surface-volume`.
+
+```bash
+docker pull europe-west1-docker.pkg.dev/PROJECT_ID/surface-volume/backend:v1.0.0
+docker pull europe-west1-docker.pkg.dev/PROJECT_ID/surface-volume/web:v1.0.0
+docker pull europe-west1-docker.pkg.dev/PROJECT_ID/surface-volume/runner:v1.0.0
+```
+
+The web image is built with the generated TypeScript client. The Kotlin client is generated in the same job and is not published as an image.
 
 ---
 

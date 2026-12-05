@@ -1,6 +1,6 @@
 # ADR 0005 - Deploy on Azure with Terraform
 
-* Status: **Accepted**
+* Status: **Superseded** by [ADR 0015](0015-google-cloud.md)
 * Date: 2026-11-12
 * Deciders: the whole team
 
