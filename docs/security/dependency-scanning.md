@@ -29,9 +29,9 @@ are moderate and come from transitive build and test dependencies.
 ## Accepted findings
 
 No high or critical findings are currently accepted. The overrides in
-`pnpm-workspace.yaml` pin `effect`, `picomatch`, `cross-spawn`, `glob` and
-`axios` above their patched versions. Moderate findings are tracked in the
-weekly audit artifacts and reviewed when a patch is available.
+`pnpm-workspace.yaml` pin `effect`, `picomatch`, `cross-spawn`, `glob`,
+`axios` and `minimatch@>=11` above their patched versions. Moderate findings
+are tracked in the weekly audit artifacts and reviewed when a patch is available.
 
 ## New advisory process
 
