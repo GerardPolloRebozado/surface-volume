@@ -335,13 +335,20 @@ decrypted.
 
 ## Release images
 
-A pull request runs **MAGIC ACTION**, which generates clients and builds the three images without pushing. Publishing a GitHub Release (or running the **Release images** workflow by hand with a version) builds the backend, starts it against CI Postgres and Redis, generates the API clients, then pushes three images to Google Artifact Registry. The tag is the release name as-is (for example `v1.0.0`), plus `latest`.
+A pull request runs **MAGIC ACTION**, which generates clients and builds the three images without pushing. **Release images** pushes to Artifact Registry when `dev` or `main` is updated, when a GitHub Release is published, or when the workflow is run by hand.
 
-| Image | Tags |
-|---|---|
-| `$GCP_ARTIFACT_REGISTRY/backend` | `<version>`, `latest` |
-| `$GCP_ARTIFACT_REGISTRY/web` | `<version>`, `latest` |
-| `$GCP_ARTIFACT_REGISTRY/runner` | `<version>`, `latest` |
+| Event | Docker tags | Git tag |
+|---|---|---|
+| Push to `dev` | `dev`, short SHA | `dev` (moved) |
+| Push to `main` | `production`, `latest`, short SHA | `production` (moved) |
+| GitHub Release | release tag, `production`, `latest`, short SHA | the release tag |
+| Manual run | the version you type, short SHA | none |
+
+| Image |
+|---|
+| `$GCP_ARTIFACT_REGISTRY/backend` |
+| `$GCP_ARTIFACT_REGISTRY/web` |
+| `$GCP_ARTIFACT_REGISTRY/runner` |
 
 Before the first run, create an Artifact Registry Docker repository and a service account with `roles/artifactregistry.writer`. In the GitHub repository set:
 

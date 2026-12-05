@@ -19,7 +19,7 @@ Host the published images and, when we deploy, the running stack on **Google Clo
 
 What exists now:
 
-- **Artifact Registry**, one Docker repository, receives `backend`, `web`, and `runner` from [`.github/workflows/release.yml`](../../.github/workflows/release.yml). Tags are the GitHub release name and `latest`.
+- **Artifact Registry**, one Docker repository, receives `backend`, `web`, and `runner` from [`.github/workflows/release.yml`](../../.github/workflows/release.yml). A merge to `dev` tags `dev`. A merge to `main` tags `production` and `latest`. A GitHub Release also tags the version name. The matching git tags `dev` and `production` are moved to that commit.
 - GitHub Actions authenticates with a service-account JSON key stored as the `GCP_SA_KEY` secret. The account has `roles/artifactregistry.writer` and nothing else. The registry prefix is the `GCP_ARTIFACT_REGISTRY` variable, for example `europe-west1-docker.pkg.dev/PROJECT_ID/surface-volume`.
 
 What replaces the Azure resources when we deploy, still not built:

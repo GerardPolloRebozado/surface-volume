@@ -1,14 +1,19 @@
 name: Release images
 
 on:
+  push:
+    branches: [dev, main]
   release:
     types: [published]
   workflow_dispatch:
     inputs:
       version:
-        description: Image tag (for example v1.0.0)
+        description: Extra image tag (for example v1.0.0)
         required: true
         type: string
+
+permissions:
+  contents: write
 
 jobs:
   clients:
@@ -123,11 +128,6 @@ jobs:
             file: packages/runner-rs/Dockerfile
     env:
       REGISTRY: ${{ vars.GCP_ARTIFACT_REGISTRY }}
-      EVENT_NAME: ${{ github.event_name }}
-      INPUT_VERSION: ${{ inputs.version }}
-      RELEASE_TAG: ${{ github.event.release.tag_name }}
-      PR_NUMBER: ${{ github.event.pull_request.number }}
-      PUSH_IMAGES: ${{ github.event_name != 'pull_request' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -138,42 +138,37 @@ jobs:
           name: api-client-ts
           path: packages/api-client-ts
 
-      - name: Resolve version
+      - name: Require registry
         run: |
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            version="$INPUT_VERSION"
-          elif [ "$EVENT_NAME" = "pull_request" ]; then
-            version="pr-${PR_NUMBER}"
-          else
-            version="$RELEASE_TAG"
-          fi
-          if [ -z "$version" ]; then
-            echo "Release tag or workflow_dispatch version is empty."
+          if [ -z "$REGISTRY" ]; then
+            echo "Set the GCP_ARTIFACT_REGISTRY variable, for example europe-west1-docker.pkg.dev/PROJECT/surface-volume."
             exit 1
           fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-          if [ "$PUSH_IMAGES" = "true" ]; then
-            if [ -z "$REGISTRY" ]; then
-              echo "Set the GCP_ARTIFACT_REGISTRY variable, for example europe-west1-docker.pkg.dev/PROJECT/surface-volume."
-              exit 1
-            fi
-            echo "IMAGE_NAME=${REGISTRY}/${{ matrix.name }}" >> "$GITHUB_ENV"
-          else
-            echo "IMAGE_NAME=surface-volume/${{ matrix.name }}" >> "$GITHUB_ENV"
-          fi
+
+      - name: Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ matrix.name }}
+          flavor: |
+            latest=false
+          tags: |
+            type=raw,value=dev,enable=${{ github.ref == 'refs/heads/dev' }}
+            type=raw,value=production,enable=${{ github.ref == 'refs/heads/main' || github.event_name == 'release' }}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' || github.event_name == 'release' }}
+            type=sha,format=short
+            type=ref,event=tag
+            type=raw,value=${{ inputs.version }},enable=${{ github.event_name == 'workflow_dispatch' }}
 
       - name: Authenticate to Google Cloud
-        if: env.PUSH_IMAGES == 'true'
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
 
       - name: Setup gcloud
-        if: env.PUSH_IMAGES == 'true'
         uses: google-github-actions/setup-gcloud@v2
 
       - name: Configure Docker for Artifact Registry
-        if: env.PUSH_IMAGES == 'true'
         run: gcloud auth configure-docker "${REGISTRY%%/*}" --quiet
 
       - name: Setup Buildx
@@ -184,9 +179,27 @@ jobs:
         with:
           context: ${{ github.workspace }}
           file: ${{ github.workspace }}/${{ matrix.file }}
-          push: ${{ env.PUSH_IMAGES == 'true' }}
-          load: ${{ env.PUSH_IMAGES != 'true' }}
+          push: true
           build-args: ${{ matrix.build_args }}
-          tags: |
-            ${{ env.IMAGE_NAME }}:${{ env.VERSION }}
-            ${{ env.IMAGE_NAME }}:latest
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  git-channel-tag:
+    needs: images
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Move channel git tag
+        run: |
+          if [ "${GITHUB_REF}" = "refs/heads/dev" ]; then
+            tag=dev
+          else
+            tag=production
+          fi
+          git tag -f "$tag" "$GITHUB_SHA"
+          git push -f origin "refs/tags/$tag"
