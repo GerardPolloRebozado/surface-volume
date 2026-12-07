@@ -250,3 +250,30 @@ It boots the API if needed, reads `openapi.json`, and generates
 `packages/api-client-ts` and `packages/api-client-kt`. Both are gitignored. After a
 run, check `pnpm-lock.yaml`: a build can add a `packages/api-client-ts` importer;
 revert that line, it is not a real dependency.
+
+## Release images
+
+`.github/workflows/magic_action.yml` generates clients, then builds the three
+images. Pull requests do not push. Push to `dev` / `main`, a GitHub Release, or
+`workflow_dispatch` publishes to GHCR:
+
+- `dev` → Docker tags `dev` and the short SHA; git tag `dev` is moved
+- `main` → Docker tags `production`, `latest`, and the short SHA; git tag
+  `production` is moved
+- a published GitHub Release → the release tag, plus `production` and `latest`
+- `workflow_dispatch` with an optional `version` → that tag and the short SHA
+
+Images are `ghcr.io/<owner>/<repo>/{backend,web,runner}`. Authentication is
+`GITHUB_TOKEN`. The web build uses `packages/api-client-ts` from the OpenAPI job
+in the same workflow. There is no mobile image.
+
+Run published images locally (does not rebuild):
+
+```bash
+docker network create surface-net
+docker compose -f deploy/datastores/docker-compose.yml up -d
+GHCR_TAG=v0.0.1-test docker compose \
+  -f deploy/app/docker-compose.yml \
+  -f deploy/app/docker-compose.ghcr.yml \
+  up -d --no-build
+```

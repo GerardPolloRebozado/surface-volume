@@ -19,8 +19,8 @@ surface-volume-monorepo/
 ├── spikes/                 # Timeboxed technology spikes
 └── .github/
     └── workflows/
-        ├── magic_action.yml          # PR CI: lint, tests, build, OpenAPI, APK
-        └── mirror.yml                # Repository mirror
+        ├── magic_action.yml          # PR CI, OpenAPI clients, images to GHCR
+        └── mirror.yml
 ```
 
 ---
@@ -33,7 +33,7 @@ surface-volume-monorepo/
 | Frontend | React for web; Kotlin Multiplatform + Compose for Android/desktop/iOS | `docs/adr/0002-kotlin-multiplatform-frontend.md` |
 | Database | PostgreSQL (JSONB for workflow configs) | `docs/adr/0003-postgresql-database.md` |
 | Contingency | MongoDB — deferred with explicit triggers | `docs/adr/0004-mongodb-workflow-json-future.md` |
-| Hosting | Azure, managed with Terraform | `docs/adr/0005-azure-terraform.md` |
+| Hosting | Google Cloud | `docs/adr/0016-google-cloud.md` |
 
 **Stack decision:** `decision/RECOMMENDATION.md`
 
@@ -402,6 +402,40 @@ The observability stack can keep running in Docker; the host processes reach the
 collector at `localhost:4318`. `CONNECTION_KEY` must be the same random 32-byte
 base64 value for both dev and Compose, otherwise saved connections cannot be
 decrypted.
+
+---
+
+## Release images
+
+**MAGIC ACTION** generates the API clients, then builds `backend`, `web`, and `runner`. A pull request only builds. A push to `dev` or `main`, a GitHub Release, or **Run workflow** publishes to GitHub Container Registry. The web image uses the client from the OpenAPI job in the same workflow.
+
+| Event | Docker tags | Git tag |
+|---|---|---|
+| Push to `dev` | `dev`, short SHA | `dev` (moved) |
+| Push to `main` | `production`, `latest`, short SHA | `production` (moved) |
+| GitHub Release | release tag, `production`, `latest`, short SHA | the release tag |
+| Manual run | the version you type (optional), short SHA | none |
+
+Images:
+
+```text
+ghcr.io/gerardpollorebozado/surface-volume/backend
+ghcr.io/gerardpollorebozado/surface-volume/web
+ghcr.io/gerardpollorebozado/surface-volume/runner
+```
+
+```bash
+docker network create surface-net
+docker compose -f deploy/datastores/docker-compose.yml up -d
+GHCR_TAG=v0.0.1-test docker compose \
+  -f deploy/app/docker-compose.yml \
+  -f deploy/app/docker-compose.ghcr.yml \
+  up -d --no-build
+```
+
+Open http://localhost:4321 (web) and http://localhost:8080/health (API). Images are currently linux/amd64; Docker Desktop on Apple Silicon runs them through emulation.
+
+Private packages need `docker login ghcr.io` with a GitHub token that can read packages. No GCP secret is required to publish.
 
 ---
 
