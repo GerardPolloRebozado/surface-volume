@@ -23,7 +23,13 @@ Fires when one of the chosen artists releases a new album or single.
   - `artist_ids` (select, `list: true`, required, `dynamicChoices` = artists the user follows, from `GET /me/following?type=artist`)
   - `release_type` (select, default `both`): albums / singles / both
 - **Outputs:** `artist_id`, `artist_name`, `album_id`, `album_name`, `album_type`, `release_date`, `track_uris` (list), `spotify_url`, `cover_url`
-- **How:** for each artist, `GET /artists/{id}/albums?include_groups=album,single`, diff against the album IDs stored in `ctx.store`. First run = baseline (see conventions), so it does not fire for the existing discography.
+- **How:** for each artist and each chosen group, one `GET /artists/{id}/albums?include_groups=<album|single>&limit=10` (10 is the maximum page size). Spotify does not document the order, but in practice returns the newest first, and nobody releases 10 records in 6 h. The new album ids are diffed against the ids stored in `ctx.store` under `releases`, keyed `<artist_id>:<group>` and capped at 50 ids per key.
+  - **Baseline per artist and group:** the first poll fires nothing, and neither does the first poll after an artist or a release type is added. Switching `release_type` from `album` to `both` does not replay the artist's singles. Removed artists are dropped from the store.
+  - **Recency guard:** an unseen album only fires when `release_date` has day precision and is at most 30 days old. That covers back-catalogue uploads and any change in Spotify's ordering. Anything that slips through is still deduped by `(trigger_id, external_id)`, where `external_id` is the album id.
+  - **Collaborations:** an album by two followed artists fires once, with the first selected artist as `artist_id`.
+  - **`track_uris`:** one `GET /albums/{id}/tracks?limit=50` per new release (at most 4 pages), because the batch `GET /albums?ids=` was removed.
+  - Events are emitted oldest release first. If any call fails, the store is not updated and the next poll retries the same diff.
+- **Calls per poll:** artists × groups (×1 per new release). 20 artists, both groups = 40 calls every 6 h.
 - **Example (main use case):** new release from the artist → **Spotify action "Add tracks to playlist"** with `track_uris` → my "New music" playlist.
 
 ## New podcast episode — `new_podcast_episode`
