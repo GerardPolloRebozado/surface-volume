@@ -89,15 +89,33 @@ docker --version     # 20.x+
 
 ```bash
 cd /path/to/surface-volume-monorepo
-
-# Install backend dependencies
-cd packages/backend-nestjs
 pnpm install
-
-# From root, install everything
-cd ../..
-pnpm install
+cp .env.example .env
 ```
+
+Generated Prisma and API clients are gitignored. A fresh clone needs them before
+the Compose images can build:
+
+```bash
+pnpm --filter backend-nestjs exec prisma generate
+bash scripts/generate-api-client.sh
+```
+
+Then start the datastores, the app stack and observability:
+
+```bash
+docker compose -f deploy/datastores/docker-compose.yml up -d
+docker compose -f deploy/app/docker-compose.yml up -d --build
+docker compose -f deploy/observability/docker-compose.yml up -d
+
+curl -fsS http://localhost:8080/health
+curl -fsS http://localhost:4321/
+```
+
+The backend image runs `prisma migrate deploy` in its entrypoint, so no local
+migration step is needed for the Compose stack. For a non-container API run, copy
+`.env.example` into `packages/backend-nestjs/.env` and point `DATABASE_URL` at the
+published port (`5433` for Compose, `5432` for devenv).
 
 ### 2. Backend (NestJS)
 
