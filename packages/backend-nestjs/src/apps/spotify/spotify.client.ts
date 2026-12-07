@@ -272,3 +272,51 @@ export async function listSavedShows(
     complete,
   };
 }
+
+export type ReleaseGroup = 'album' | 'single';
+
+export interface SpotifyAlbum {
+  id: string;
+  name?: string;
+  album_type?: string;
+  release_date?: string;
+  release_date_precision?: string;
+  images?: { url?: string }[];
+  external_urls?: { spotify?: string };
+  artists?: SpotifyArtist[];
+}
+
+export const ARTIST_ALBUMS_PAGE_SIZE = 10;
+export const MAX_ALBUM_TRACK_PAGES = 4;
+
+export async function listLatestReleases(
+  token: string,
+  artistId: string,
+  group: ReleaseGroup,
+): Promise<SpotifyAlbum[]> {
+  const params = new URLSearchParams({
+    include_groups: group,
+    limit: String(ARTIST_ALBUMS_PAGE_SIZE),
+  });
+  const page = await spotifyGet<SpotifyPage<SpotifyAlbum>>(
+    token,
+    `/artists/${encodeURIComponent(artistId)}/albums?${params}`,
+  );
+  return (page.items ?? []).filter(
+    (album): album is SpotifyAlbum => typeof album?.id === 'string',
+  );
+}
+
+export async function listAlbumTrackUris(
+  token: string,
+  albumId: string,
+): Promise<string[]> {
+  const { items } = await collectPages<{ uri?: string }>(
+    token,
+    `/albums/${encodeURIComponent(albumId)}/tracks?limit=50`,
+    MAX_ALBUM_TRACK_PAGES,
+  );
+  return items
+    .map((track) => track.uri)
+    .filter((uri): uri is string => typeof uri === 'string');
+}
