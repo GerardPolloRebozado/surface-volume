@@ -118,6 +118,34 @@ The backend serves:
 - REST API on `http://localhost:8080`
 - Swagger UI on `http://localhost:8080/api`
 - OpenAPI JSON on `http://localhost:8080/api-json` (written to `openapi.json` on startup)
+- Service discovery on `http://localhost:8080/about.json`
+
+### Service discovery
+
+`GET /about.json` is a public, machine-readable catalogue of the built-in
+services. It lists each service's id, name, auth fields, trigger and action ids
+with their names, and the input/output field schemas for every trigger and
+action. Clients use these ids and fields instead of hard-coding the catalogue.
+
+```bash
+curl -s http://localhost:8080/about.json | jq '{schema_version, services: [.services[].id]}'
+```
+
+The payload is `{"schema_version", "generated_at", "services"}`, where
+`services` is `AppCatalogueDto[]` — the same shape returned by `GET /apps`, so
+adding a node changes the data but not the payload shape. The shape is described
+by [`docs/api/catalogue.v1.schema.json`](docs/api/catalogue.v1.schema.json).
+
+| Endpoint | Auth | Contents |
+|---|---|---|
+| `GET /about.json` | public | Built-in services only |
+| `GET /apps` | bearer token | Built-in services plus the caller's custom connectors |
+
+A schema change bumps `CATALOGUE_SCHEMA_VERSION` in
+`packages/backend-nestjs/src/apps/apps.dto.ts`, the `const` in the JSON schema and
+the ADR under `docs/adr/`. Adding a service, action or trigger needs none of
+these: follow [`HOWTOCONTRIBUTE.md`](HOWTOCONTRIBUTE.md) and the change appears
+in both endpoints automatically.
 
 ### 3. Frontend
 

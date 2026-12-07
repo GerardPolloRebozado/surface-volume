@@ -24,6 +24,7 @@ const MVP_ROUTES: ReadonlyArray<readonly [HttpMethod, string]> = [
   ['get', '/auth/oidc/identities'],
   ['delete', '/auth/oidc/identities/{provider}'],
   ['get', '/apps'],
+  ['get', '/about.json'],
   ['get', '/connections'],
   ['post', '/connections'],
   ['delete', '/connections/{id}'],
@@ -65,5 +66,13 @@ describe('served OpenAPI document', () => {
   it.each(MVP_ROUTES)('documents %s %s', (method, path) => {
     const documented = Object.keys(paths[path] ?? {});
     expect(documented).toContain(method);
+  });
+
+  it('serves /about.json without authentication', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/about.json')
+      .expect(200);
+    expect(response.body.schema_version).toBe('1.0');
+    expect(response.body.services).toEqual(expect.any(Array));
   });
 });
