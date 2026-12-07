@@ -252,26 +252,16 @@ revert that line, it is not a real dependency.
 
 ## Release images
 
-`.github/workflows/magic_action.yml` builds the three Docker images on pull
-requests (no push). `.github/workflows/release.yml` migrates a CI Postgres, builds
-and starts the API (`DISABLE_CRONS=1`), waits for `/api-json`, runs
-`scripts/generate-api-client.sh`, then pushes on:
+`.github/workflows/magic_action.yml` generates clients, then builds the three
+images. Pull requests do not push. Push to `dev` / `main`, a GitHub Release, or
+`workflow_dispatch` publishes to GHCR:
 
-- push to `dev` → Docker tags `dev` and the short SHA; git tag `dev` is moved
-- push to `main` → Docker tags `production`, `latest`, and the short SHA; git tag
+- `dev` → Docker tags `dev` and the short SHA; git tag `dev` is moved
+- `main` → Docker tags `production`, `latest`, and the short SHA; git tag
   `production` is moved
 - a published GitHub Release → the release tag, plus `production` and `latest`
-- `workflow_dispatch` with a `version` input → that tag and the short SHA
+- `workflow_dispatch` with an optional `version` → that tag and the short SHA
 
-| Image |
-|---|
-| `$GCP_ARTIFACT_REGISTRY/backend` |
-| `$GCP_ARTIFACT_REGISTRY/web` |
-| `$GCP_ARTIFACT_REGISTRY/runner` |
-
-`GCP_ARTIFACT_REGISTRY` is a repository variable (host, project, and repository,
-for example `europe-west1-docker.pkg.dev/PROJECT_ID/surface-volume`).
-`GCP_SA_KEY` is a secret: the JSON key of a service account with
-`roles/artifactregistry.writer`. Pull with that prefix, for example
-`docker pull "$GCP_ARTIFACT_REGISTRY/backend:v1.0.0"`. The web build uses the
-generated `packages/api-client-ts`; there is no mobile image.
+Images are `ghcr.io/<owner>/<repo>/{backend,web,runner}`. Authentication is
+`GITHUB_TOKEN`. The web build uses `packages/api-client-ts` from the OpenAPI job
+in the same workflow. There is no mobile image.

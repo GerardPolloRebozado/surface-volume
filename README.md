@@ -19,9 +19,8 @@ surface-volume-monorepo/
 ├── spikes/                 # Timeboxed technology spikes
 └── .github/
     └── workflows/
-        ├── magic_action.yml          # PR CI: lint, tests, build, OpenAPI, images, APK
-        ├── mirror.yml
-        └── release.yml                 # On a GitHub release, publish versioned images
+        ├── magic_action.yml          # PR CI, OpenAPI clients, images to GHCR
+        └── mirror.yml
 ```
 
 ---
@@ -335,33 +334,29 @@ decrypted.
 
 ## Release images
 
-A pull request runs **MAGIC ACTION**, which generates clients and builds the three images without pushing. **Release images** pushes to Artifact Registry when `dev` or `main` is updated, when a GitHub Release is published, or when the workflow is run by hand.
+**MAGIC ACTION** generates the API clients, then builds `backend`, `web`, and `runner`. A pull request only builds. A push to `dev` or `main`, a GitHub Release, or **Run workflow** publishes to GitHub Container Registry. The web image uses the client from the OpenAPI job in the same workflow.
 
 | Event | Docker tags | Git tag |
 |---|---|---|
 | Push to `dev` | `dev`, short SHA | `dev` (moved) |
 | Push to `main` | `production`, `latest`, short SHA | `production` (moved) |
 | GitHub Release | release tag, `production`, `latest`, short SHA | the release tag |
-| Manual run | the version you type, short SHA | none |
+| Manual run | the version you type (optional), short SHA | none |
 
-| Image |
-|---|
-| `$GCP_ARTIFACT_REGISTRY/backend` |
-| `$GCP_ARTIFACT_REGISTRY/web` |
-| `$GCP_ARTIFACT_REGISTRY/runner` |
+Images:
 
-Before the first run, create an Artifact Registry Docker repository and a service account with `roles/artifactregistry.writer`. In the GitHub repository set:
-
-- Secret `GCP_SA_KEY`: the service account JSON key.
-- Variable `GCP_ARTIFACT_REGISTRY`: the registry prefix only, for example `europe-west1-docker.pkg.dev/PROJECT_ID/surface-volume`.
-
-```bash
-docker pull europe-west1-docker.pkg.dev/PROJECT_ID/surface-volume/backend:v1.0.0
-docker pull europe-west1-docker.pkg.dev/PROJECT_ID/surface-volume/web:v1.0.0
-docker pull europe-west1-docker.pkg.dev/PROJECT_ID/surface-volume/runner:v1.0.0
+```text
+ghcr.io/gerardpollorebozado/surface-volume/backend
+ghcr.io/gerardpollorebozado/surface-volume/web
+ghcr.io/gerardpollorebozado/surface-volume/runner
 ```
 
-The web image is built with the generated TypeScript client. The Kotlin client is generated in the same job and is not published as an image.
+```bash
+docker pull ghcr.io/gerardpollorebozado/surface-volume/backend:dev
+docker pull ghcr.io/gerardpollorebozado/surface-volume/backend:production
+```
+
+Private packages need `docker login ghcr.io` with a GitHub token that can read packages. No GCP secret is required to publish.
 
 ---
 
