@@ -352,9 +352,15 @@ ghcr.io/gerardpollorebozado/surface-volume/runner
 ```
 
 ```bash
-docker pull ghcr.io/gerardpollorebozado/surface-volume/backend:dev
-docker pull ghcr.io/gerardpollorebozado/surface-volume/backend:production
+docker network create surface-net
+docker compose -f deploy/datastores/docker-compose.yml up -d
+GHCR_TAG=v0.0.1-test docker compose \
+  -f deploy/app/docker-compose.yml \
+  -f deploy/app/docker-compose.ghcr.yml \
+  up -d --no-build
 ```
+
+Open http://localhost:4321 (web) and http://localhost:8080/health (API). Images are currently linux/amd64; Docker Desktop on Apple Silicon runs them through emulation.
 
 Private packages need `docker login ghcr.io` with a GitHub token that can read packages. No GCP secret is required to publish.
 

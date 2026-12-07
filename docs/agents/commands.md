@@ -265,3 +265,14 @@ images. Pull requests do not push. Push to `dev` / `main`, a GitHub Release, or
 Images are `ghcr.io/<owner>/<repo>/{backend,web,runner}`. Authentication is
 `GITHUB_TOKEN`. The web build uses `packages/api-client-ts` from the OpenAPI job
 in the same workflow. There is no mobile image.
+
+Run published images locally (does not rebuild):
+
+```bash
+docker network create surface-net
+docker compose -f deploy/datastores/docker-compose.yml up -d
+GHCR_TAG=v0.0.1-test docker compose \
+  -f deploy/app/docker-compose.yml \
+  -f deploy/app/docker-compose.ghcr.yml \
+  up -d --no-build
+```
