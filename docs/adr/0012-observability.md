@@ -70,7 +70,7 @@ Tracing choices:
 - `@opentelemetry/instrumentation-nestjs-core` does not support Nest 12, so
   provider-level spans are written by hand. HTTP, DB and Redis spans remain
   automatic.
-- The Astro SSR web app is part of the app Compose project (the ADR 0005 note
-  about static files on Azure Storage no longer matches the SSR Node adapter).
+- The Astro SSR web app is part of the app Compose project; the static-files-on-Azure
+  note in ADR 0005 was superseded by ADR 0017.
   Its server process also exports OTLP, and named spans around the auth proxy
   calls join the same traces as the backend.

@@ -33,7 +33,7 @@ surface-volume-monorepo/
 | Frontend | React for web; Kotlin Multiplatform + Compose for Android/desktop/iOS | `docs/adr/0002-kotlin-multiplatform-frontend.md` |
 | Database | PostgreSQL (JSONB for workflow configs) | `docs/adr/0003-postgresql-database.md` |
 | Contingency | MongoDB — deferred with explicit triggers | `docs/adr/0004-mongodb-workflow-json-future.md` |
-| Hosting | Azure, managed with Terraform | `docs/adr/0005-azure-terraform.md` |
+| Hosting | Docker Compose (three projects) | `docs/adr/0017-compose-deployment.md` (supersedes `docs/adr/0005-azure-terraform.md`) |
 
 **Stack decision:** `decision/RECOMMENDATION.md`
 
@@ -228,7 +228,7 @@ the email already belongs to a local account, the callback returns a short-lived
 before the link is created. A new verified email creates a passwordless account.
 `GET/DELETE /auth/oidc/identities` list and unlink identities; the last identity
 cannot be unlinked without a password. See
-[ADR 0015](docs/adr/0015-oidc-login.md) for the threat model, alternatives and
+[ADR 0016](docs/adr/0016-oidc-login.md) for the threat model, alternatives and
 limits.
 
 ---
