@@ -40,3 +40,12 @@ export function toNewEvent(event: CalendarEvent): TriggerEvent {
     },
   };
 }
+
+export function toStartingSoonEvent(event: CalendarEvent): TriggerEvent {
+  const start = when(event.start);
+  return {
+    id: `${event.id}:${start}`,
+    occurredAt: start,
+    data: toEventOutputs(event),
+  };
+}

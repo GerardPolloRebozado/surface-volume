@@ -7,7 +7,7 @@ import { calendarChoices } from '../calendar.choices';
 import {
   calendarIdFrom,
   getAccessToken,
-  listEvents,
+  listUpcomingEvents,
   syncEvents,
   SyncTokenExpired,
 } from '../calendar.client';
@@ -107,12 +107,12 @@ export const newEvent: PollingTrigger = {
   },
 
   async test(ctx: RunContext): Promise<TriggerEvent[]> {
-    const body = await listEvents(getAccessToken(ctx), calendarIdFrom(ctx), {
-      timeMin: new Date().toISOString(),
-      singleEvents: 'true',
-      orderBy: 'startTime',
-      maxResults: '3',
-    });
-    return (body.items ?? []).map(toNewEvent);
+    const events = await listUpcomingEvents(
+      getAccessToken(ctx),
+      calendarIdFrom(ctx),
+      { from: new Date(), limit: 3 },
+      1,
+    );
+    return events.map(toNewEvent);
   },
 };

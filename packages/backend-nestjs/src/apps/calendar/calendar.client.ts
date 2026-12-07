@@ -103,6 +103,26 @@ export function listEvents(
   );
 }
 
+export async function listUpcomingEvents(
+  token: string,
+  calendarId: string,
+  window: { from: Date; to?: Date; limit?: number },
+  maxPages = 5,
+): Promise<CalendarEvent[]> {
+  const { items } = await collectPages(maxPages, (pageToken) => {
+    const params: Record<string, string> = {
+      timeMin: window.from.toISOString(),
+      singleEvents: 'true',
+      orderBy: 'startTime',
+      maxResults: String(window.limit ?? 250),
+    };
+    if (window.to) params.timeMax = window.to.toISOString();
+    if (pageToken) params.pageToken = pageToken;
+    return listEvents(token, calendarId, params);
+  });
+  return items;
+}
+
 export async function syncEvents(
   token: string,
   calendarId: string,

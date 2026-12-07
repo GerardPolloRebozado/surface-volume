@@ -1,5 +1,5 @@
 import { calendarEvent } from './calendar.testing-spec';
-import { toNewEvent } from './calendar.parse';
+import { toNewEvent, toStartingSoonEvent } from './calendar.parse';
 
 describe('google calendar parse', () => {
   it('maps a timed event with a Meet link and attendees', () => {
@@ -66,5 +66,18 @@ describe('google calendar parse', () => {
       organizer_email: '',
       created: '',
     });
+  });
+});
+
+describe('google calendar starting soon parse', () => {
+  it('keys the event by id and start, with the shared outputs', () => {
+    const event = toStartingSoonEvent(
+      calendarEvent('e3', '2026-12-01T10:00:00.000Z'),
+    );
+
+    expect(event.id).toBe('e3:2026-12-10T10:00:00+01:00');
+    expect(event.occurredAt).toBe('2026-12-10T10:00:00+01:00');
+    expect(event.data).not.toHaveProperty('organizer_email');
+    expect(event.data.event_id).toBe('e3');
   });
 });

@@ -35,6 +35,7 @@ describe('app catalogue', () => {
   it('finds the calendar app and its triggers', () => {
     expect(findApp('calendar')?.name).toBe('Google Calendar');
     expect(Object.keys(findApp('calendar')?.triggers ?? {})).toEqual([
+      'event_starting_soon',
       'new_event',
     ]);
   });

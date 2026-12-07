@@ -1,6 +1,7 @@
 import type { AppDefinition } from '../../workflow';
 import { googleOAuth } from '../google/google.auth';
 import { CALENDAR_SERVICE, verifyCalendar } from './calendar.client';
+import { eventStartingSoon } from './triggers/event-starting-soon.trigger';
 import { newEvent } from './triggers/new-event.trigger';
 
 export const CALENDAR_READONLY_SCOPE =
@@ -16,6 +17,7 @@ export const calendarApp: AppDefinition = {
   ),
   verify: verifyCalendar,
   triggers: {
+    [eventStartingSoon.key]: eventStartingSoon,
     [newEvent.key]: newEvent,
   },
   actions: {},

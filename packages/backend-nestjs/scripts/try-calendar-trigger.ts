@@ -1,12 +1,14 @@
 /**
- * Runs the Google Calendar new_event trigger once against a real account,
- * keeping its state between runs.
+ * Runs a Google Calendar trigger once against a real account, keeping its
+ * state between runs.
  *
  *   npm run try:calendar -- --calendars          # list calendar IDs to pick from
- *   npm run try:calendar -- [calendar_id]        # poll (first run = baseline)
- *   npm run try:calendar -- [calendar_id] --test # preview, no state change
- *   npm run try:calendar -- [calendar_id] --reset
+ *   npm run try:calendar -- [calendar_id]        # new_event (first run = baseline)
+ *   npm run try:calendar -- [calendar_id] --soon [--minutes 15] [--search text]
+ *                                                # event_starting_soon
+ *   add --test to preview without state, --reset to forget saved state.
  */
+import { eventStartingSoon } from '../src/apps/calendar/triggers/event-starting-soon.trigger';
 import { newEvent } from '../src/apps/calendar/triggers/new-event.trigger';
 import { probeContext, probeState, runProbe } from './trigger-probe';
 
@@ -17,6 +19,7 @@ function usage(message?: string): never {
       'Usage:',
       '  npm run try:calendar -- --calendars',
       '  npm run try:calendar -- [calendar_id] [--test] [--reset]',
+      '  npm run try:calendar -- [calendar_id] --soon [--minutes 15] [--search text] [--test] [--reset]',
       '',
       'Needs CALENDAR_TOKEN set to an access token with the calendar.readonly scope.',
     ].join('\n'),
@@ -26,16 +29,25 @@ function usage(message?: string): never {
 
 async function main() {
   const args = process.argv.slice(2);
+  const takeOption = (name: string) => {
+    const i = args.indexOf(name);
+    return i >= 0 ? args.splice(i, 2)[1] : undefined;
+  };
+  const minutes = Number(takeOption('--minutes') ?? 15);
+  const search = takeOption('--search') ?? '';
   const flags = new Set(args.filter((a) => a.startsWith('--')));
   const calendarId = args.find((a) => !a.startsWith('--')) ?? 'primary';
+  const trigger = flags.has('--soon') ? eventStartingSoon : newEvent;
   const state = probeState(
     '.calendar-trigger-state',
-    `${newEvent.key}-${encodeURIComponent(calendarId)}`,
+    `${trigger.key}-${encodeURIComponent(calendarId)}`,
   );
 
   if (flags.has('--reset')) {
     state.reset();
-    console.log(`Forgot saved state for calendar ${calendarId}.`);
+    console.log(
+      `Forgot saved ${trigger.key} state for calendar ${calendarId}.`,
+    );
     return;
   }
 
@@ -44,30 +56,32 @@ async function main() {
   const ctx = probeContext(
     'calendar',
     token,
-    { calendar_id: calendarId },
+    { calendar_id: calendarId, minutes_before: minutes, search },
     state.store,
   );
 
   if (flags.has('--calendars')) {
-    const choices = await newEvent.inputFields[0].dynamicChoices!(ctx);
+    const choices = await trigger.inputFields[0].dynamicChoices!(ctx);
     for (const c of choices) console.log(`${c.value}\t${c.label}`);
     return;
   }
 
   const preview = flags.has('--test');
   const firstRun = !preview && Object.keys(state.values).length === 0;
-  const events = preview
-    ? await newEvent.test!(ctx)
-    : await newEvent.poll!(ctx);
+  const events = preview ? await trigger.test!(ctx) : await trigger.poll!(ctx);
   if (!preview) state.save();
 
   if (firstRun) {
     console.log('First run: saved a starting point. Nothing fires yet.');
-    console.log('Now create an event (or get invited to one) and run again.');
+    console.log(
+      trigger === newEvent
+        ? 'Now create an event (or get invited to one) and run again.'
+        : `Now run again within ${minutes} minute(s) of an event's start.`,
+    );
     return;
   }
   console.log(
-    `${events.length} ${preview ? 'upcoming event(s) (preview)' : 'new event(s)'}`,
+    `${events.length} ${preview ? 'upcoming event(s) (preview)' : 'event(s) fired'}`,
   );
   for (const e of events) console.log(JSON.stringify(e.data, null, 2));
 }
