@@ -114,7 +114,7 @@ workflows that reference it and revokes its connections.
 |---|---|
 | `workflows` | Owner, name, status (`draft/on/off/error`), and two pointers: `latest_version_id` (what the builder shows) and `active_version_id` (what hooks execute). |
 | `workflow_versions` | **Immutable** snapshot `{trigger, nodes[], links[]}` matching `src/workflow/workflow.types.ts`. Every save inserts `version = max + 1`. A DB trigger refuses `UPDATE`. |
-| `workflow_triggers` | Projection of the active version's trigger node, for the hook engine: type, schedule, `next_run_at`, webhook token/secret, external subscription id, polling `cursor`, and a lease for multi-worker claiming. One per workflow. |
+| `workflow_triggers` | Projection of the active version's trigger node, for the hook engine: type, schedule (`cron` evaluated in `timezone`, UTC when null, or `interval_sec`), `next_run_at`, webhook token/secret, external subscription id, polling `cursor`, and a lease for multi-worker claiming. One per workflow. |
 | `workflow_connections` | Every connection referenced by the active version (trigger and action nodes), so revocation can find dependent workflows through a real foreign key. |
 | `connector_store` | Key/value state for connectors (`RunContext.store`), scoped per workflow and node. |
 

@@ -1,5 +1,5 @@
 import type { RunContext } from '../../workflow';
-import { json, MemoryStore } from '../gmail/gmail.testing-spec';
+import { json, MemoryStore } from '../apps.testing-spec';
 import { propertyChoices } from './notion.choices';
 import type { NotionPage, NotionProperty } from './notion.client';
 import {

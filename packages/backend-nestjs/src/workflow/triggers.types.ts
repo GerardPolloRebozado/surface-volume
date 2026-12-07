@@ -58,8 +58,21 @@ export interface PollingTrigger extends TriggerBase {
   ) => Promise<TriggerEvent[]> | TriggerEvent[];
 }
 
+export class TriggerInputError extends Error {}
+
+export interface TriggerSchedule {
+  cron: string | null;
+  intervalSec: number | null;
+  timezone: string | null;
+}
+
 export interface ScheduleTrigger extends TriggerBase {
   type: 'schedule';
+  schedule: (
+    inputs: Record<string, unknown>,
+    defaults: { timezone: string },
+  ) => TriggerSchedule;
+  fire: (firedAt: Date, schedule: TriggerSchedule) => TriggerEvent;
 }
 
 export type TriggerDefinition =

@@ -17,6 +17,7 @@ import type {
   TriggerEvent,
 } from '../workflow/triggers.types';
 import { externalIdForEvent } from './event-id';
+import { scheduledFire } from './schedule-fire';
 
 export type PollOutcome =
   | { events: number; nextRunAt: string }
@@ -81,6 +82,18 @@ export class TriggersService {
     if (claimed.count === 0) return { reason: 'leased' };
 
     const definition = findTrigger(trigger.appId, trigger.triggerKey);
+    if (definition?.type === 'schedule') {
+      span.setAttributes({
+        'trigger.app_id': trigger.appId,
+        'trigger.key': trigger.triggerKey,
+      });
+      try {
+        const fired = scheduledFire(definition, trigger, dueAt);
+        return await this.finish(trigger, [fired.event], fired.nextAfter);
+      } catch (error) {
+        return this.fail(trigger, error, dueAt);
+      }
+    }
     if (!definition || definition.type !== 'polling') {
       await this.prisma.workflowTrigger.update({
         where: { id: triggerId },
@@ -248,8 +261,10 @@ export class TriggersService {
       consecutiveFailures: number;
       cron: string | null;
       intervalSec: number | null;
+      timezone: string | null;
     },
     events: TriggerEvent[],
+    after: Date = new Date(),
   ): Promise<PollOutcome> {
     const version = await this.prisma.workflowVersion.findUniqueOrThrow({
       where: { id: trigger.versionId },
@@ -260,7 +275,7 @@ export class TriggersService {
       version.definition as unknown as PlannerWindow,
     );
 
-    const next = nextRunAt(trigger, new Date());
+    const next = nextRunAt(trigger, after);
     await this.prisma.workflowTrigger.update({
       where: { id: trigger.id },
       data: {
