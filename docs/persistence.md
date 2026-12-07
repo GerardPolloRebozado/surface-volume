@@ -64,7 +64,7 @@ erDiagram
 - Both are short-lived (`exp` of 15 to 60 minutes) and signed with a key separate from the access-token key.
 
 **Linking external identities.** Implemented for issue #143; see
-[ADR 0016](adr/0016-oidc-login.md).
+[ADR 0017](adr/0017-oidc-login.md).
 - On OIDC login, look up `(provider, sub)`. If found, sign that user in.
 - The in-flight login lives in `oauth_states` for 10 minutes (`purpose=login`):
   `state` doubles as the OIDC `nonce`, and the PKCE verifier is encrypted with
@@ -88,7 +88,7 @@ erDiagram
 
 **Lifecycle of delegated credentials.** This is OAuth 2.0 for unattended service
 calls, not OIDC login: OIDC identity tokens never enter `connections`, and a
-service connection never creates a session. See [ADR 0016](adr/0016-oidc-login.md).
+service connection never creates a session. See [ADR 0017](adr/0017-oidc-login.md).
 
 1. **Grant.** The OAuth callback validates `oauth_states`, exchanges the code, then encrypts the tokens and inserts or updates `connections` (`status=active`, `expires_at`, `scopes`). An `audit_logs` row records `connection.grant`. This route is still planned, not implemented.
 2. **Refresh.** A scheduled job selects `status='active' AND expires_at < now() + 10 min` (index `(status, expires_at)`) and calls `AuthDefinition.refresh`. Workers also refresh lazily when an action fails with `auth_expired`.
@@ -114,7 +114,7 @@ workflows that reference it and revokes its connections.
 |---|---|
 | `workflows` | Owner, name, status (`draft/on/off/error`), and two pointers: `latest_version_id` (what the builder shows) and `active_version_id` (what hooks execute). |
 | `workflow_versions` | **Immutable** snapshot `{trigger, nodes[], links[]}` matching `src/workflow/workflow.types.ts`. Every save inserts `version = max + 1`. A DB trigger refuses `UPDATE`. |
-| `workflow_triggers` | Projection of the active version's trigger node, for the hook engine: type, schedule, `next_run_at`, webhook token/secret, external subscription id, polling `cursor`, and a lease for multi-worker claiming. One per workflow. |
+| `workflow_triggers` | Projection of the active version's trigger node, for the hook engine: type, schedule (`cron` evaluated in `timezone`, UTC when null, or `interval_sec`), `next_run_at`, webhook token/secret, external subscription id, polling `cursor`, and a lease for multi-worker claiming. One per workflow. |
 | `workflow_connections` | Every connection referenced by the active version (trigger and action nodes), so revocation can find dependent workflows through a real foreign key. |
 | `connector_store` | Key/value state for connectors (`RunContext.store`), scoped per workflow and node. |
 

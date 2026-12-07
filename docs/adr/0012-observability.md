@@ -71,6 +71,6 @@ Tracing choices:
   provider-level spans are written by hand. HTTP, DB and Redis spans remain
   automatic.
 - The Astro SSR web app is part of the app Compose project; the static-files-on-Azure
-  note in ADR 0005 was superseded by ADR 0017.
+  note in ADR 0005 was superseded by ADR 0018.
   Its server process also exports OTLP, and named spans around the auth proxy
   calls join the same traces as the backend.

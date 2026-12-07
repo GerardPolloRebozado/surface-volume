@@ -19,8 +19,8 @@ surface-volume-monorepo/
 ├── spikes/                 # Timeboxed technology spikes
 └── .github/
     └── workflows/
-        ├── magic_action.yml          # PR CI: lint, tests, build, OpenAPI, APK
-        └── mirror.yml                # Repository mirror
+        ├── magic_action.yml          # PR CI, OpenAPI clients, images to GHCR
+        └── mirror.yml
 ```
 
 ---
@@ -33,7 +33,8 @@ surface-volume-monorepo/
 | Frontend | React for web; Kotlin Multiplatform + Compose for Android/desktop/iOS | `docs/adr/0002-kotlin-multiplatform-frontend.md` |
 | Database | PostgreSQL (JSONB for workflow configs) | `docs/adr/0003-postgresql-database.md` |
 | Contingency | MongoDB — deferred with explicit triggers | `docs/adr/0004-mongodb-workflow-json-future.md` |
-| Hosting | Docker Compose (three projects) | `docs/adr/0017-compose-deployment.md` (supersedes `docs/adr/0005-azure-terraform.md`) |
+| Hosting | Google Cloud | `docs/adr/0016-google-cloud.md` |
+| Local runtime | Docker Compose (three projects) | `docs/adr/0018-compose-deployment.md` (supersedes `docs/adr/0005-azure-terraform.md`) |
 
 **Stack decision:** `decision/RECOMMENDATION.md`
 
@@ -89,15 +90,33 @@ docker --version     # 20.x+
 
 ```bash
 cd /path/to/surface-volume-monorepo
-
-# Install backend dependencies
-cd packages/backend-nestjs
 pnpm install
-
-# From root, install everything
-cd ../..
-pnpm install
+cp .env.example .env
 ```
+
+Generated Prisma and API clients are gitignored. A fresh clone needs them before
+the Compose images can build:
+
+```bash
+pnpm --filter backend-nestjs exec prisma generate
+bash scripts/generate-api-client.sh
+```
+
+Then start the datastores, the app stack and observability:
+
+```bash
+docker compose -f deploy/datastores/docker-compose.yml up -d
+docker compose -f deploy/app/docker-compose.yml up -d --build
+docker compose -f deploy/observability/docker-compose.yml up -d
+
+curl -fsS http://localhost:8080/health
+curl -fsS http://localhost:4321/
+```
+
+The backend image runs `prisma migrate deploy` in its entrypoint, so no local
+migration step is needed for the Compose stack. For a non-container API run, copy
+`.env.example` into `packages/backend-nestjs/.env` and point `DATABASE_URL` at the
+published port (`5433` for Compose, `5432` for devenv).
 
 ### 2. Backend (NestJS)
 
@@ -228,7 +247,7 @@ the email already belongs to a local account, the callback returns a short-lived
 before the link is created. A new verified email creates a passwordless account.
 `GET/DELETE /auth/oidc/identities` list and unlink identities; the last identity
 cannot be unlinked without a password. See
-[ADR 0016](docs/adr/0016-oidc-login.md) for the threat model, alternatives and
+[ADR 0017](docs/adr/0017-oidc-login.md) for the threat model, alternatives and
 limits.
 
 ---
@@ -402,6 +421,40 @@ The observability stack can keep running in Docker; the host processes reach the
 collector at `localhost:4318`. `CONNECTION_KEY` must be the same random 32-byte
 base64 value for both dev and Compose, otherwise saved connections cannot be
 decrypted.
+
+---
+
+## Release images
+
+**MAGIC ACTION** generates the API clients, then builds `backend`, `web`, and `runner`. A pull request only builds. A push to `dev` or `main`, a GitHub Release, or **Run workflow** publishes to GitHub Container Registry. The web image uses the client from the OpenAPI job in the same workflow.
+
+| Event | Docker tags | Git tag |
+|---|---|---|
+| Push to `dev` | `dev`, short SHA | `dev` (moved) |
+| Push to `main` | `production`, `latest`, short SHA | `production` (moved) |
+| GitHub Release | release tag, `production`, `latest`, short SHA | the release tag |
+| Manual run | the version you type (optional), short SHA | none |
+
+Images:
+
+```text
+ghcr.io/gerardpollorebozado/surface-volume/backend
+ghcr.io/gerardpollorebozado/surface-volume/web
+ghcr.io/gerardpollorebozado/surface-volume/runner
+```
+
+```bash
+docker network create surface-net
+docker compose -f deploy/datastores/docker-compose.yml up -d
+GHCR_TAG=v0.0.1-test docker compose \
+  -f deploy/app/docker-compose.yml \
+  -f deploy/app/docker-compose.ghcr.yml \
+  up -d --no-build
+```
+
+Open http://localhost:4321 (web) and http://localhost:8080/health (API). Images are currently linux/amd64; Docker Desktop on Apple Silicon runs them through emulation.
+
+Private packages need `docker login ghcr.io` with a GitHub token that can read packages. No GCP secret is required to publish.
 
 ---
 

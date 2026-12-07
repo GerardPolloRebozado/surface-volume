@@ -1,6 +1,6 @@
 # ADR 0005 - Deploy on Azure with Terraform
 
-* Status: **Superseded by [0017-compose-deployment.md](0017-compose-deployment.md)** — recorded as an unimplemented plan, not the shipped deployment.
+* Status: **Superseded** by [ADR 0016](0016-google-cloud.md); the local Compose path is recorded in [ADR 0018](0018-compose-deployment.md). Never implemented on Azure.
 * Date: 2026-11-12
 * Deciders: the whole team
 
@@ -16,7 +16,7 @@ Host the deployed app on **Azure**, and manage that hosting with **Terraform**.
 
 **Implementation note (2026-12-07):** no Terraform files, Azure resources or
 cloud credentials were created. The product ships from Compose images instead;
-ADR 0017 records that path and supersedes this one. The reasoning below is kept
+ADR 0016 supersedes this one for hosting; ADR 0018 records the local Compose path. The reasoning below is kept
 as the record of why the Azure plan was considered, not as a claim of deployment.
 
 The setup stays small:

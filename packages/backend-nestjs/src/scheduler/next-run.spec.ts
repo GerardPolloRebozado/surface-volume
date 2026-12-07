@@ -22,3 +22,32 @@ describe('nextRunAt', () => {
     );
   });
 });
+
+describe('nextRunAt with a timezone', () => {
+  it('evaluates the cron expression in the trigger timezone', () => {
+    const from = new Date('2026-12-07T00:00:00.000Z');
+    expect(
+      nextRunAt(
+        { cron: '0 9 * * *', intervalSec: null, timezone: 'Europe/Paris' },
+        from,
+      ),
+    ).toEqual(new Date('2026-12-07T08:00:00.000Z'));
+  });
+
+  it('keeps the local hour across daylight saving time', () => {
+    const from = new Date('2026-07-01T00:00:00.000Z');
+    expect(
+      nextRunAt(
+        { cron: '0 9 * * *', intervalSec: null, timezone: 'Europe/Paris' },
+        from,
+      ),
+    ).toEqual(new Date('2026-07-01T07:00:00.000Z'));
+  });
+
+  it('uses UTC when the timezone is null', () => {
+    const from = new Date('2026-12-07T00:00:00.000Z');
+    expect(
+      nextRunAt({ cron: '0 9 * * *', intervalSec: null, timezone: null }, from),
+    ).toEqual(new Date('2026-12-07T09:00:00.000Z'));
+  });
+});

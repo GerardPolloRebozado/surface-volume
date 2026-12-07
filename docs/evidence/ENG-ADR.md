@@ -9,8 +9,9 @@
 
 ## Records
 
-Verified against the tree on 2026-12-07. All 18 records carry a status and a date;
-the two `0007` records remain distinct and each carries a numbering note.
+Verified against the tree on 2026-12-07. All 19 records carry a status and a date;
+the two `0007` records remain distinct and each carries a numbering note. ADR 0016
+is the Google Cloud hosting decision; 0017 is OIDC; 0018 is the local Compose path.
 
 | ADR | Date | Status | Subject |
 |---|---|---|---|
@@ -18,7 +19,7 @@ the two `0007` records remain distinct and each carries a numbering note.
 | 0002 | 2026-11-11 | Accepted | Kotlin Multiplatform frontend |
 | 0003 | 2026-11-11 | Accepted | PostgreSQL with JSONB |
 | 0004 | 2026-11-11 | Proposed (deferred) | MongoDB contingency triggers |
-| 0005 | 2026-11-12 | Superseded by 0017 | Azure/Terraform plan, never implemented |
+| 0005 | 2026-11-12 | Superseded by 0016 | Azure/Terraform plan, never implemented |
 | 0006 | 2026-11-12 | Accepted | Prisma ORM |
 | 0007-triggers | 2026-11-19 | Proposed | Trigger kinds and service set |
 | 0007-workflow-versioned-jsonb | 2026-11-16 | Proposed | **Workflow engine**: immutable JSONB versions |
@@ -30,8 +31,9 @@ the two `0007` records remain distinct and each carries a numbering note.
 | 0013 | 2026-11-30 | Accepted | Discord connector |
 | 0014 | 2026-12-01 | Accepted | User-defined HTTP connectors |
 | 0015 | 2026-12-07 | Accepted | Public service discovery endpoint |
-| 0016 | 2026-12-07 | Accepted | OIDC login and identity linking |
-| 0017 | 2026-12-07 | Accepted | Docker Compose deployment |
+| 0016 | 2026-12-02 | Accepted | Google Cloud hosting |
+| 0017 | 2026-12-07 | Accepted | OIDC login and identity linking |
+| 0018 | 2026-12-07 | Accepted | Local Docker Compose deployment |
 
 ## Significant records
 
@@ -64,9 +66,9 @@ this team, this deadline or this subject:
   contingency with three measurable triggers, not rejected universally.
 - **Normalized `workflow_nodes`/`workflow_links` tables (0007)** — real FKs per
   node, but saving becomes a row diff and every version copies all nodes.
-- **Azure/Terraform (0005 → 0017)** — a valid hosted design; no cloud credentials
-  or Terraform files were created, so ADR 0017 supersedes it with the Compose
-  path that actually ships.
+- **Azure/Terraform (0005 → 0016)** — a valid hosted design; no Azure credentials
+  or Terraform files were created. ADR 0016 supersedes it for hosting with Google
+  Cloud, and ADR 0018 records the local Compose path that actually ships.
 - **Kubernetes** — still a separate final-product task (#168), not a claim that
   clusters are a bad idea.
 
@@ -82,7 +84,7 @@ this team, this deadline or this subject:
 - **MongoDB primary (0003):** workflow documents in one engine and users in
   another; deleting a user would require a second, explicitly tested cleanup
   path before any document service shipped.
-- **Kubernetes (0017):** manifests under `k8s/`, secrets from cluster objects and
+- **Kubernetes (0018):** manifests under `k8s/`, secrets from cluster objects and
   several API replicas behind one entry point — the SYS-K8S work, not the
   deployment we have today.
 

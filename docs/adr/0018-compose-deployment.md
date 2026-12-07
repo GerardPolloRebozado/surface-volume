@@ -1,9 +1,9 @@
-# ADR 0017 — Docker Compose is the shipped deployment path
+# ADR 0018 — Docker Compose is the shipped deployment path
 
 - Status: **Accepted**
 - Date: 2026-12-07
 - Deciders: the team
-- Supersedes: [0005-azure-terraform.md](0005-azure-terraform.md)
+- Companion to [0016-google-cloud.md](0016-google-cloud.md); supersedes the unimplemented local deployment claim in [0005-azure-terraform.md](0005-azure-terraform.md)
 
 ## Context
 
