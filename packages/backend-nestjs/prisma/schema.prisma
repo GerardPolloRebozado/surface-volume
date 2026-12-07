@@ -511,6 +511,8 @@ model WorkflowTrigger {
   inputs                 Json        @default("{}")
   intervalSec            Int?        @map("interval_sec")
   cron                   String?
+  /// IANA zone the cron expression is evaluated in; null means UTC.
+  timezone               String?
   nextRunAt              DateTime?   @map("next_run_at") @db.Timestamptz
   enabled                Boolean     @default(false)
   /// Opaque path segment of the public webhook URL: /hooks/:webhookToken.

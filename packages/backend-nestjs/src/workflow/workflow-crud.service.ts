@@ -16,6 +16,12 @@ import {
   type ValidatedDefinition,
 } from './definition';
 import { nextRunAt } from '../scheduler/next-run';
+import { triggerSchedule } from '../scheduler/trigger-schedule';
+import {
+  TriggerInputError,
+  type TriggerDefinition,
+  type TriggerSchedule,
+} from './triggers.types';
 import type { Link, WorkflowNode } from './workflow.types';
 import { RunsService } from './runs.service';
 
@@ -196,23 +202,16 @@ export class WorkflowCrudService {
     if (!triggerDefinition) {
       throw new BadRequestException('The workflow trigger is not installed');
     }
-    if (triggerDefinition.type === 'schedule') {
-      throw new BadRequestException('Schedule triggers are not available yet');
-    }
-
-    const inputs = definition.trigger.inputs;
-    const intervalSec =
-      triggerDefinition.type === 'polling'
-        ? Math.max(
-            15,
-            Number(inputs.intervalSec) || triggerDefinition.defaultIntervalSec,
-          )
-        : undefined;
-    const cron =
-      triggerDefinition.type === 'polling' && typeof inputs.cron === 'string'
-        ? inputs.cron
-        : null;
-    const due = nextRunAt({ cron, intervalSec });
+    const owner = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { timezone: true },
+    });
+    const schedule = this.schedule(
+      triggerDefinition,
+      definition.trigger.inputs,
+      owner.timezone,
+    );
+    const due = schedule ? nextRunAt(schedule) : null;
 
     const existing = await this.prisma.workflowTrigger.findUnique({
       where: { workflowId: id },
@@ -229,9 +228,10 @@ export class WorkflowCrudService {
       type: triggerDefinition.type,
       connectionId: definition.trigger.credentialId ?? null,
       inputs: definition.trigger.inputs as object,
-      intervalSec,
-      cron,
-      nextRunAt: triggerDefinition.type === 'polling' ? due : null,
+      intervalSec: schedule?.intervalSec ?? null,
+      cron: schedule?.cron ?? null,
+      timezone: schedule?.timezone ?? null,
+      nextRunAt: due,
       enabled: true,
       webhookToken:
         existing?.webhookToken ??
@@ -258,7 +258,7 @@ export class WorkflowCrudService {
       data: { status: 'on', activeVersionId: version.id, statusReason: null },
     });
 
-    if (triggerDefinition.type === 'polling' && trigger.nextRunAt) {
+    if (trigger.nextRunAt) {
       await this.queue.enqueuePoll(trigger.id, trigger.nextRunAt);
     }
 
@@ -303,6 +303,8 @@ export class WorkflowCrudService {
     await this.assertCustomOwners(userId, definition);
     await this.assertCredentials(userId, definition);
 
+    const now = new Date();
+    const scheduled = await this.manualScheduleData(userId, definition, now);
     const run = await this.runs.createFromEvent({
       workflowId: id,
       versionId: version.id,
@@ -310,9 +312,9 @@ export class WorkflowCrudService {
       mode: 'manual',
       window: definition,
       event: {
-        id: `manual-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        data: { source: 'manual', at: new Date().toISOString() },
-        occurredAt: new Date().toISOString(),
+        id: `manual-${now.getTime()}-${Math.random().toString(36).slice(2, 8)}`,
+        data: { ...scheduled, source: 'manual', at: now.toISOString() },
+        occurredAt: now.toISOString(),
       },
     });
     await this.prisma.workflow.update({
@@ -325,6 +327,43 @@ export class WorkflowCrudService {
   async remove(userId: string, id: string): Promise<void> {
     const workflow = await this.own(userId, id);
     await this.prisma.workflow.delete({ where: { id: workflow.id } });
+  }
+
+  private async manualScheduleData(
+    userId: string,
+    definition: ValidatedDefinition,
+    now: Date,
+  ): Promise<Record<string, unknown>> {
+    const trigger = findTrigger(
+      definition.trigger.appId,
+      definition.trigger.triggerKey,
+    );
+    if (trigger?.type !== 'schedule') return {};
+    const owner = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { timezone: true },
+    });
+    const schedule = this.schedule(
+      trigger,
+      definition.trigger.inputs,
+      owner.timezone,
+    );
+    return schedule ? trigger.fire(now, schedule).data : {};
+  }
+
+  private schedule(
+    definition: TriggerDefinition,
+    inputs: Record<string, unknown>,
+    timezone: string,
+  ): TriggerSchedule | null {
+    try {
+      return triggerSchedule(definition, inputs, { timezone });
+    } catch (error) {
+      if (error instanceof TriggerInputError) {
+        throw new BadRequestException(error.message);
+      }
+      throw error;
+    }
   }
 
   private parsed(raw: unknown, runnable = true): ValidatedDefinition {
