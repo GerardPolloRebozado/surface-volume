@@ -132,10 +132,11 @@ function readToken(value: unknown): string {
   return value;
 }
 
-async function spotifyGet<T>(token: string, path: string): Promise<T> {
+export async function spotifyGet<T>(token: string, path: string): Promise<T> {
+  const url = path.startsWith(`${API}/`) ? path : `${API}${path}`;
   let response: Response;
   try {
-    response = await fetch(`${API}${path}`, {
+    response = await fetch(url, {
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: 'application/json',
@@ -147,8 +148,11 @@ async function spotifyGet<T>(token: string, path: string): Promise<T> {
       'retryable',
     );
   }
-  if (response.status === 401 || response.status === 403) {
+  if (response.status === 401) {
     throw new ActionError('Spotify rejected the token', 'auth_expired');
+  }
+  if (response.status === 403) {
+    throw await forbiddenError(response);
   }
   if (response.status === 429) {
     const retryAfter = Number(response.headers.get('retry-after'));
@@ -167,4 +171,104 @@ async function spotifyGet<T>(token: string, path: string): Promise<T> {
     );
   }
   return (await response.json()) as T;
+}
+
+const DEAD_GRANT_MESSAGES = [/scope/i, /not be registered/i];
+
+async function forbiddenError(response: Response): Promise<ActionError> {
+  const message = await errorMessage(response);
+  if (DEAD_GRANT_MESSAGES.some((pattern) => pattern.test(message))) {
+    return new ActionError(
+      'Spotify denied access to this account',
+      'auth_expired',
+    );
+  }
+  return new ActionError('Spotify refused the request (403)', 'fatal');
+}
+
+async function errorMessage(response: Response): Promise<string> {
+  try {
+    const body = JSON.parse(await response.text()) as {
+      error?: { message?: unknown };
+    };
+    return typeof body.error?.message === 'string' ? body.error.message : '';
+  } catch {
+    return '';
+  }
+}
+
+export interface SpotifyPage<T> {
+  items?: T[];
+  next?: string | null;
+}
+
+export interface CollectedItems<T> {
+  items: T[];
+  complete: boolean;
+}
+
+export async function collectPages<T>(
+  token: string,
+  firstPath: string,
+  maxPages: number,
+  pageOf: (body: unknown) => SpotifyPage<T> | undefined = (body) =>
+    body as SpotifyPage<T>,
+): Promise<CollectedItems<T>> {
+  const items: T[] = [];
+  let path: string | null | undefined = firstPath;
+  for (let page = 0; page < maxPages && path; page++) {
+    const body: SpotifyPage<T> | undefined = pageOf(
+      await spotifyGet<unknown>(token, path),
+    );
+    items.push(...(body?.items ?? []));
+    path = nextPath(body?.next);
+  }
+  return { items, complete: !path };
+}
+
+function nextPath(next: string | null | undefined): string | null {
+  if (typeof next !== 'string' || next.length === 0) return null;
+  if (!next.startsWith(`${API}/`)) {
+    throw new ActionError('Spotify returned an unexpected next page', 'fatal');
+  }
+  return next;
+}
+
+export interface SpotifyArtist {
+  id: string;
+  name?: string;
+}
+
+export interface SpotifyShow {
+  id: string;
+  name?: string;
+}
+
+export const MAX_LIBRARY_PAGES = 10;
+
+export async function listFollowedArtists(
+  token: string,
+): Promise<CollectedItems<SpotifyArtist>> {
+  return collectPages<SpotifyArtist>(
+    token,
+    '/me/following?type=artist&limit=50',
+    MAX_LIBRARY_PAGES,
+    (body) => (body as { artists?: SpotifyPage<SpotifyArtist> }).artists,
+  );
+}
+
+export async function listSavedShows(
+  token: string,
+): Promise<CollectedItems<SpotifyShow>> {
+  const { items, complete } = await collectPages<{ show?: SpotifyShow }>(
+    token,
+    '/me/shows?limit=50',
+    MAX_LIBRARY_PAGES,
+  );
+  return {
+    items: items
+      .map((saved) => saved.show)
+      .filter((show): show is SpotifyShow => typeof show?.id === 'string'),
+    complete,
+  };
 }
