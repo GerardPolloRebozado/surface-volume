@@ -40,5 +40,10 @@ Fires when a show the user picked publishes a new episode.
 - **Inputs**
   - `show_id` (select, required, `dynamicChoices` = the user's saved shows, from `GET /me/shows`)
 - **Outputs:** `episode_id`, `episode_name`, `show_name`, `description`, `release_date`, `duration_ms`, `spotify_url`
-- **How:** `GET /shows/{id}/episodes`, diff against stored episode IDs.
+- **How:** `GET /shows/{id}/episodes?limit=20` (the maximum is 50, and the order is undocumented but newest first in practice), diffed against the ids stored in `ctx.store` under `episodes` as `{ showId, ids }`, capped at 100 ids.
+  - **Baseline:** the first poll fires nothing. Changing `show_id` baselines the new show instead of replaying its back catalogue.
+  - **Recency guard:** same as releases. An unseen episode only fires when `release_date` has day precision and is at most 30 days old.
+  - `show_name` comes from `GET /shows/{id}`, called only when there is at least one new episode. `description` is the plain-text one (HTML stripped by Spotify). `null` items are skipped.
+  - Events are emitted oldest episode first, with the episode id as `external_id`. If any call fails, the store is not updated.
+- **Calls per poll:** 1, plus 1 when something new fired.
 - **Example:** new episode → send a Slack message with the link.
