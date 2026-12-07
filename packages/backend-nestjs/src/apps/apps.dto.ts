@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
+export const CATALOGUE_SCHEMA_VERSION = '1.0';
+
 export class AppFieldDto {
   @ApiProperty()
   key: string;
@@ -101,4 +103,24 @@ export class AppCatalogueDto {
     additionalProperties: { type: 'object' },
   })
   actionOutputs: Record<string, AppFieldDto[]>;
+}
+
+export class AboutDto {
+  @ApiProperty({
+    description: 'Version of the discovery payload schema',
+    example: CATALOGUE_SCHEMA_VERSION,
+  })
+  schema_version: string;
+
+  @ApiProperty({
+    description: 'Time the payload was generated',
+    format: 'date-time',
+  })
+  generated_at: string;
+
+  @ApiProperty({
+    type: () => [AppCatalogueDto],
+    description: 'Built-in services, actions, triggers and their field schemas',
+  })
+  services: AppCatalogueDto[];
 }
