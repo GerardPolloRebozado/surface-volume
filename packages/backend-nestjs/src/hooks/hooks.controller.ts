@@ -36,6 +36,7 @@ export class HooksController {
     });
 
     if (handshake) {
+      if (handshake.contentType) response.type(handshake.contentType);
       response.status(handshake.status).send(handshake.body);
       return;
     }

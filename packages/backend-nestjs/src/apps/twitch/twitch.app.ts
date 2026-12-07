@@ -1,4 +1,5 @@
 import type { AppDefinition } from '../../workflow';
+import { streamOnline } from './triggers/stream-online.trigger';
 import {
   TWITCH_ACCOUNT_SCOPES,
   refreshTwitch,
@@ -36,6 +37,8 @@ export const twitchApp: AppDefinition = {
     ],
   },
   verify: verifyTwitch,
-  triggers: {},
+  triggers: {
+    [streamOnline.key]: streamOnline,
+  },
   actions: {},
 };
