@@ -3,6 +3,7 @@ import type {
   AppDefinition,
   TriggerDefinition,
 } from '../workflow';
+import { calendarApp } from './calendar/calendar.app';
 import { discordApp } from './discord/discord.app';
 import { driveApp } from './drive/drive.app';
 import { gmailApp } from './gmail/gmail.app';
@@ -13,6 +14,7 @@ import { spotifyApp } from './spotify/spotify.app';
 import { timerApp } from './timer/timer.app';
 
 export const apps: AppDefinition[] = [
+  calendarApp,
   discordApp,
   driveApp,
   gmailApp,

@@ -171,8 +171,9 @@ it. Start datastores first.
 There is no `start-everything.sh`; start the stacks with the Compose commands
 above, or run the processes directly as described in the root README.
 
-The trigger probes `pnpm --filter backend-nestjs run try:gmail` and `try:drive`
-take `GMAIL_TOKEN` and `DRIVE_TOKEN` from the environment. They are developer
+The trigger probes `pnpm --filter backend-nestjs run try:gmail`, `try:drive` and
+`try:calendar` take `GMAIL_TOKEN`, `DRIVE_TOKEN` and `CALENDAR_TOKEN` from the
+environment. They are developer
 helpers, not stack variables, and are deliberately absent from `.env.example`.
 
 ## Environment variables
