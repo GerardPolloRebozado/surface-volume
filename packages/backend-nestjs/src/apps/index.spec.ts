@@ -32,6 +32,13 @@ describe('app catalogue', () => {
     ]);
   });
 
+  it('finds the calendar app and its triggers', () => {
+    expect(findApp('calendar')?.name).toBe('Google Calendar');
+    expect(Object.keys(findApp('calendar')?.triggers ?? {})).toEqual([
+      'new_event',
+    ]);
+  });
+
   it('finds the spotify add_tracks_to_playlist action', () => {
     expect(findApp('spotify')?.id).toBe('spotify');
     expect(findAction('spotify', 'add_tracks_to_playlist')?.key).toBe(
