@@ -12,9 +12,16 @@ export class HooksController {
     private readonly slack: SlackEventsService,
   ) {}
 
-  @Post('slack')
-  async slackEvents(@Req() request: Request, @Res() response: Response) {
-    const result = await this.slack.receive(this.toWebhookRequest(request));
+  @Post('slack/:appId')
+  async slackEvents(
+    @Param('appId') appId: string,
+    @Req() request: Request,
+    @Res() response: Response,
+  ) {
+    const result = await this.slack.receive(
+      appId,
+      this.toWebhookRequest(request),
+    );
     response.status(result.status).json(result.body);
   }
 

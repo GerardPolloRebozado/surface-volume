@@ -1,16 +1,19 @@
 import {
   Injectable,
   Logger,
-  ServiceUnavailableException,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { findTrigger } from '../apps';
+import { readSigningSecret, slackAccountId } from '../apps/slack/slack.client';
 import {
+  eventAppId,
   eventTeamId,
   routeAccepts,
   slackEventRoute,
 } from '../apps/slack/slack.parse';
 import { verifySlackSignature } from '../apps/slack/slack.signature';
+import { ConnectionCryptoService } from '../connections/connection-crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { withSpan } from '../telemetry/tracing';
 import type {
@@ -20,11 +23,14 @@ import type {
 import { HooksService, type WebhookRequest } from './hooks.service';
 
 export const SLACK_APP_ID = 'slack';
+const SLACK_APP_ID_PATTERN = /^A[A-Z0-9]{2,31}$/;
 
 export interface SlackDispatchResult {
   status: number;
   body: unknown;
 }
+
+const OK: SlackDispatchResult = { status: 200, body: { ok: true } };
 
 function challengeOf(body: unknown): string | undefined {
   if (!body || typeof body !== 'object') return undefined;
@@ -41,37 +47,49 @@ export class SlackEventsService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly crypto: ConnectionCryptoService,
     private readonly hooks: HooksService,
   ) {}
 
-  async receive(request: WebhookRequest): Promise<SlackDispatchResult> {
+  async receive(
+    slackAppId: string,
+    request: WebhookRequest,
+  ): Promise<SlackDispatchResult> {
     return withSpan(
       'SlackEventsService.receive',
       { 'http.request.method': request.method },
-      () => this.receiveInner(request),
+      () => this.receiveInner(slackAppId, request),
     );
   }
 
   private async receiveInner(
+    slackAppId: string,
     request: WebhookRequest,
   ): Promise<SlackDispatchResult> {
-    const signingSecret = process.env.SLACK_SIGNING_SECRET;
-    if (!signingSecret) throw new ServiceUnavailableException();
+    if (!SLACK_APP_ID_PATTERN.test(slackAppId)) throw new NotFoundException();
+
+    const challenge = challengeOf(request.body);
+    const teamId = eventTeamId(request.body);
+    if (challenge === undefined) {
+      if (!teamId || eventAppId(request.body) !== slackAppId) {
+        throw new NotFoundException();
+      }
+    }
 
     const rawBody =
       request.rawBody ?? Buffer.from(JSON.stringify(request.body ?? {}));
-    if (!verifySlackSignature(rawBody, request.headers, signingSecret)) {
-      throw new UnauthorizedException();
-    }
+    const connectionIds = await this.verifiedConnections(
+      slackAppId,
+      challenge === undefined ? teamId : undefined,
+      rawBody,
+      request.headers,
+    );
+    if (connectionIds.length === 0) throw new UnauthorizedException();
 
-    const challenge = challengeOf(request.body);
-    if (challenge !== undefined) {
-      return { status: 200, body: { challenge } };
-    }
+    if (challenge !== undefined) return { status: 200, body: { challenge } };
 
     const route = slackEventRoute(request.body);
-    const teamId = eventTeamId(request.body);
-    if (!route || !teamId) return { status: 200, body: { ok: true } };
+    if (!route) return OK;
 
     const candidates = await this.prisma.workflowTrigger.findMany({
       where: {
@@ -79,7 +97,7 @@ export class SlackEventsService {
         triggerKey: route.triggerKey,
         type: 'webhook',
         enabled: true,
-        connection: { externalAccountId: teamId, status: 'active' },
+        connectionId: { in: connectionIds },
       },
     });
     const triggers = candidates.filter((trigger) =>
@@ -111,6 +129,33 @@ export class SlackEventsService {
       }
     }
 
-    return { status: 200, body: { ok: true } };
+    return OK;
+  }
+
+  private async verifiedConnections(
+    slackAppId: string,
+    teamId: string | undefined,
+    rawBody: Buffer,
+    headers: Record<string, string>,
+  ): Promise<string[]> {
+    const connections = await this.prisma.connection.findMany({
+      where: {
+        appId: SLACK_APP_ID,
+        status: 'active',
+        externalAccountId: teamId
+          ? slackAccountId(slackAppId, teamId)
+          : { startsWith: slackAccountId(slackAppId, '') },
+      },
+      select: { id: true, credentialsEnc: true },
+    });
+    const now = new Date();
+    return connections
+      .filter((connection) => {
+        const secret = readSigningSecret(
+          this.crypto.decrypt(connection.credentialsEnc),
+        );
+        return verifySlackSignature(rawBody, headers, secret, now);
+      })
+      .map((connection) => connection.id);
   }
 }

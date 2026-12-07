@@ -37,6 +37,10 @@ export function eventTeamId(body: unknown): string {
   return str(record(body)?.team_id);
 }
 
+export function eventAppId(body: unknown): string {
+  return str(record(body)?.api_app_id);
+}
+
 export function asMessageEvent(body: unknown): SlackMessageEvent | null {
   const envelope = record(body);
   if (!envelope || envelope.type !== 'event_callback') return null;

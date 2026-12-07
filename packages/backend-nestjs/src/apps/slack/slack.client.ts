@@ -26,6 +26,11 @@ interface AuthTestResponse extends SlackResponse {
   team_id?: string;
   team?: string;
   user?: string;
+  bot_id?: string;
+}
+
+interface BotInfoResponse extends SlackResponse {
+  bot?: { app_id?: string };
 }
 
 interface ChannelListResponse extends SlackResponse {
@@ -117,21 +122,45 @@ export async function slackFetch<T extends SlackResponse>(
   throw new ActionError(message, 'fatal');
 }
 
+export function readSigningSecret(
+  credentials: Record<string, unknown>,
+): string {
+  const secret = credentials.signingSecret;
+  return typeof secret === 'string' ? secret.trim() : '';
+}
+
+export function slackAccountId(appId: string, teamId: string): string {
+  return `${appId}:${teamId}`;
+}
+
 export async function verifySlack(
   credentials: Record<string, unknown>,
 ): Promise<VerifiedCredential> {
-  const auth = await slackFetch<AuthTestResponse>(
-    readAccessToken(credentials),
-    'auth.test',
-  );
+  if (!readSigningSecret(credentials)) {
+    throw new ActionError('Slack signing secret is required', 'fatal');
+  }
+  const token = readAccessToken(credentials);
+  const auth = await slackFetch<AuthTestResponse>(token, 'auth.test');
   if (!auth.team_id) {
     throw new ActionError('Slack auth.test returned no team', 'fatal');
   }
+  if (!auth.bot_id) {
+    throw new ActionError(
+      'Use the Bot User OAuth Token (xoxb-…), not a user token',
+      'fatal',
+    );
+  }
+  const bot = await slackFetch<BotInfoResponse>(token, 'bots.info', {
+    bot: auth.bot_id,
+  });
+  const appId = bot.bot?.app_id;
+  if (!appId) {
+    throw new ActionError('Slack bots.info returned no app id', 'fatal');
+  }
+  const team = auth.team ?? auth.team_id;
   return {
-    externalAccountId: auth.team_id,
-    displayName: auth.user
-      ? `${auth.team ?? auth.team_id} (@${auth.user})`
-      : (auth.team ?? auth.team_id),
+    externalAccountId: slackAccountId(appId, auth.team_id),
+    displayName: auth.user ? `${team} (@${auth.user})` : team,
     scopes: [],
   };
 }
