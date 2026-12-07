@@ -6,6 +6,14 @@ Both triggers fire on things that happen **without the user doing anything**.
 
 > **Note:** apps in Spotify development mode only work for a small allowlist of users added by hand in the developer dashboard. That's fine for the project and the demo. Check the current developer terms when creating the app, because they have changed several times.
 
+## Connection
+
+- Token refresh runs before every poll (`RunContextService`), so triggers keep working after the 1 h access token expires as long as a refresh token is stored.
+- `spotifyGet` maps `401` to `auth_expired`. A `403` is `auth_expired` only when Spotify says the scope is missing or the user is not on the dev-mode allowlist. Any other `403` (for example an endpoint removed for development-mode apps) is `fatal` and does not disable the connection.
+- `collectPages` follows Spotify's `next` URLs (offset or cursor) up to a page cap and refuses a `next` outside `https://api.spotify.com/v1/`.
+- Choices: `artistChoices` (`GET /me/following?type=artist`) and `showChoices` (`GET /me/shows`), both capped at 10 pages of 50.
+- Since the February 2026 dev-mode changes, batch reads (`GET /albums?ids=`, `GET /shows?ids=`, …) are gone. Every endpoint these triggers use is still available: `/me/following`, `/artists/{id}/albums`, `/albums/{id}/tracks`, `/me/shows`, `/shows/{id}/episodes`.
+
 ## New release by artist — `new_artist_release`
 
 Fires when one of the chosen artists releases a new album or single.
