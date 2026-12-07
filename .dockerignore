@@ -1,5 +1,7 @@
 .git
 .github
+!packages/api-client-ts
+!packages/api-client-ts/**
 .env
 .env.*
 **/.env

@@ -30,9 +30,14 @@ describe('plan URL validation', () => {
   it.each([
     'https://127.0.0.1/admin',
     'https://10.0.0.1/internal',
+    'https://172.16.0.1/internal',
+    'https://192.168.1.1/internal',
+    'https://0.0.0.0/internal',
     'https://169.254.169.254/latest/meta-data',
     'https://[::1]/admin',
+    'https://[fd00::1]/admin',
     'https://localhost:8080/admin',
+    'https://service.local/admin',
     'http://mastodon.social/api',
   ])('rejects %s', (url) => {
     expect(() => assertPlanUrls(plan(url))).toThrow();
