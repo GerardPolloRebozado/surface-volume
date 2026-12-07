@@ -48,6 +48,8 @@ export const newFollower: WebhookTrigger = {
           broadcaster_user_id: channelId,
           moderator_user_id: channelId,
         },
+        forbiddenMessage:
+          'Twitch refused to share your followers. Reconnect your Twitch account and approve the moderator:read:followers permission.',
       },
       endpoint.url,
       endpoint.secret,

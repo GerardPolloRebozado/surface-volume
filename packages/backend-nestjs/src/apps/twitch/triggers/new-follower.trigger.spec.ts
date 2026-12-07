@@ -118,6 +118,30 @@ describe('twitch new_follower trigger', () => {
     });
   });
 
+  it('asks the user to reconnect when Twitch refuses the subscription', async () => {
+    global.fetch = jest.fn(async (input: string | URL) =>
+      String(input).endsWith('/oauth2/token')
+        ? json({ access_token: 'app-token' })
+        : json(
+            {
+              status: 403,
+              message: 'subscription missing proper authorization',
+            },
+            403,
+          ),
+    ) as typeof fetch;
+
+    const error = (await newFollower.subscribe!(
+      context('141981764'),
+      ENDPOINT,
+    ).catch((e: unknown) => e)) as ActionError;
+
+    expect(error).toBeInstanceOf(ActionError);
+    expect(error.kind).toBe('fatal');
+    expect(error.message).toContain('Reconnect your Twitch account');
+    expect(error.message).toContain('moderator:read:followers');
+  });
+
   it('asks for a connection when the trigger has none', async () => {
     global.fetch = jest.fn() as typeof fetch;
 

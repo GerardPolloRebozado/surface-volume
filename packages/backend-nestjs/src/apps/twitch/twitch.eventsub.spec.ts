@@ -204,6 +204,47 @@ describe('eventsub app calls', () => {
     });
   });
 
+  it('keeps the generic error for a 403 without a trigger message', async () => {
+    global.fetch = jest.fn(async (input: string | URL) =>
+      String(input).endsWith('/oauth2/token')
+        ? json({ access_token: 'app-token' })
+        : json({}, 403),
+    ) as typeof fetch;
+
+    const error = (await createEventSubSubscription(
+      { type: 'stream.online', version: '1', condition: {} },
+      'https://api.example.com/hooks/abc',
+      SECRET,
+    ).catch((e: unknown) => e)) as ActionError;
+
+    expect(error.kind).toBe('fatal');
+    expect(error.message).toBe('Twitch /eventsub/subscriptions status 403');
+  });
+
+  it('never sends the forbidden message to Twitch', async () => {
+    const bodies: unknown[] = [];
+    global.fetch = jest.fn(async (input: string | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/oauth2/token')) {
+        return json({ access_token: 'app-token' });
+      }
+      bodies.push(JSON.parse(String(init?.body)));
+      return json({ data: [{ id: 'sub-1' }] }, 202);
+    }) as typeof fetch;
+
+    await createEventSubSubscription(
+      {
+        type: 'channel.follow',
+        version: '2',
+        condition: {},
+        forbiddenMessage: 'Reconnect',
+      },
+      'https://api.example.com/hooks/abc',
+      SECRET,
+    );
+
+    expect(bodies[0]).not.toHaveProperty('forbiddenMessage');
+  });
+
   it('treats an already deleted subscription as deleted', async () => {
     global.fetch = jest.fn(async (input: string | URL) =>
       String(input).endsWith('/oauth2/token')

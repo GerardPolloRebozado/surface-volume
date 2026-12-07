@@ -24,6 +24,7 @@ export interface EventSubSubscription {
   type: string;
   version: string;
   condition: Record<string, string>;
+  forbiddenMessage?: string;
 }
 
 export function eventSubMessageType(
@@ -116,18 +117,26 @@ export async function createEventSubSubscription(
   callback: string,
   secret: string,
 ): Promise<string> {
-  const response = await helixApp('/eventsub/subscriptions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      ...subscription,
-      transport: {
-        method: 'webhook',
-        callback: assertEventSubCallback(callback),
-        secret,
-      },
-    }),
-  });
+  const { forbiddenMessage, ...request } = subscription;
+  const response = await helixApp(
+    '/eventsub/subscriptions',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...request,
+        transport: {
+          method: 'webhook',
+          callback: assertEventSubCallback(callback),
+          secret,
+        },
+      }),
+    },
+    forbiddenMessage ? [403] : [],
+  );
+  if (response.status === 403 && forbiddenMessage) {
+    throw new ActionError(forbiddenMessage, 'fatal');
+  }
   const body = (await response.json()) as { data?: { id?: unknown }[] };
   const id = body.data?.[0]?.id;
   if (typeof id !== 'string' || id.length === 0) {
