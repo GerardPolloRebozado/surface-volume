@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,8 +51,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.surfacevolume.surface.AuthApi
+import org.surfacevolume.surface.AuthSession
 import org.surfacevolume.surface.LocalApiConfig
 import org.surfacevolume.surface.LocalAppColors
+import org.surfacevolume.surface.OidcProvider
+import org.surfacevolume.surface.openExternalUrl
 import org.surfacevolume.surface.components.Brand
 import org.surfacevolume.surface.components.Button
 import org.surfacevolume.surface.components.ButtonVariant
@@ -79,10 +83,43 @@ fun LoginScreen(
     var showingPassword by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var ssoBusy by remember { mutableStateOf(false) }
+    var callbackBusy by remember { mutableStateOf(false) }
+    var providers by remember { mutableStateOf<List<OidcProvider>>(emptyList()) }
+    var linkPending by remember { mutableStateOf(AuthSession.pendingOidcLinkToken != null) }
 
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val passwordFocus = remember { FocusRequester() }
+
+    suspend fun exchangeOidcCode(code: String, state: String) {
+        if (callbackBusy) return
+        callbackBusy = true
+        val result = AuthApi.oidcCallback(config, code, state)
+        callbackBusy = false
+        result.fold(
+            onSuccess = { onSignIn(it) },
+            onFailure = {
+                linkPending = AuthSession.pendingOidcLinkToken != null
+                error = it.message ?: "Sign in failed"
+            },
+        )
+    }
+
+    DisposableEffect(config, scope, onSignIn) {
+        AuthSession.oidcCallbackListener = { code, state ->
+            scope.launch { exchangeOidcCode(code, state) }
+        }
+        AuthSession.consumeOidcCallback()?.let { callback ->
+            scope.launch { exchangeOidcCode(callback.code, callback.state) }
+        }
+        scope.launch {
+            AuthApi.oidcProviders(config).onSuccess { providers = it }
+        }
+        onDispose {
+            AuthSession.oidcCallbackListener = null
+        }
+    }
 
     fun submit() {
         if (busy) return
@@ -99,6 +136,28 @@ fun LoginScreen(
             result.fold(
                 onSuccess = { onSignIn(it) },
                 onFailure = { error = it.message ?: "Sign in failed" },
+            )
+        }
+    }
+
+    fun startSso() {
+        onSso()
+        if (ssoBusy || callbackBusy) return
+        error = null
+        ssoBusy = true
+        scope.launch {
+            val available = AuthApi.oidcProviders(config).getOrNull()
+            if (available != null) providers = available
+            if (available.isNullOrEmpty()) {
+                ssoBusy = false
+                error = AuthStrings.ssoUnavailable
+                return@launch
+            }
+            val result = AuthApi.oidcAuthorize(config, available.singleOrNull()?.id)
+            ssoBusy = false
+            result.fold(
+                onSuccess = { openExternalUrl(it) },
+                onFailure = { error = it.message ?: AuthStrings.ssoUnavailable },
             )
         }
     }
@@ -230,10 +289,25 @@ fun LoginScreen(
 
                     LabeledDivider(label = "or")
 
+                    if (linkPending) {
+                        Text(
+                            text = AuthStrings.linkRequired,
+                            color = colors.accent,
+                            fontSize = 11.sp,
+                            lineHeight = 18.sp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics { liveRegion = LiveRegionMode.Assertive },
+                        )
+                    }
+
                     Button(
-                        text = AuthStrings.sso,
-                        onClick = onSso,
+                        text = providers.singleOrNull()?.name
+                            ?.let { "Continue with $it" }
+                            ?: AuthStrings.sso,
+                        onClick = { startSso() },
                         variant = ButtonVariant.Quiet,
+                        enabled = !ssoBusy && !callbackBusy,
                         modifier = Modifier.fillMaxWidth(),
                     )
 
@@ -315,8 +389,10 @@ private object AuthStrings {
     const val signIn = "Sign in"
     const val signingIn = "Signing in…"
     const val forgot = "Forgot your password?"
-    const val sso = "Continue with Epitech SSO"
+    const val sso = "Continue with SSO"
     const val ssoHint = "OpenID Connect · single sign-on"
+    const val ssoUnavailable = "Single sign-on is not available."
+    const val linkRequired = "Sign in with your local account to link your external identity"
     const val secure = "Sessions expire after 30 days. We never store service passwords."
     const val noAccount = "No account yet?"
     const val createAccount = "Create one"

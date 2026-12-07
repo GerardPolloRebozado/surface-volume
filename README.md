@@ -188,6 +188,51 @@ without failing the build.
 
 ---
 
+## Authentication: local accounts and OIDC
+
+Local sign-up, email confirmation and username/password sign-in stay the default.
+OIDC is an additional login method for an external identity provider; it is
+disabled until an issuer and client id are configured. Delegated OAuth 2.0 for
+service connections is a separate flow with its own encrypted credential
+lifecycle ([persistence model](docs/persistence.md#2-connections-what-the-app-may-do-on-the-users-behalf)).
+
+Configure the provider in `packages/backend-nestjs/.env` (or the Compose root `.env`):
+
+```dotenv
+WEB_URL=http://localhost:4321
+OIDC_PROVIDER_ID=epitech
+OIDC_PROVIDER_NAME=Epitech
+OIDC_ISSUER=https://idp.example.com
+OIDC_CLIENT_ID=<client id>
+OIDC_CLIENT_SECRET=<client secret>
+OIDC_SCOPES=openid profile email
+OIDC_ALLOWED_REDIRECT_URIS=http://localhost:8080/auth/oidc/callback,surfacevolume://auth/callback
+```
+
+`OIDC_REDIRECT_URI` defaults to `${APP_URL}/auth/oidc/callback` and is always
+allow-listed. Every other callback must appear in `OIDC_ALLOWED_REDIRECT_URIS`
+exactly; the Android app uses `surfacevolume://auth/callback`. The provider must
+publish a discovery document and return a verified email address.
+
+Web flow: the sign-in page loads `GET /auth/oidc/providers`, calls
+`GET /auth/oidc/authorize` through the web proxy and opens the returned URL.
+The provider redirects to `GET /auth/oidc/callback`, which validates the
+single-use state and ID token, sets the same HttpOnly cookies as a local sign-in
+and redirects to `${WEB_URL}/workflows`. Android opens the same authorize URL
+and exchanges the code with `POST /auth/oidc/callback`, receiving the token pair
+in the body.
+
+An external identity is linked by its `(provider, sub)` pair, never by email. If
+the email already belongs to a local account, the callback returns a short-lived
+`LINK_REQUIRED` token; the user signs in locally and calls `POST /auth/oidc/link`
+before the link is created. A new verified email creates a passwordless account.
+`GET/DELETE /auth/oidc/identities` list and unlink identities; the last identity
+cannot be unlinked without a password. See
+[ADR 0015](docs/adr/0015-oidc-login.md) for the threat model, alternatives and
+limits.
+
+---
+
 ## Type sharing: OpenAPI -> API clients
 
 The frontends call the backend through generated API clients, so the API contract is type-safe and changes in the backend are caught at compile time.
