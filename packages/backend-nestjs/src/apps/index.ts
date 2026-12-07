@@ -10,6 +10,7 @@ import { httpApp } from './http/http.app';
 import { mastodonApp } from './mastodon/mastodon.app';
 import { notionApp } from './notion/notion.app';
 import { spotifyApp } from './spotify/spotify.app';
+import { twitchApp } from './twitch/twitch.app';
 
 export const apps: AppDefinition[] = [
   discordApp,
@@ -19,6 +20,7 @@ export const apps: AppDefinition[] = [
   mastodonApp,
   spotifyApp,
   notionApp,
+  twitchApp,
 ];
 
 export interface ConnectorLookup {

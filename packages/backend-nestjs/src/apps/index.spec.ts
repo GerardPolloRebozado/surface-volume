@@ -39,6 +39,17 @@ describe('app catalogue', () => {
     );
   });
 
+  it('finds the twitch app with its oauth2 scopes', () => {
+    const twitch = findApp('twitch');
+    expect(twitch?.id).toBe('twitch');
+    expect(twitch?.auth.type).toBe('oauth2');
+    expect(twitch?.auth.type === 'oauth2' && twitch.auth.scopes).toEqual([
+      'user:write:chat',
+      'channel:manage:broadcast',
+      'moderator:read:followers',
+    ]);
+  });
+
   it('returns undefined for unknown apps and keys', () => {
     expect(findApp('unknown')).toBeUndefined();
     expect(findTrigger('gmail', 'unknown')).toBeUndefined();
