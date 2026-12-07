@@ -3,6 +3,8 @@
 Checked against the 1 December tree: `dev` @ `e6e980d`, including the CI merge in PR #141. The stale claims that were fixed in the MVP review are marked as resolved in §5.
 Generated 2026-12-01 from the four subject PDFs, every GitHub issue and PR, the
 whole working tree, and the commands listed in [§7](#7-commands-actually-run).
+Updated 2026-12-07 for issue #143: OIDC moved from `ABSENT` to `IMPLEMENTED`
+below; the rest of this snapshot still describes the 1 December tree.
 
 > **How to read this.** Status describes what the code in this checkout actually
 > does. It is not a restatement of the plan, an issue title, or a doc claim.
@@ -13,9 +15,10 @@ whole working tree, and the commands listed in [§7](#7-commands-actually-run).
 > evidence of delivery. Where docs and code disagree, the code is the source of
 > truth and the disagreement is recorded in [§5](#5-stale-or-conflicting-sources).
 
-**Bottom line:** the common base is largely implemented (OIDC, EN/FR, the WCAG
-audit and generic key-path validation are the holes; CI lint/test/build and an
-OpenAPI route test now run on PRs). Of the
+**Bottom line (1 December):** the common base is largely implemented (OIDC, EN/FR,
+the WCAG audit and generic key-path validation were the holes; CI lint/test/build
+and an OpenAPI route test now run on PRs). OIDC was closed on 7 December; EN/FR,
+the WCAG audits and generic key-path validation remain. Of the
 24 catalogue features, **4 are implemented, 9 are partial, 11 are absent**.
 GitHub state is not reliable: two delivered issues are still open and one
 implemented feature was reverted — see [§4](#4-github-issues-vs-reality).
@@ -46,7 +49,7 @@ other three do not, so their extracted content is summarised here.
 |---|---|---|---|
 | Local register, confirm, sign in, sign out | IMPLEMENTED | [auth.controller.ts:48](../packages/backend-nestjs/src/auth/auth.controller.ts#L48), [credentials.service.ts:6](../packages/backend-nestjs/src/auth/credentials.service.ts#L6), [email-verification.controller.ts:32](../packages/backend-nestjs/src/auth/email-verification.controller.ts#L32), [authentication-storage.service.ts:126](../packages/backend-nestjs/src/auth/authentication-storage.service.ts#L126) | scrypt hashing, single-use email token, refresh rotation |
 | JWT middleware / protected routes | IMPLEMENTED | [app.module.ts:53](../packages/backend-nestjs/src/app.module.ts#L53), [jwt-auth.provider.ts:10](../packages/backend-nestjs/src/auth/jwt-auth.provider.ts#L10), [token.service.ts:7](../packages/backend-nestjs/src/auth/token.service.ts#L7), [main.ts:21](../packages/backend-nestjs/src/main.ts#L21) | Global guard comes from `@nestjs/authentication` |
-| OIDC / external identity provider | ABSENT | [schema.prisma:266](../packages/backend-nestjs/prisma/schema.prisma#L266) (`UserIdentity`) | No OIDC controller, provider or callback; schema only |
+| OIDC / external identity provider | IMPLEMENTED (7 Dec) | [oidc.module.ts](../packages/backend-nestjs/src/auth/oidc/oidc.module.ts), [oidc.controller.ts](../packages/backend-nestjs/src/auth/oidc/oidc.controller.ts), [oidc.service.ts](../packages/backend-nestjs/src/auth/oidc/oidc.service.ts), [ADR 0015](adr/0015-oidc-login.md) | Discovery, PKCE, signed ID-token validation, link/unlink and OpenAPI routes. Limits: one configured provider, verified email required, no inbound OIDC rate limit yet |
 | OAuth2 delegated access and credential lifecycle | PARTIAL | [connections.controller.ts:19](../packages/backend-nestjs/src/connections/connections.controller.ts#L19), [connections.service.ts:37](../packages/backend-nestjs/src/connections/connections.service.ts#L37), [auth.types.ts:5](../packages/backend-nestjs/src/workflow/auth.types.ts#L5), [run-context.ts:60](../packages/backend-nestjs/src/workflow/run-context.ts#L60) | Tokens are stored encrypted and refreshed at use, but there is **no** authorize/redirect/callback/token-exchange endpoint; credentials are posted as raw fields. `OAuthState` is unused by `src` |
 | Subscribe to services | IMPLEMENTED | [connections.controller.ts:19](../packages/backend-nestjs/src/connections/connections.controller.ts#L19) | Test/recheck and revoke included |
 | Service discovery (`GET /apps`) | IMPLEMENTED | [apps.controller.ts:37](../packages/backend-nestjs/src/apps/apps.controller.ts#L37), [apps/index.ts:13](../packages/backend-nestjs/src/apps/index.ts#L13), [apps.dto.ts:3](../packages/backend-nestjs/src/apps/apps.dto.ts#L3) | Generated from code; no second catalogue; includes custom connectors |
@@ -97,7 +100,7 @@ in [area-additional_features.pdf](area-additional_features.pdf).
 | ENG-ADMIN | ABSENT | [users.role/status](../packages/backend-nestjs/prisma/schema.prisma#L36) | No admin controller, role guard, admin screen or audit read path |
 | ENG-RETRY | PARTIAL | [step-runner.service.ts:264](../packages/backend-nestjs/src/internal/step-runner.service.ts#L264), [step_attempts](../docs/persistence.md#L140), [Idempotency-Key table](../packages/backend-nestjs/prisma/schema.prisma#L672) | Bounded exponential retry and Mastodon idempotency keys exist; no dead-letter store, replay UI or evidence note |
 | ENG-TEMPLATES | PARTIAL (DB + empty UI) | [templates table](../docs/persistence.md#L153), [TemplatesPage.kt:19](../packages/frontend-kmp/shared/src/commonMain/kotlin/org/surfacevolume/surface/screens/dashboard/TemplatesPage.kt#L19) | Mobile tab is literally "No templates available yet"; no web page, export/import API or format doc |
-| SEC-AUTH | PARTIAL | [auth.controller.ts](../packages/backend-nestjs/src/auth/auth.controller.ts), [token.service.ts](../packages/backend-nestjs/src/auth/token.service.ts) | No inbound rate limiting (`LoginAttempt` unused), no redirect allow list, no OIDC, no replay interception, no evidence note |
+| SEC-AUTH | PARTIAL | [auth.controller.ts](../packages/backend-nestjs/src/auth/auth.controller.ts), [token.service.ts](../packages/backend-nestjs/src/auth/token.service.ts), [oidc.config.loader.ts](../packages/backend-nestjs/src/auth/oidc/oidc.config.loader.ts) | OIDC redirect allow list and single-use/replayed-state rejection are implemented (7 Dec). Inbound rate limiting (`LoginAttempt` unused), evidence note and second-factor recovery cleanup remain open |
 | SEC-CRYPTO | IMPLEMENTED in code / PARTIAL evidence | [connection-cipher.ts:3](../packages/backend-nestjs/src/connections/connection-cipher.ts#L3), [connection-crypto.service.ts:6](../packages/backend-nestjs/src/connections/connection-crypto.service.ts#L6), [connection-cipher.spec.ts:8](../packages/backend-nestjs/src/connections/connection-cipher.spec.ts#L8) | AES-256-GCM, env key + version, tamper test. No SEC-CRYPTO evidence note; log check does not exercise a credential round trip |
 | SEC-GDPR | PARTIAL (schema + documented procedure only) | [persistence.md:177](persistence.md#L177), [data_requests](../packages/backend-nestjs/prisma/schema.prisma) | No export/erasure endpoint or web action; no evidence note |
 | SEC-SSRF | see §3.1 | — | — |

@@ -1,7 +1,11 @@
 ---
 import Base from '../layouts/Base.astro'
+import { BACKEND_URL } from '../lib/api-client'
+import { fetchOidcProviders } from '../lib/oidc'
 import { RegisterRoute } from '../routes/Register'
+
+const providers = await fetchOidcProviders(BACKEND_URL).catch(() => [])
 ---
 <Base title="Create account · area">
-  <RegisterRoute client:load />
+  <RegisterRoute client:load providers={providers} />
 </Base>

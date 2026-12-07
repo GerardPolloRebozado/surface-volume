@@ -29,9 +29,11 @@ are moderate and come from transitive build and test dependencies.
 ## Accepted findings
 
 No high or critical findings are currently accepted. The overrides in
-`pnpm-workspace.yaml` pin `effect`, `picomatch`, `cross-spawn`, `glob`,
-`axios` and `minimatch@>=11` above their patched versions. Moderate findings
-are tracked in the weekly audit artifacts and reviewed when a patch is available.
+`pnpm-workspace.yaml` pin `effect`, `picomatch`, `cross-spawn`, `glob`, `axios`
+and `@nestjs/cli>minimatch` above their patched versions. The minimatch override
+is scoped to the CLI dependency; the other copies already resolve to patched
+versions. Moderate findings are tracked in the
+weekly audit artifacts and reviewed when a patch is available.
 
 ## New advisory process
 
