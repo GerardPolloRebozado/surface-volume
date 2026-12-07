@@ -320,3 +320,39 @@ export async function listAlbumTrackUris(
     .map((track) => track.uri)
     .filter((uri): uri is string => typeof uri === 'string');
 }
+
+export interface SpotifyEpisode {
+  id: string;
+  name?: string;
+  description?: string;
+  release_date?: string;
+  release_date_precision?: string;
+  duration_ms?: number;
+  external_urls?: { spotify?: string };
+}
+
+export const SHOW_EPISODES_PAGE_SIZE = 20;
+
+export async function listLatestEpisodes(
+  token: string,
+  showId: string,
+): Promise<SpotifyEpisode[]> {
+  const page = await spotifyGet<SpotifyPage<SpotifyEpisode | null>>(
+    token,
+    `/shows/${encodeURIComponent(showId)}/episodes?limit=${SHOW_EPISODES_PAGE_SIZE}`,
+  );
+  return (page.items ?? []).filter(
+    (episode): episode is SpotifyEpisode => typeof episode?.id === 'string',
+  );
+}
+
+export async function getShowName(
+  token: string,
+  showId: string,
+): Promise<string> {
+  const show = await spotifyGet<{ name?: unknown }>(
+    token,
+    `/shows/${encodeURIComponent(showId)}`,
+  );
+  return typeof show.name === 'string' ? show.name : '';
+}

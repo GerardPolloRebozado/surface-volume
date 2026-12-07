@@ -1,6 +1,7 @@
 import type { AppDefinition } from '../../workflow';
 import { addTracksToPlaylistAction } from './actions/add-tracks-to-playlist.action';
 import { newArtistRelease } from './triggers/new-artist-release.trigger';
+import { newPodcastEpisode } from './triggers/new-podcast-episode.trigger';
 import {
   SPOTIFY_ACCOUNT_SCOPES,
   refreshSpotify,
@@ -41,6 +42,7 @@ export const spotifyApp: AppDefinition = {
   verify: verifySpotify,
   triggers: {
     [newArtistRelease.key]: newArtistRelease,
+    [newPodcastEpisode.key]: newPodcastEpisode,
   },
   actions: {
     [addTracksToPlaylistAction.key]: addTracksToPlaylistAction,

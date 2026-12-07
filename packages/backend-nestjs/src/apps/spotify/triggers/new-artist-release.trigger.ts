@@ -13,11 +13,14 @@ import {
   type SpotifyAlbum,
 } from '../spotify.client';
 import { listInput, spotifyId } from '../spotify.inputs';
+import {
+  isRecentRelease,
+  releaseTimestamp,
+  rememberIds,
+} from '../spotify.recency';
 
 export const RELEASES_KEY = 'releases';
 export const MAX_SEEN_PER_GROUP = 50;
-export const RECENT_RELEASE_DAYS = 30;
-const DAY_MS = 86_400_000;
 
 type SeenReleases = Record<string, string[]>;
 
@@ -42,22 +45,8 @@ export function selectedGroups(ctx: RunContext): ReleaseGroup[] {
   return ['album', 'single'];
 }
 
-export function isRecentRelease(album: SpotifyAlbum, now: Date): boolean {
-  if (album.release_date_precision !== 'day') return false;
-  const released = Date.parse(`${album.release_date}T00:00:00.000Z`);
-  if (!Number.isFinite(released)) return false;
-  return now.getTime() - released <= RECENT_RELEASE_DAYS * DAY_MS;
-}
-
 function groupKey(artistId: string, group: ReleaseGroup): string {
   return `${artistId}:${group}`;
-}
-
-function remember(previous: string[] | undefined, current: string[]): string[] {
-  return [...new Set([...current, ...(previous ?? [])])].slice(
-    0,
-    MAX_SEEN_PER_GROUP,
-  );
 }
 
 async function toEvent(token: string, release: Release): Promise<TriggerEvent> {
@@ -68,10 +57,7 @@ async function toEvent(token: string, release: Release): Promise<TriggerEvent> {
   const releaseDate = album.release_date ?? '';
   return {
     id: album.id,
-    occurredAt:
-      album.release_date_precision === 'day'
-        ? `${releaseDate}T00:00:00.000Z`
-        : undefined,
+    occurredAt: releaseTimestamp(album),
     data: {
       artist_id: artistId,
       artist_name: artist?.name ?? '',
@@ -163,9 +149,10 @@ export const newArtistRelease: PollingTrigger = {
         const key = groupKey(artistId, group);
         const albums = await listLatestReleases(token, artistId, group);
         const seen = stored?.[key];
-        next[key] = remember(
+        next[key] = rememberIds(
           seen,
           albums.map((album) => album.id),
+          MAX_SEEN_PER_GROUP,
         );
         if (!seen) continue;
         const known = new Set(seen);
