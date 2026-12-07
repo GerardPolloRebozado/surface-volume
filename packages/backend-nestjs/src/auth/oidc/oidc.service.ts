@@ -78,7 +78,9 @@ export class OidcService {
       provider = this.providerService.requireProvider(providers, id);
       this.providerService.assertRedirectUri(provider, redirectUri);
     } catch {
-      throw new OidcBadRequestError('OIDC provider or redirect URI is not allowed');
+      throw new OidcBadRequestError(
+        'OIDC provider or redirect URI is not allowed',
+      );
     }
 
     const verifier = randomOpaqueToken();
@@ -156,9 +158,9 @@ export class OidcService {
       throw new OidcUnauthorizedError('Redirect URI does not match');
     }
 
-    const { verifier } = this.crypto.decrypt(
-      oauthState.codeVerifierEnc,
-    ) as { verifier?: unknown };
+    const { verifier } = this.crypto.decrypt(oauthState.codeVerifierEnc) as {
+      verifier?: unknown;
+    };
     if (typeof verifier !== 'string') {
       throw new OidcUnauthorizedError('Invalid OIDC state');
     }
@@ -230,7 +232,10 @@ export class OidcService {
     }));
   }
 
-  async unlink(userId: string, provider: string): Promise<{ success: boolean }> {
+  async unlink(
+    userId: string,
+    provider: string,
+  ): Promise<{ success: boolean }> {
     const user = await this.users.findById(userId);
     if (!user) throw new OidcUnauthorizedError('User not found');
 
@@ -267,7 +272,9 @@ export class OidcService {
     email: string,
   ): Promise<OidcLoginResult> {
     const existing = await this.prisma.userIdentity.findUnique({
-      where: { provider_subject: { provider: provider.id, subject: claims.sub } },
+      where: {
+        provider_subject: { provider: provider.id, subject: claims.sub },
+      },
       include: { user: true },
     });
     if (existing) {
@@ -296,7 +303,10 @@ export class OidcService {
     email: string,
   ): Promise<User> {
     const username = await this.uniqueUsername(
-      profile.preferred_username ?? claims.preferredUsername ?? claims.name ?? email,
+      profile.preferred_username ??
+        claims.preferredUsername ??
+        claims.name ??
+        email,
     );
     return this.prisma.$transaction(async (tx) => {
       const user = await tx.user.create({

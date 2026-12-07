@@ -58,9 +58,7 @@ export class OidcProviderController {
   @HttpCode(201)
   @ApiBearerAuth('bearer')
   @ApiOperation({ summary: 'Create a new OIDC provider' })
-  async create(
-    @Body() body: CreateOidcProviderDto,
-  ): Promise<OidcProviderDto> {
+  async create(@Body() body: CreateOidcProviderDto): Promise<OidcProviderDto> {
     const provider = await this.service.create({
       name: body.name,
       issuer: body.issuer,

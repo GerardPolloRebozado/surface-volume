@@ -1,7 +1,4 @@
-import {
-  assertAllowedRedirectUri,
-  loadOidcConfig,
-} from './oidc.config.loader';
+import { assertAllowedRedirectUri, loadOidcConfig } from './oidc.config.loader';
 
 const base = {
   JWT_SECRET: 'jwt-secret',
@@ -14,7 +11,9 @@ const base = {
 describe('loadOidcConfig', () => {
   it('is disabled without an issuer and client id', () => {
     expect(loadOidcConfig({}).provider).toBeNull();
-    expect(loadOidcConfig({ OIDC_ISSUER: 'https://idp.example.com' }).provider).toBeNull();
+    expect(
+      loadOidcConfig({ OIDC_ISSUER: 'https://idp.example.com' }).provider,
+    ).toBeNull();
   });
 
   it('loads the provider, normalises the issuer and always allows its callback', () => {

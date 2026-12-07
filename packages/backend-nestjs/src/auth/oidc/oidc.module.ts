@@ -31,18 +31,19 @@ import { OidcProviderService } from './oidc-provider.service';
         tokens: TokenService,
         users: UsersService,
         config: ConfigService,
-      ) => new OidcService(
-        prisma,
-        providerService,
-        client,
-        crypto,
-        tokens,
-        users,
-        config.get<string>(
-          'JWT_SECRET',
-          'a-very-secret-key-at-least-32-bytes-long-for-jwt-signing!',
+      ) =>
+        new OidcService(
+          prisma,
+          providerService,
+          client,
+          crypto,
+          tokens,
+          users,
+          config.get<string>(
+            'JWT_SECRET',
+            'a-very-secret-key-at-least-32-bytes-long-for-jwt-signing!',
+          ),
         ),
-      ),
       inject: [
         PrismaService,
         OidcProviderService,

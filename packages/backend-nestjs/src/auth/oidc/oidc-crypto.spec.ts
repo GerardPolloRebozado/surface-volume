@@ -57,8 +57,7 @@ function token(extra: Record<string, unknown> = {}): string {
 
 describe('oidc crypto', () => {
   it('derives the RFC 7636 PKCE challenge', () => {
-    const verifier =
-      'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
+    const verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
     expect(pkceChallenge(verifier)).toBe(
       'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
     );
@@ -88,7 +87,9 @@ describe('oidc crypto', () => {
   it('rejects a token signed by another key', () => {
     const other = generateKeyPairSync('rsa', { modulusLength: 2048 });
     const input =
-      Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: 'key-1' })).toString('base64url') +
+      Buffer.from(
+        JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: 'key-1' }),
+      ).toString('base64url') +
       '.' +
       Buffer.from(JSON.stringify(claims)).toString('base64url');
     const forged = `${input}.${createSign('RSA-SHA256').update(input).sign(other.privateKey).toString('base64url')}`;

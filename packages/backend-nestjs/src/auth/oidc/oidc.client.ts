@@ -1,10 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { OidcProviderConfig } from './oidc.config';
-import {
-  type IdTokenClaims,
-  type Jwk,
-  verifyIdToken,
-} from './oidc-crypto';
+import { type IdTokenClaims, type Jwk, verifyIdToken } from './oidc-crypto';
 
 export const OIDC_FETCH = Symbol('OIDC_FETCH');
 
@@ -40,7 +36,10 @@ const CACHE_TTL_MS = 60 * 60 * 1000;
 
 @Injectable()
 export class OidcClient {
-  private readonly discoveryCache = new Map<string, CacheEntry<OidcDiscovery>>();
+  private readonly discoveryCache = new Map<
+    string,
+    CacheEntry<OidcDiscovery>
+  >();
   private readonly jwksCache = new Map<string, CacheEntry<Jwk[]>>();
 
   constructor(@Inject(OIDC_FETCH) private readonly fetchImpl: typeof fetch) {}

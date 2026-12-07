@@ -1,5 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsOptional, IsString, MinLength, IsUrl } from 'class-validator';
+import {
+  IsBoolean,
+  IsOptional,
+  IsString,
+  MinLength,
+  IsUrl,
+} from 'class-validator';
 
 export class OidcProviderDto {
   @ApiProperty({ example: '01932e6a-7b3c-7a8e-9c12-3456789abcde' })

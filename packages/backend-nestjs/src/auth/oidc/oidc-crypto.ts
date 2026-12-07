@@ -72,7 +72,9 @@ export function pkceChallenge(verifier: string): string {
 }
 
 function decodePart(part: string): Record<string, unknown> {
-  const parsed: unknown = JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
+  const parsed: unknown = JSON.parse(
+    Buffer.from(part, 'base64url').toString('utf8'),
+  );
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('Invalid JWT part');
   }
@@ -84,7 +86,10 @@ function signingInput(token: string): { input: string; signature: Buffer } {
   if (parts.length !== 3 || parts.some((part) => !part)) {
     throw new Error('Malformed JWT');
   }
-  return { input: `${parts[0]}.${parts[1]}`, signature: Buffer.from(parts[2], 'base64url') };
+  return {
+    input: `${parts[0]}.${parts[1]}`,
+    signature: Buffer.from(parts[2], 'base64url'),
+  };
 }
 
 export function verifyIdToken(
@@ -104,8 +109,7 @@ export function verifyIdToken(
   if (
     typeof alg !== 'string' ||
     !ALLOWED_ALGORITHMS.includes(alg) ||
-    (options.supportedAlgorithms &&
-      !options.supportedAlgorithms.includes(alg))
+    (options.supportedAlgorithms && !options.supportedAlgorithms.includes(alg))
   ) {
     throw new Error('Unsupported ID token algorithm');
   }
@@ -150,16 +154,14 @@ export function verifyIdToken(
           signature,
         )
       : spec.kind === 'ec'
-        ? verifier.verify(
-            { key, dsaEncoding: 'ieee-p1363' },
-            signature,
-          )
+        ? verifier.verify({ key, dsaEncoding: 'ieee-p1363' }, signature)
         : verifier.verify(key, signature);
   if (!verified) throw new Error('Invalid ID token signature');
 
   const payload = decodePart(token.split('.')[1]);
   const now = options.now / 1000;
-  if (payload.iss !== options.issuer) throw new Error('Invalid ID token issuer');
+  if (payload.iss !== options.issuer)
+    throw new Error('Invalid ID token issuer');
   const audience = payload.aud;
   const audienceMatches =
     audience === options.audience ||
@@ -179,7 +181,8 @@ export function verifyIdToken(
   ) {
     throw new Error('ID token is expired or not yet valid');
   }
-  if (payload.nonce !== options.nonce) throw new Error('Invalid ID token nonce');
+  if (payload.nonce !== options.nonce)
+    throw new Error('Invalid ID token nonce');
   if (typeof payload.sub !== 'string' || !payload.sub) {
     throw new Error('ID token has no subject');
   }
@@ -222,7 +225,9 @@ export function createLinkToken(
   ).toString('base64url');
   const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
   const input = `${header}.${body}`;
-  const signature = createHmac('sha256', secret).update(input).digest('base64url');
+  const signature = createHmac('sha256', secret)
+    .update(input)
+    .digest('base64url');
   return `${input}.${signature}`;
 }
 

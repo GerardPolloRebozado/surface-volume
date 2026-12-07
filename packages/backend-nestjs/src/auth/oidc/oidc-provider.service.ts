@@ -4,19 +4,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import {
-  assertAllowedRedirectUri,
-  loadOidcConfig,
-  type OidcProviderConfig,
-} from './oidc.config.loader';
+import { assertAllowedRedirectUri, loadOidcConfig } from './oidc.config.loader';
 
 const APP_URL = process.env.APP_URL ?? 'http://localhost:8080';
 const WEB_URL = (process.env.WEB_URL ?? 'http://localhost:4321').replace(
   /\/$/,
-  '');
+  '',
+);
 const DEFAULT_REDIRECT_URI =
-  process.env.OIDC_REDIRECT_URI?.trim() ??
-  `${APP_URL}/auth/oidc/callback`;
+  process.env.OIDC_REDIRECT_URI?.trim() ?? `${APP_URL}/auth/oidc/callback`;
 const ALLOW_HTTP = process.env.ALLOW_PRIVATE_EGRESS === '1';
 
 export interface OidcProviderRecord {
@@ -47,9 +43,7 @@ export class OidcProviderService {
     }));
   }
 
-  private mergeProviders(
-    dbRows: OidcProviderRecord[],
-  ): OidcProviderRecord[] {
+  private mergeProviders(dbRows: OidcProviderRecord[]): OidcProviderRecord[] {
     const byId = new Map<string, OidcProviderRecord>();
     for (const p of this.envProviders()) {
       byId.set(p.id, p);

@@ -5,7 +5,10 @@ export class OidcProviderDto {
   @ApiProperty({ example: 'epitech', description: 'Provider id used in URLs' })
   id: string;
 
-  @ApiProperty({ example: 'Epitech', description: 'Human-readable provider name' })
+  @ApiProperty({
+    example: 'Epitech',
+    description: 'Human-readable provider name',
+  })
   name: string;
 }
 
@@ -100,7 +103,9 @@ export class OidcLinkRequiredResponseDto {
   @ApiProperty({ example: 'LINK_REQUIRED' })
   code: 'LINK_REQUIRED';
 
-  @ApiProperty({ description: 'Short-lived token to confirm the link after a local sign-in' })
+  @ApiProperty({
+    description: 'Short-lived token to confirm the link after a local sign-in',
+  })
   linkToken: string;
 
   @ApiProperty({ example: 'user@example.com' })

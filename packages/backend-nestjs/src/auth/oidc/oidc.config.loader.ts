@@ -60,13 +60,12 @@ function buildProviderConfig(
     raw.redirectUri?.trim() ??
     env.OIDC_REDIRECT_URI?.trim() ??
     `${env.APP_URL ?? 'http://localhost:8080'}/auth/oidc/callback`;
-  const explicitAllowList = (
+  const explicitAllowList =
     raw.allowedRedirectUris ??
     env.OIDC_ALLOWED_REDIRECT_URIS?.split(',')
       .map((value) => value.trim())
       .filter(Boolean) ??
-    []
-  );
+    [];
   const allowedRedirectUris = Array.from(
     new Set([redirectUri, ...explicitAllowList]),
   );

@@ -49,7 +49,8 @@ import {
 
 const WEB_URL = (process.env.WEB_URL ?? 'http://localhost:4321').replace(
   /\/$/,
-  '');
+  '',
+);
 
 @ApiTags('auth')
 @Controller('auth/oidc')
@@ -73,7 +74,9 @@ export class OidcController {
 
   @Public()
   @Get('authorize')
-  @ApiOperation({ summary: 'Create an OIDC login state and return the authorize URL' })
+  @ApiOperation({
+    summary: 'Create an OIDC login state and return the authorize URL',
+  })
   @ApiOkResponse({ type: OidcAuthorizeResponseDto })
   async authorize(
     @Query() query: OidcAuthorizeQueryDto,
@@ -90,11 +93,15 @@ export class OidcController {
 
   @Public()
   @Get('callback')
-  @ApiOperation({ summary: 'Browser OIDC callback; sets cookies and redirects to the web app' })
+  @ApiOperation({
+    summary: 'Browser OIDC callback; sets cookies and redirects to the web app',
+  })
   @ApiQuery({ name: 'code', type: String })
   @ApiQuery({ name: 'state', type: String })
   @ApiOkResponse({ description: 'Redirect to the configured post-login URL' })
-  @ApiUnauthorizedResponse({ description: 'Invalid, replayed or expired state' })
+  @ApiUnauthorizedResponse({
+    description: 'Invalid, replayed or expired state',
+  })
   async browserCallback(
     @Query() query: OidcCallbackQueryDto,
     @Res({ passthrough: false }) res: Response,
@@ -112,7 +119,11 @@ export class OidcController {
       return;
     }
     if (result.kind === 'success') {
-      this.setAuthCookies(res, result.tokens.accessToken, result.tokens.refreshToken);
+      this.setAuthCookies(
+        res,
+        result.tokens.accessToken,
+        result.tokens.refreshToken,
+      );
     }
     res.redirect(303, `${WEB_URL}/workflows`);
   }
@@ -120,13 +131,17 @@ export class OidcController {
   @Public()
   @Post('callback')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Native-client OIDC callback; returns JWT tokens in the body' })
+  @ApiOperation({
+    summary: 'Native-client OIDC callback; returns JWT tokens in the body',
+  })
   @ApiOkResponse({ type: OidcCallbackResponseDto })
   @ApiConflictResponse({
     description: 'An existing local account must confirm the identity link',
     type: OidcLinkRequiredResponseDto,
   })
-  async nativeCallback(@Body() body: OidcCallbackDto): Promise<OidcCallbackResponseDto> {
+  async nativeCallback(
+    @Body() body: OidcCallbackDto,
+  ): Promise<OidcCallbackResponseDto> {
     if (
       typeof body.code !== 'string' ||
       typeof body.state !== 'string' ||
@@ -169,7 +184,9 @@ export class OidcController {
   @Post('link')
   @HttpCode(200)
   @ApiBearerAuth('bearer')
-  @ApiOperation({ summary: 'Link a pending OIDC identity to the signed-in local account' })
+  @ApiOperation({
+    summary: 'Link a pending OIDC identity to the signed-in local account',
+  })
   @ApiOkResponse({ type: OidcLinkResponseDto })
   @ApiUnauthorizedResponse({ description: 'Invalid link token or no session' })
   async link(
@@ -187,12 +204,16 @@ export class OidcController {
 
   @Get('identities')
   @ApiBearerAuth('bearer')
-  @ApiOperation({ summary: 'List the external identities linked to the current user' })
+  @ApiOperation({
+    summary: 'List the external identities linked to the current user',
+  })
   @ApiOkResponse({ type: OidcIdentitiesResponseDto })
   async identities(
     @CurrentUser() user: User,
   ): Promise<OidcIdentitiesResponseDto> {
-    return { identities: await this.handle(() => this.oidc.identities(user.id)) };
+    return {
+      identities: await this.handle(() => this.oidc.identities(user.id)),
+    };
   }
 
   @Delete('identities/:provider')

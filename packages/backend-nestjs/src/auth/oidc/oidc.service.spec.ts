@@ -72,7 +72,9 @@ describe('OidcService', () => {
 
   beforeEach(() => {
     prisma = {
-      $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn(prisma)),
+      $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
+        fn(prisma),
+      ),
       oAuthState: {
         create: jest.fn().mockResolvedValue({}),
         findUnique: jest.fn().mockResolvedValue({
@@ -154,7 +156,9 @@ describe('OidcService', () => {
     expect(url.searchParams.get('state')).toBe(result.state);
     expect(url.searchParams.get('code_challenge_method')).toBe('S256');
     expect(prisma.oAuthState).toBeDefined();
-    expect((prisma.oAuthState as { create: jest.Mock }).create).toHaveBeenCalledWith(
+    expect(
+      (prisma.oAuthState as { create: jest.Mock }).create,
+    ).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           purpose: 'login',
@@ -175,7 +179,9 @@ describe('OidcService', () => {
   });
 
   it('signs in a known identity and consumes the state', async () => {
-    (prisma.userIdentity as { findUnique: jest.Mock }).findUnique.mockResolvedValue({
+    (
+      prisma.userIdentity as { findUnique: jest.Mock }
+    ).findUnique.mockResolvedValue({
       user,
     });
     const result = await service.callback('code-1', 'state-1');
@@ -188,7 +194,9 @@ describe('OidcService', () => {
   });
 
   it('refuses a replayed state', async () => {
-    (prisma.oAuthState as { deleteMany: jest.Mock }).deleteMany.mockResolvedValue({
+    (
+      prisma.oAuthState as { deleteMany: jest.Mock }
+    ).deleteMany.mockResolvedValue({
       count: 0,
     });
     await expect(service.callback('code-1', 'state-1')).rejects.toThrow(
@@ -240,9 +248,9 @@ describe('OidcService', () => {
   });
 
   it('refuses to unlink the last identity when there is no password', async () => {
-    (prisma.userIdentity as { findMany: jest.Mock }).findMany.mockResolvedValue([
-      { id: 'identity-1' },
-    ]);
+    (prisma.userIdentity as { findMany: jest.Mock }).findMany.mockResolvedValue(
+      [{ id: 'identity-1' }],
+    );
     await expect(service.unlink(user.id, 'epitech')).rejects.toThrow(
       OidcBadRequestError,
     );
