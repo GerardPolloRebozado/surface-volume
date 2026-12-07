@@ -1,4 +1,6 @@
 import type { Prisma, User } from '../../generated/prisma/client';
+import { roleForVerifiedEmail } from '../../admin/bootstrap-admin';
+import { suspensionMessage } from '../../users/user-access';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { ConnectionCryptoService } from '../../connections/connection-crypto.service';
 import type { TokenService } from '../token.service';
@@ -309,6 +311,7 @@ export class OidcService {
         email,
     );
     return this.prisma.$transaction(async (tx) => {
+      const role = roleForVerifiedEmail(email);
       const user = await tx.user.create({
         data: {
           email,
@@ -317,8 +320,20 @@ export class OidcService {
           emailVerifiedAt: new Date(),
           status: 'active',
           locale: 'en',
+          role,
         },
       });
+      if (role === 'admin') {
+        await tx.auditLog.create({
+          data: {
+            actorType: 'system',
+            action: 'admin.user.bootstrap',
+            targetType: 'user',
+            targetId: user.id,
+            metadata: { via: 'ADMIN_EMAIL', at: 'oidc_signup' },
+          },
+        });
+      }
       await tx.userIdentity.create({
         data: {
           userId: user.id,
@@ -372,7 +387,9 @@ export class OidcService {
     provider: string,
   ): Promise<OidcLoginSuccess> {
     if (user.status !== 'active') {
-      throw new OidcUnauthorizedError('This account cannot sign in');
+      throw new OidcUnauthorizedError(
+        user.status === 'suspended' ? suspensionMessage(user) : 'This account cannot sign in',
+      );
     }
     const tokens = await this.tokens.generateTokens(user);
     if (action === 'auth.oidc_login') {

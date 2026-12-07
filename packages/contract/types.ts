@@ -279,3 +279,103 @@ export interface OidcIdentity {
   emailAtLink: string | null
   linkedAt: string
 }
+
+export type AdminUserRole = 'user' | 'admin'
+export type AdminUserStatus = 'pending' | 'active' | 'suspended' | 'deleting'
+
+export interface AdminUser {
+  id: string
+  email: string
+  username: string | null
+  role: AdminUserRole
+  status: AdminUserStatus
+  createdAt: string
+}
+
+export interface AdminApp {
+  appId: string
+  disabled: boolean
+}
+
+export interface AdminAuditEntry {
+  id: string
+  actorId: string | null
+  actorType: string
+  action: string
+  targetType: string | null
+  targetId: string | null
+  createdAt: string
+  metadata: unknown
+}
+
+export interface AdminGraphNode {
+  id: string
+  type: string
+  appId?: string
+  key?: string
+}
+
+export interface AdminUserInspection {
+  user: AdminUser & { suspendedAt: string | null; suspensionReason: string | null }
+  workflows: {
+    id: string
+    name: string
+    status: string
+    statusReason: string | null
+    lastRunAt: string | null
+    trigger: {
+      appId: string
+      triggerKey: string
+      enabled: boolean
+      lastError: string | null
+    } | null
+    graph: AdminGraphNode[]
+  }[]
+  connections: {
+    id: string
+    appId: string
+    displayName: string
+    status: string
+    lastError: string | null
+    disabledByAdminAt: string | null
+  }[]
+  runs: {
+    id: string
+    workflowId: string
+    status: string
+    errorKind: string | null
+    errorMessage: string | null
+    queuedAt: string
+    startedAt: string | null
+    finishedAt: string | null
+    steps: {
+      id: string
+      nodeId: string
+      nodeType: string
+      status: string
+      errorKind: string | null
+      errorMessage: string | null
+      startedAt: string | null
+      finishedAt: string | null
+    }[]
+  }[]
+}
+
+export interface AdminUserRow {
+  id: string
+  email: string
+  username: string | null
+  role: AdminUserRole
+  status: AdminUserStatus
+  emailVerified: boolean
+  createdAt: string
+  workflowCount: number
+  connectionCount: number
+}
+
+export interface AdminUserPage {
+  items: AdminUserRow[]
+  total: number
+  limit: number
+  offset: number
+}

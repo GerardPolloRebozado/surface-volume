@@ -6,6 +6,7 @@ import {
 import { findTrigger } from '../apps';
 import { ConnectionCryptoService } from '../connections/connection-crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { AccessPolicy } from '../admin/access-policy';
 import type { PlannerWindow } from '../workflow/planner';
 import { RunContextService } from '../workflow/run-context';
 import type {
@@ -26,6 +27,7 @@ interface WebhookRequest {
 @Injectable()
 export class HooksService {
   constructor(
+    private readonly access: AccessPolicy,
     private readonly prisma: PrismaService,
     private readonly contexts: RunContextService,
     private readonly triggers: TriggersService,
@@ -49,8 +51,15 @@ export class HooksService {
   ): Promise<{ status: number; body: unknown } | undefined> {
     const trigger = await this.prisma.workflowTrigger.findUnique({
       where: { webhookToken: token },
+      include: { workflow: { select: { userId: true } } },
     });
     if (!trigger || !trigger.enabled) throw new NotFoundException();
+    const block = await this.access.block({
+      userId: trigger.workflow.userId,
+      appId: trigger.appId,
+      connectionId: trigger.connectionId,
+    });
+    if (block) throw new NotFoundException();
 
     const definition = findTrigger(trigger.appId, trigger.triggerKey);
     if (!definition || definition.type !== 'webhook')

@@ -17,6 +17,7 @@ import {
 import { RunContextService } from '../workflow/run-context';
 import { RunsService } from '../workflow/runs.service';
 import { ConnectionsService } from '../connections/connections.service';
+import { AccessPolicy } from '../admin/access-policy';
 import { backendMetrics } from '../telemetry/metrics';
 import { withSpan } from '../telemetry/tracing';
 
@@ -59,6 +60,7 @@ interface Prepared {
 @Injectable()
 export class StepRunnerService {
   constructor(
+    private readonly access: AccessPolicy,
     private readonly prisma: PrismaService,
     private readonly contexts: RunContextService,
     private readonly executor: ExecutorService,
@@ -109,6 +111,19 @@ export class StepRunnerService {
 
     const prepared = await this.prepare(step);
     const node = prepared.node;
+    const block = await this.access.block({
+      userId: step.run.userId,
+      appId: node?.type === 'action' ? node.appId : undefined,
+      connectionId:
+        node && 'credentialId' in node ? node.credentialId : undefined,
+    });
+    if (block) {
+      return this.finish(
+        prepared,
+        { status: 'failed', outputs: {}, errorKind: 'fatal', errorMessage: block.message },
+        attempt,
+      );
+    }
     const inputs = this.resolveInputs(prepared);
     const context = await this.contexts.build({
       workflowId: step.run.workflowId,

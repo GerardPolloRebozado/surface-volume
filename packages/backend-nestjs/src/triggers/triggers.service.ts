@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { findTrigger } from '../apps';
 import { PlanEgressService } from '../connections/plan-egress';
 import { PrismaService } from '../prisma/prisma.service';
+import { AccessPolicy } from '../admin/access-policy';
 import { WorkflowQueue } from '../queue/workflow.queue';
 import { withSpan } from '../telemetry/tracing';
 import { nextRunAt } from '../scheduler/next-run';
@@ -33,6 +34,7 @@ export interface PollSubmit {
 @Injectable()
 export class TriggersService {
   constructor(
+    private readonly access: AccessPolicy,
     private readonly prisma: PrismaService,
     private readonly contexts: RunContextService,
     private readonly runs: RunsService,
@@ -55,9 +57,16 @@ export class TriggersService {
   ): Promise<PollClaim> {
     const trigger = await this.prisma.workflowTrigger.findUnique({
       where: { id: triggerId },
+      include: { workflow: { select: { userId: true } } },
     });
     if (!trigger) return { reason: 'not_found' };
     if (!trigger.enabled) return { reason: 'disabled' };
+    const block = await this.access.block({
+      userId: trigger.workflow.userId,
+      appId: trigger.appId,
+      connectionId: trigger.connectionId,
+    });
+    if (block) return { reason: 'disabled' };
 
     const claimed = await this.prisma.workflowTrigger.updateMany({
       where: {

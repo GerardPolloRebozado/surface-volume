@@ -231,6 +231,9 @@ model User {
   locale          String     @default("en")
   timezone        String     @default("UTC")
   tokenVersion    Int        @default(0) @map("token_version")
+  /// ENG-ADMIN: why an administrator suspended the account; shown to the user and emailed.
+  suspensionReason String?   @map("suspension_reason")
+  suspendedAt     DateTime?  @map("suspended_at") @db.Timestamptz
   /// Theme, density, reduce-motion, notification toggles. Validated by Zod at the API.
   preferences     Json       @default("{}")
   createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz
@@ -369,6 +372,9 @@ model Connection {
   /// Access token expiry; drives the proactive refresh job.
   expiresAt         DateTime?        @map("expires_at") @db.Timestamptz
   status            ConnectionStatus @default(active)
+  /// Set by an administrator (ENG-ADMIN); only an administrator can clear it.
+  disabledByAdminAt DateTime?        @map("disabled_by_admin_at") @db.Timestamptz
+  disabledByAdminId String?          @map("disabled_by_admin_id") @db.Uuid
   lastRefreshedAt   DateTime?        @map("last_refreshed_at") @db.Timestamptz
   lastError         String?          @map("last_error")
   createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz
@@ -513,6 +519,8 @@ model WorkflowTrigger {
   cron                   String?
   nextRunAt              DateTime?   @map("next_run_at") @db.Timestamptz
   enabled                Boolean     @default(false)
+  /// Paused by an administrator suspending the owner; reactivation resumes only these.
+  pausedBySuspension     Boolean     @default(false) @map("paused_by_suspension")
   /// Opaque path segment of the public webhook URL: /hooks/:webhookToken.
   webhookToken           String?     @unique @map("webhook_token")
   webhookSecretEnc       Bytes?      @map("webhook_secret_enc")
@@ -919,6 +927,15 @@ model File {
 // ─────────────────────────────────────────────────────────────────────────────
 // 8. Admin, audit, GDPR, notifications (ENG-ADMIN, SEC-GDPR)
 // ─────────────────────────────────────────────────────────────────────────────
+
+/// Administrator switch for a catalogue app (ENG-ADMIN). Catalogue stays code; this only gates it.
+model DisabledApp {
+  appId      String   @id @map("app_id")
+  disabledAt DateTime @default(now()) @map("disabled_at") @db.Timestamptz
+  disabledBy String?  @map("disabled_by") @db.Uuid
+
+  @@map("disabled_apps")
+}
 
 /// Append-only: the application role only gets INSERT and SELECT (see migration SQL).
 model AuditLog {

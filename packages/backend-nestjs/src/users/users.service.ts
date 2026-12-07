@@ -1,6 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { Prisma, User } from '../generated/prisma/client.js';
+import {
+  ActorType,
+  Prisma,
+  User,
+  UserRole,
+} from '../generated/prisma/client.js';
+import { isBootstrapAdminEmail } from '../admin/bootstrap-admin.js';
 
 @Injectable()
 export class UsersService {
@@ -43,9 +49,27 @@ export class UsersService {
         'Email verification failed: email changed since link was sent',
       );
     }
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { emailVerifiedAt: new Date() },
+    const promote = isBootstrapAdminEmail(email);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          emailVerifiedAt: new Date(),
+          ...(promote ? { role: UserRole.admin } : {}),
+        },
+      });
+      if (promote) {
+        await tx.auditLog.create({
+          data: {
+            actorId: null,
+            actorType: ActorType.system,
+            action: 'admin.user.bootstrap',
+            targetType: 'user',
+            targetId: userId,
+            metadata: { via: 'ADMIN_EMAIL', at: 'email_verification' },
+          },
+        });
+      }
     });
     return true;
   }

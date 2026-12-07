@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -18,6 +19,7 @@ import {
 import { nextRunAt } from '../scheduler/next-run';
 import type { Link, WorkflowNode } from './workflow.types';
 import { RunsService } from './runs.service';
+import { AccessPolicy } from '../admin/access-policy';
 
 interface WorkflowRow {
   id: string;
@@ -54,6 +56,7 @@ const EMPTY_DEFINITION: DefinitionView = {
 @Injectable()
 export class WorkflowCrudService {
   constructor(
+    private readonly access: AccessPolicy,
     private readonly prisma: PrismaService,
     private readonly crypto: ConnectionCryptoService,
     private readonly queue: WorkflowQueue,
@@ -198,6 +201,13 @@ export class WorkflowCrudService {
     }
     if (triggerDefinition.type === 'schedule') {
       throw new BadRequestException('Schedule triggers are not available yet');
+    }
+    const block = await this.access.block({
+      userId,
+      appId: definition.trigger.appId,
+    });
+    if (block) {
+      throw new ConflictException(block.message);
     }
 
     const inputs = definition.trigger.inputs;
