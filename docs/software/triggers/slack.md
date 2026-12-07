@@ -1,21 +1,37 @@
 # Slack
 
-Auth: `oauth2` (Slack app). Bot scopes: `channels:history`, `channels:read`, `reactions:read`, `users:read`.
-`verify` calls `auth.test` and stores the workspace `team_id` as the connection's `externalAccountId`.
+Each user connects **their own Slack app** (there is no OAuth install flow yet). Auth: `api_key` with two secret fields:
 
-## Shared events endpoint — `POST /hooks/slack`
+- `accessToken`: the Bot User OAuth Token (`xoxb-…`) from *OAuth & Permissions*. Bot scopes: `channels:history`, `channels:read`, `reactions:read`, `users:read`.
+- `signingSecret`: from *Basic Information → App Credentials*. Only our API uses it, to check that events really come from that Slack app.
 
-Slack's Events API takes **one request URL per Slack app**, not one per workflow, so Slack triggers do not use the per-trigger `/hooks/:token` URL ([ADR 0015](../../adr/0015-shared-app-webhook-endpoint.md)).
+`verify` requires the signing secret, calls `auth.test` (rejects a user token without `bot_id`), then `bots.info` to read the Slack app id. The connection's `externalAccountId` is `<slack app id>:<team id>`, e.g. `A0123ABCD:T0456EFGH`.
 
-1. Check `X-Slack-Signature`: HMAC-SHA256 of `v0:{timestamp}:{raw body}` with `SLACK_SIGNING_SECRET`. A request is rejected with `401` when its signature is wrong or its timestamp is more than 5 minutes off. If the secret is unset, every request gets `503`.
-2. Answer `url_verification` with its `challenge`.
-3. Route the event to a trigger key: `message.channels` goes to `new_channel_message`, and a `reaction_added` on a message goes to `reaction_added`. Other events get a `200` and are not processed. Then select the enabled `slack` webhook triggers with that key whose connection is `active` and whose `externalAccountId` equals the event's `team_id`. Keep those whose `inputs.channel_id` is empty or equals the event channel.
-4. For each trigger, `parse` applies its own filters, then events go through `ingestEvents`. If one trigger fails, the error is logged and the other triggers are still served.
-5. The endpoint always answers `200` once the signature is valid.
+## Events endpoint — `POST /hooks/slack/:appId`
 
-Delivery is inline, and `parse` makes two Slack calls (`users.info`, `chat.getPermalink`), so a slow response can go past Slack's 3-second budget. Slack then retries with the same event. That retry is harmless: the event id is `<channel>:<ts>`, and the `(trigger_id, external_id)` dedupe drops the second insert.
+Slack's Events API takes one request URL **per Slack app**, and the signing secret belongs to the app, not to a workflow. So the endpoint is per Slack app, and each workflow's `/hooks/:token` URL is not used ([ADR 0015](../../adr/0015-shared-app-webhook-endpoint.md)). The App ID is shown on the app's *Basic Information* page, so the user can build the URL without anything from our UI.
 
-Slack app setup: under Event Subscriptions, set the request URL to `https://<api host>/hooks/slack` and subscribe to the bot events `message.channels` and `reaction_added`. Invite the bot to every channel it should watch.
+1. `:appId` must look like a Slack app id (`A…`), otherwise `404`. For an `event_callback`, the body's `api_app_id` must equal `:appId` and carry a `team_id`, otherwise `404`.
+2. Load the `active` Slack connections for that app: `externalAccountId = <appId>:<team_id>` for an event, or every `<appId>:*` for `url_verification` (Slack sends that one without a `team_id`).
+3. Check `X-Slack-Signature` (HMAC-SHA256 of `v0:{timestamp}:{raw body}`, timestamp within 5 minutes) against each connection's own `signingSecret`. If none verifies, `401`. Only connections that verified receive the event.
+4. Answer `url_verification` with its `challenge`.
+5. Route the event to a trigger key: `message.channels` goes to `new_channel_message`, and a `reaction_added` on a message goes to `reaction_added`. Other events get a `200` and nothing else. Then select the enabled Slack webhook triggers with that key on the verified connections, and keep those whose `inputs.channel_id` is empty or equals the event channel.
+6. For each trigger, `parse` applies its own filters, then events go through `ingestEvents`. If one trigger fails, the error is logged and the others are still served. The endpoint answers `200`.
+
+Several users can share one Slack app (same signing secret): each has their own connection, and all of them receive the event. Several Slack apps in one workspace each have their own URL and secret.
+
+Delivery is inline, and `parse` makes Slack calls (`users.info`, `chat.getPermalink`, the message lookup), so a slow response can go past Slack's 3-second budget. Slack then retries with the same event; the `(trigger_id, external_id)` dedupe drops the second insert.
+
+### Slack app setup (per user)
+
+1. Create an app at api.slack.com/apps → *From scratch*, in your workspace.
+2. *OAuth & Permissions* → add the bot scopes above → *Install to Workspace* → copy the Bot User OAuth Token.
+3. *Basic Information* → copy the Signing Secret and the App ID.
+4. Connect Slack in Services with the token and the signing secret.
+5. *Event Subscriptions* → enable → Request URL `<API URL>/hooks/slack/<App ID>` (it must show *Verified*) → subscribe to the bot events `message.channels` and `reaction_added` → save, and reinstall the app if Slack asks.
+6. Invite the bot to every channel it should watch (`/invite @your-app`).
+
+The connection must exist before step 5, because the challenge is verified with its signing secret.
 
 ## New message in channel — `new_channel_message`
 
