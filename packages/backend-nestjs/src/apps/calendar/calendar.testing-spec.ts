@@ -1,19 +1,9 @@
 import type { RunContext } from '../../workflow';
-import { MemoryStore, json } from '../gmail/gmail.testing-spec';
+import { json, MemoryStore } from '../apps.testing-spec';
+import { googleCtx, scriptedFetch } from '../google/google.testing-spec';
 import type { CalendarEvent } from './calendar.client';
 
-export { MemoryStore, json };
-
-export function scriptedFetch(responses: Response[]) {
-  const urls: URL[] = [];
-  const fetchMock = jest.fn(async (input: string | URL) => {
-    urls.push(new URL(String(input)));
-    const next = responses.shift();
-    if (!next) throw new Error(`unexpected request ${String(input)}`);
-    return next;
-  });
-  return { fetchMock, urls };
-}
+export { json, MemoryStore, scriptedFetch };
 
 export function page(
   items: CalendarEvent[],
@@ -45,16 +35,5 @@ export function makeCtx(
   store = new MemoryStore(),
   inputs: Record<string, unknown> = { calendar_id: 'primary' },
 ): RunContext {
-  return {
-    inputs,
-    store,
-    credential: {
-      id: 'c1',
-      userId: 'u1',
-      appId: 'calendar',
-      displayName: 'me@example.com',
-      credentials: { accessToken: 'tok' },
-      status: 'active',
-    },
-  };
+  return googleCtx('calendar', inputs, store);
 }

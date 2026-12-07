@@ -1,19 +1,17 @@
 import {
   ActionError,
-  type AppCredential,
-  type OAuthTokens,
   type RunContext,
   type VerifiedCredential,
 } from '../../workflow';
+import { verifyGoogleAccount } from '../google/google.auth';
 import {
+  collectPages,
   getAccessToken as getGoogleAccessToken,
   GoogleApiError,
   googleGet,
-  readTokenInfo,
-  refreshGoogleToken,
 } from '../google/google.client';
 
-const SERVICE = 'Google Calendar';
+export const CALENDAR_SERVICE = 'Google Calendar';
 const BASE_URL = 'https://www.googleapis.com/calendar/v3';
 export const SYNC_PAGE_SIZE = 2500;
 
@@ -82,7 +80,7 @@ export class SyncTokenExpired extends Error {
 }
 
 export function getAccessToken(ctx: RunContext): string {
-  return getGoogleAccessToken(ctx, SERVICE);
+  return getGoogleAccessToken(ctx, CALENDAR_SERVICE);
 }
 
 export function calendarIdFrom(ctx: RunContext): string {
@@ -99,7 +97,7 @@ export function listEvents(
   params: Record<string, string>,
 ): Promise<EventsResponse> {
   return googleGet<EventsResponse>(
-    SERVICE,
+    CALENDAR_SERVICE,
     eventsUrl(calendarId, new URLSearchParams(params)),
     token,
   );
@@ -152,58 +150,30 @@ export async function listCalendars(
   token: string,
   maxPages = 3,
 ): Promise<CalendarListEntry[]> {
-  const calendars: CalendarListEntry[] = [];
-  let pageToken: string | undefined;
-  for (let page = 0; page < maxPages; page++) {
+  const { items } = await collectPages(maxPages, (pageToken) => {
     const params = new URLSearchParams({
       minAccessRole: 'reader',
       maxResults: '250',
     });
     if (pageToken) params.set('pageToken', pageToken);
-    const body = await googleGet<CalendarListResponse>(
-      SERVICE,
+    return googleGet<CalendarListResponse>(
+      CALENDAR_SERVICE,
       `${BASE_URL}/users/me/calendarList?${params}`,
       token,
     );
-    calendars.push(...(body.items ?? []));
-    pageToken = body.nextPageToken;
-    if (!pageToken) break;
-  }
-  return calendars;
+  });
+  return items;
 }
 
-export async function verifyCalendar(
+export function verifyCalendar(
   credentials: Record<string, unknown>,
 ): Promise<VerifiedCredential> {
-  const token = credentials.accessToken;
-  if (typeof token !== 'string' || token.length === 0) {
-    throw new ActionError(
-      'Missing Google Calendar access token',
-      'auth_expired',
+  return verifyGoogleAccount(CALENDAR_SERVICE, credentials, async (token) => {
+    const primary = await googleGet<{ id?: string }>(
+      CALENDAR_SERVICE,
+      `${BASE_URL}/calendars/primary`,
+      token,
     );
-  }
-  const primary = await googleGet<{ id?: string }>(
-    SERVICE,
-    `${BASE_URL}/calendars/primary`,
-    token,
-  );
-  if (typeof primary.id !== 'string' || primary.id.length === 0) {
-    throw new ActionError(
-      'Google Calendar missed the primary calendar',
-      'fatal',
-    );
-  }
-  const info = await readTokenInfo(token);
-  return {
-    externalAccountId: primary.id,
-    displayName: primary.id,
-    scopes: info.scopes,
-    expiresAt: info.expiresAt,
-  };
-}
-
-export function refreshCalendar(
-  credential: AppCredential,
-): Promise<OAuthTokens> {
-  return refreshGoogleToken(credential, SERVICE);
+    return primary.id;
+  });
 }

@@ -7,18 +7,8 @@
  *   npm run try:calendar -- [calendar_id] --test # preview, no state change
  *   npm run try:calendar -- [calendar_id] --reset
  */
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { join } from 'node:path';
 import { newEvent } from '../src/apps/calendar/triggers/new-event.trigger';
-import type { KeyValueStore, RunContext } from '../src/workflow';
-
-const STATE_DIR = join(__dirname, '..', '.calendar-trigger-state');
+import { probeContext, probeState, runProbe } from './trigger-probe';
 
 function usage(message?: string): never {
   if (message) console.error(`${message}\n`);
@@ -38,40 +28,25 @@ async function main() {
   const args = process.argv.slice(2);
   const flags = new Set(args.filter((a) => a.startsWith('--')));
   const calendarId = args.find((a) => !a.startsWith('--')) ?? 'primary';
-  const stateFile = join(
-    STATE_DIR,
-    `${newEvent.key}-${encodeURIComponent(calendarId)}.json`,
+  const state = probeState(
+    '.calendar-trigger-state',
+    `${newEvent.key}-${encodeURIComponent(calendarId)}`,
   );
 
   if (flags.has('--reset')) {
-    rmSync(stateFile, { force: true });
+    state.reset();
     console.log(`Forgot saved state for calendar ${calendarId}.`);
     return;
   }
 
   const token = process.env.CALENDAR_TOKEN;
   if (!token) usage('CALENDAR_TOKEN is not set.');
-
-  const state: Record<string, unknown> = existsSync(stateFile)
-    ? JSON.parse(readFileSync(stateFile, 'utf8'))
-    : {};
-  const store: KeyValueStore = {
-    get: async <T>(key: string) => state[key] as T | undefined,
-    set: async (key, value) => void (state[key] = value),
-    delete: async (key) => void delete state[key],
-  };
-  const ctx: RunContext = {
-    inputs: { calendar_id: calendarId },
-    store,
-    credential: {
-      id: 'manual',
-      userId: 'manual',
-      appId: 'calendar',
-      displayName: 'manual test',
-      credentials: { accessToken: token },
-      status: 'active',
-    },
-  };
+  const ctx = probeContext(
+    'calendar',
+    token,
+    { calendar_id: calendarId },
+    state.store,
+  );
 
   if (flags.has('--calendars')) {
     const choices = await newEvent.inputFields[0].dynamicChoices!(ctx);
@@ -80,15 +55,11 @@ async function main() {
   }
 
   const preview = flags.has('--test');
-  const firstRun = !preview && Object.keys(state).length === 0;
+  const firstRun = !preview && Object.keys(state.values).length === 0;
   const events = preview
     ? await newEvent.test!(ctx)
     : await newEvent.poll!(ctx);
-
-  if (!preview) {
-    mkdirSync(STATE_DIR, { recursive: true });
-    writeFileSync(stateFile, JSON.stringify(state, null, 2));
-  }
+  if (!preview) state.save();
 
   if (firstRun) {
     console.log('First run: saved a starting point. Nothing fires yet.');
@@ -101,10 +72,4 @@ async function main() {
   for (const e of events) console.log(JSON.stringify(e.data, null, 2));
 }
 
-main().catch((err: { kind?: string; message?: string }) => {
-  console.error(`Error [${err.kind ?? 'unknown'}]: ${err.message}`);
-  if (err.kind === 'auth_expired') {
-    console.error('Your token is missing or expired: get a new one.');
-  }
-  process.exit(1);
-});
+runProbe(main, 'Your token is missing or expired: get a new one.');

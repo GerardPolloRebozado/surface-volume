@@ -1,15 +1,13 @@
-import { ActionError, type AppCredential } from '../../workflow';
+import { ActionError } from '../../workflow';
 import { calendarChoices } from './calendar.choices';
-import { refreshCalendar, verifyCalendar } from './calendar.client';
+import { verifyCalendar } from './calendar.client';
 import { json, makeCtx, scriptedFetch } from './calendar.testing-spec';
 
 describe('google calendar client', () => {
   const originalFetch = global.fetch;
-  const env = { ...process.env };
 
   afterEach(() => {
     global.fetch = originalFetch;
-    process.env = { ...env };
   });
 
   it('uses the primary calendar id as the account id', async () => {
@@ -43,29 +41,6 @@ describe('google calendar client', () => {
     );
 
     expect((err as ActionError).kind).toBe('auth_expired');
-  });
-
-  it('refreshes through the shared Google token endpoint', async () => {
-    process.env.GOOGLE_CLIENT_ID = 'client';
-    process.env.GOOGLE_CLIENT_SECRET = 'secret';
-    const { fetchMock, urls } = scriptedFetch([
-      json({ access_token: 'fresh', expires_in: 3600 }),
-    ]);
-    global.fetch = fetchMock as typeof fetch;
-    const credential: AppCredential = {
-      id: 'conn',
-      userId: 'user',
-      appId: 'calendar',
-      displayName: 'ada@example.com',
-      status: 'active',
-      credentials: { accessToken: 'old', refreshToken: 'refresh' },
-    };
-
-    const tokens = await refreshCalendar(credential);
-
-    expect(urls[0].href).toBe('https://oauth2.googleapis.com/token');
-    expect(tokens.accessToken).toBe('fresh');
-    expect(tokens.refreshToken).toBe('refresh');
   });
 
   it('lists primary first, then the other calendars by display name', async () => {

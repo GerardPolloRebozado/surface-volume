@@ -1,10 +1,11 @@
 import type { RunContext } from '../../workflow';
-import { MemoryStore, json } from '../gmail/gmail.testing-spec';
+import { json, MemoryStore } from '../apps.testing-spec';
+import { googleCtx } from '../google/google.testing-spec';
 import type { DriveFile } from './drive.client';
 
 /** Test doubles shared by the Drive trigger specs. */
 
-export { MemoryStore, json };
+export { json, MemoryStore };
 
 /** Fake Drive files.list: returns `files` in order, paged via `pageToken`. */
 export function fakeDrive(
@@ -48,16 +49,5 @@ export function makeCtx(
   store = new MemoryStore(),
   inputs: Record<string, unknown> = { folder_id: 'folder1' },
 ): RunContext {
-  return {
-    inputs,
-    store,
-    credential: {
-      id: 'c1',
-      userId: 'u1',
-      appId: 'drive',
-      displayName: 'me@example.com',
-      credentials: { accessToken: 'tok' },
-      status: 'active',
-    },
-  };
+  return googleCtx('drive', inputs, store);
 }
