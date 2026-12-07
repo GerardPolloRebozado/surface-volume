@@ -50,6 +50,13 @@ describe('app catalogue', () => {
     ]);
   });
 
+  it('finds the twitch webhook triggers', () => {
+    expect(Object.keys(findApp('twitch')?.triggers ?? {})).toEqual([
+      'stream_online',
+      'new_follower',
+    ]);
+  });
+
   it('returns undefined for unknown apps and keys', () => {
     expect(findApp('unknown')).toBeUndefined();
     expect(findTrigger('gmail', 'unknown')).toBeUndefined();

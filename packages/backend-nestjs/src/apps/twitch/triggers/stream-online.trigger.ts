@@ -1,6 +1,5 @@
 import {
   ActionError,
-  type IncomingWebhook,
   type RunContext,
   type TriggerEvent,
   type WebhookTrigger,
@@ -9,7 +8,8 @@ import {
   createEventSubSubscription,
   deleteEventSubSubscription,
   eventSubChallenge,
-  eventSubMessageType,
+  eventSubNotification,
+  eventSubText as text,
   helixAppGet,
   verifyEventSubSignature,
 } from '../twitch.eventsub';
@@ -85,10 +85,8 @@ export const streamOnline: WebhookTrigger = {
   handshake: eventSubChallenge,
 
   async parse(req) {
-    if (eventSubMessageType(req) !== 'notification') return [];
-    const event = notificationEvent(req);
-    if (!event) return [];
-    return [await toStreamEvent(event)];
+    const event = eventSubNotification<StreamOnlineEvent>(req);
+    return event ? [await toStreamEvent(event)] : [];
   },
 };
 
@@ -121,15 +119,6 @@ async function resolveBroadcasterId(ctx: RunContext): Promise<string> {
     throw new ActionError(`No Twitch channel named ${login}`, 'fatal');
   }
   return id;
-}
-
-function notificationEvent(
-  req: IncomingWebhook,
-): StreamOnlineEvent | undefined {
-  const event = (req.body as { event?: unknown } | null)?.event;
-  return event && typeof event === 'object'
-    ? (event as StreamOnlineEvent)
-    : undefined;
 }
 
 async function toStreamEvent(event: StreamOnlineEvent): Promise<TriggerEvent> {
@@ -165,8 +154,4 @@ async function channelInfo(broadcasterId: string): Promise<ChannelInfo> {
   } catch {
     return { title: '', game_name: '' };
   }
-}
-
-function text(value: unknown): string {
-  return typeof value === 'string' ? value : '';
 }

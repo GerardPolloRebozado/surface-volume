@@ -1,4 +1,5 @@
 import type { AppDefinition } from '../../workflow';
+import { newFollower } from './triggers/new-follower.trigger';
 import { streamOnline } from './triggers/stream-online.trigger';
 import {
   TWITCH_ACCOUNT_SCOPES,
@@ -39,6 +40,7 @@ export const twitchApp: AppDefinition = {
   verify: verifyTwitch,
   triggers: {
     [streamOnline.key]: streamOnline,
+    [newFollower.key]: newFollower,
   },
   actions: {},
 };

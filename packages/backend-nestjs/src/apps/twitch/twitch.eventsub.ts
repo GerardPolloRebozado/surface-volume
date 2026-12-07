@@ -66,6 +66,18 @@ export function verifyEventSubSignature(
   );
 }
 
+export function eventSubNotification<T extends object>(
+  req: IncomingWebhook,
+): Partial<T> | undefined {
+  if (eventSubMessageType(req) !== 'notification') return undefined;
+  const event = (req.body as { event?: unknown } | null)?.event;
+  return event && typeof event === 'object' ? (event as Partial<T>) : undefined;
+}
+
+export function eventSubText(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
 export function eventSubChallenge(
   req: IncomingWebhook,
 ): WebhookResponse | null {
