@@ -51,6 +51,31 @@ describe('scheduledFire', () => {
     );
   });
 
+  it('counts an on-time interval from the slot, without drifting', () => {
+    const every5 = interval.schedule(
+      { interval_minutes: 5 },
+      { timezone: 'UTC' },
+    );
+    const slot = '2026-12-07T16:19:33.091Z';
+    const fired = scheduledFire(
+      interval,
+      every5,
+      slot,
+      new Date('2026-12-07T16:19:33.050Z'),
+    );
+    expect(nextRunAt(every5, fired.nextAfter)).toEqual(
+      new Date('2026-12-07T16:24:33.091Z'),
+    );
+  });
+
+  it('does not repeat a cron slot when the job runs exactly on it', () => {
+    const due = '2026-12-07T09:00:00.000Z';
+    const fired = scheduledFire(daily, schedule, due, new Date(due));
+    expect(nextRunAt(schedule, fired.nextAfter)).toEqual(
+      new Date('2026-12-08T09:00:00.000Z'),
+    );
+  });
+
   it('counts an interval from when the job ran when it ran late', () => {
     const every30 = interval.schedule(
       { interval_minutes: 30 },
