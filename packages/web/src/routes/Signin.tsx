@@ -2,10 +2,11 @@ import { useState } from 'react'
 
 import { Icon } from '@/components/Icon'
 import { Page } from '@/components/Page'
-import { requestOidcAuthorization, type OidcProvider } from '@/lib/oidc'
+import type { OidcProvider } from '@/lib/oidc'
 
 interface SigninRouteProps {
   oidcLink?: string
+  loginError?: string
   providers: OidcProvider[]
 }
 
@@ -17,13 +18,11 @@ function errorMessage(body: unknown, fallback: string): string {
   return fallback
 }
 
-export function SigninRoute({ oidcLink, providers }: SigninRouteProps) {
+export function SigninRoute({ oidcLink, loginError, providers }: SigninRouteProps) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(loginError || null)
   const [busy, setBusy] = useState(false)
-  const [oidcError, setOidcError] = useState<string | null>(null)
-  const [oidcBusy, setOidcBusy] = useState<string | null>(null)
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
@@ -65,22 +64,6 @@ export function SigninRoute({ oidcLink, providers }: SigninRouteProps) {
       setError('Cannot reach the server. Is the backend running?')
     } finally {
       setBusy(false)
-    }
-  }
-
-  async function startOidc(provider: OidcProvider) {
-    setOidcBusy(provider.id)
-    setOidcError(null)
-    try {
-      const result = await requestOidcAuthorization(provider.id)
-      window.location.assign(result.url)
-    } catch (error) {
-      setOidcError(
-        error instanceof Error
-          ? error.message
-          : 'Could not start sign-in with this provider',
-      )
-      setOidcBusy(null)
     }
   }
 
@@ -155,12 +138,10 @@ export function SigninRoute({ oidcLink, providers }: SigninRouteProps) {
             <div className="text-[13px] font-semibold">Or continue with</div>
             <div className="mt-3 flex flex-col gap-2">
               {providers.map((provider) => (
-                <button
+                <a
                   key={provider.id}
-                  type="button"
+                  href={`/api/auth/oidc/start?provider=${encodeURIComponent(provider.id)}`}
                   className="btn btn-ghost w-full"
-                  disabled={oidcBusy !== null}
-                  onClick={() => void startOidc(provider)}
                 >
                   {provider.iconUrl ? (
                     <img
@@ -169,15 +150,10 @@ export function SigninRoute({ oidcLink, providers }: SigninRouteProps) {
                       className="h-5 w-5 shrink-0 rounded bg-white/95 p-0.5 object-contain"
                     />
                   ) : null}
-                  {oidcBusy === provider.id
-                    ? 'Redirecting…'
-                    : `Continue with ${provider.name}`}
-                </button>
+                  Continue with {provider.name}
+                </a>
               ))}
             </div>
-            {oidcError ? (
-              <div role="alert" className="mt-3 text-[12px] text-bad">{oidcError}</div>
-            ) : null}
           </div>
         ) : null}
       </Page>

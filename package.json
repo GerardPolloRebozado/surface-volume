@@ -11,6 +11,11 @@
     "build:web": "pnpm --filter surface-web run build",
     "build:backend": "pnpm --filter backend-nestjs run build",
     "test:backend": "pnpm --filter backend-nestjs run test",
+    "lint": "pnpm run lint:backend && pnpm run lint:web && pnpm run lint:runner",
+    "lint:backend": "pnpm --filter backend-nestjs run lint:check && pnpm --filter backend-nestjs exec prettier --check \"src/**/*.ts\" \"test/**/*.ts\"",
+    "lint:web": "pnpm --filter surface-web exec tsc --noEmit",
+    "lint:runner": "cd packages/runner-rs && cargo fmt --check && cargo clippy --all-targets -- -D warnings",
+    "lint:fix": "pnpm --filter backend-nestjs run lint && pnpm --filter backend-nestjs run format && cd packages/runner-rs && cargo fmt",
     "generate:api-client": "bash scripts/generate-api-client.sh",
     "dev:redis": "docker run -d --rm --name surface-redis -p 6379:6379 redis:7-alpine",
     "dev:runner": "cd packages/runner-rs && cargo run -- work"
