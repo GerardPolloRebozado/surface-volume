@@ -1,6 +1,6 @@
 # ADR 0007 - Store workflows as immutable JSONB versions, with UUID keys
 
-* Status: **Proposed**
+* Status: **Accepted**
 * Date: 2026-11-16
 * Deciders: the whole team
 * Refines: [ADR 0003](0003-postgresql-database.md)

@@ -6,6 +6,7 @@ import {
 import { findTrigger } from '../apps';
 import { ConnectionCryptoService } from '../connections/connection-crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { AccessPolicy } from '../admin/access-policy';
 import type { PlannerWindow } from '../workflow/planner';
 import { RunContextService } from '../workflow/run-context';
 import type {
@@ -15,7 +16,15 @@ import type {
 import { TriggersService } from '../triggers/triggers.service';
 import { withSpan } from '../telemetry/tracing';
 
-interface WebhookRequest {
+export interface WebhookTriggerRow {
+  id: string;
+  workflowId: string;
+  versionId: string;
+  connectionId: string | null;
+  inputs: unknown;
+}
+
+export interface WebhookRequest {
   method: string;
   headers: Record<string, string>;
   query: Record<string, string>;
@@ -26,6 +35,7 @@ interface WebhookRequest {
 @Injectable()
 export class HooksService {
   constructor(
+    private readonly access: AccessPolicy,
     private readonly prisma: PrismaService,
     private readonly contexts: RunContextService,
     private readonly triggers: TriggersService,
@@ -49,8 +59,15 @@ export class HooksService {
   ): Promise<{ status: number; body: unknown } | undefined> {
     const trigger = await this.prisma.workflowTrigger.findUnique({
       where: { webhookToken: token },
+      include: { workflow: { select: { userId: true } } },
     });
     if (!trigger || !trigger.enabled) throw new NotFoundException();
+    const block = await this.access.block({
+      userId: trigger.workflow.userId,
+      appId: trigger.appId,
+      connectionId: trigger.connectionId,
+    });
+    if (block) throw new NotFoundException();
 
     const definition = findTrigger(trigger.appId, trigger.triggerKey);
     if (!definition || definition.type !== 'webhook')
@@ -84,6 +101,15 @@ export class HooksService {
       throw new UnauthorizedException();
     }
 
+    await this.deliver(trigger, webhook, incoming);
+    return undefined;
+  }
+
+  async deliver(
+    trigger: WebhookTriggerRow,
+    webhook: WebhookTrigger,
+    incoming: IncomingWebhook,
+  ): Promise<number> {
     const context = await this.contexts.build({
       workflowId: trigger.workflowId,
       nodeId: 'trigger',
@@ -92,15 +118,14 @@ export class HooksService {
     });
 
     const events = await webhook.parse(incoming, context);
+    if (events.length === 0) return 0;
     const version = await this.prisma.workflowVersion.findUniqueOrThrow({
       where: { id: trigger.versionId },
     });
-    await this.triggers.ingestEvents(
+    return this.triggers.ingestEvents(
       trigger,
       events,
       version.definition as unknown as PlannerWindow,
     );
-
-    return undefined;
   }
 }

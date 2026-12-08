@@ -36,6 +36,10 @@ export const onRequest = defineMiddleware((context, next) =>
         return context.redirect('/signin')
       }
 
+      if (pathname.startsWith('/admin') && context.locals.user?.role !== 'admin') {
+        return context.redirect('/workflows')
+      }
+
       return next()
     },
   ),

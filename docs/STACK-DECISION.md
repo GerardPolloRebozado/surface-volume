@@ -12,6 +12,7 @@
 | Database | **PostgreSQL** (JSONB for workflow configs) | spikes 2 & 3 | [ADR 0003](adr/0003-postgresql-database.md) |
 | Contingency | MongoDB - **not adopted**, deferred with explicit triggers | spike 5 matrix | [ADR 0004](adr/0004-mongodb-workflow-json-future.md) |
 | Hosting | **GHCR** for images; **Google Cloud** (Cloud Run, Cloud SQL, Memorystore) only while `DEPLOY=true` | team decision, no spike | [ADR 0016](adr/0016-google-cloud.md), [ADR 0017](adr/0017-release-and-local-cluster.md) |
+| Local runtime | **Docker Compose** (datastores, app, observability) | shipped dev/deployment path | [ADR 0018](adr/0018-compose-deployment.md), superseding [ADR 0005](adr/0005-azure-terraform.md) |
 
 ## How the decision was made
 

@@ -1,5 +1,13 @@
 export type {
   Account,
+  AdminApp,
+  AdminAuditEntry,
+  AdminUser,
+  AdminUserInspection,
+  AdminUserPage,
+  AdminUserRow,
+  AdminUserRole,
+  AdminUserStatus,
   ActionNode,
   AppCatalogueEntry,
   BranchNode,

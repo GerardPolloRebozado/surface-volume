@@ -18,6 +18,18 @@ The spikes compared **Kotlin Multiplatform (KMP + Compose)**, **Rust + Dioxus** 
 
 Use **Kotlin Multiplatform** with **Compose Multiplatform**, targeting Android and web (Wasm). Shared code (UI, state, networking, JSON serialization) lives in a `shared/` module and platform-specific code stays tiny (entry points, backend URL via `expect`/`actual`).
 
+### Alternatives rejected
+
+* **React Native with Expo** — a good fit for a JS-heavy team, but it would put a
+  JavaScript VM on mobile and need a second decoder for the shared contract
+  fixtures. For this four-person team that doubles the contract work, not the UI.
+* **Rust + Dioxus** — strong on the server side (see ADR 0001), but at spike time
+  it had no credible mobile target and would leave Android to a separate native
+  app, defeating the one-codebase requirement.
+* **Kotlin Android app plus React web app** — both are mature choices on their
+  own. Here they would mean two screens per feature, two API clients and two
+  accessibility audits with M=4; that is the cost we are avoiding.
+
 ## Consequences
 
 ### Positive
