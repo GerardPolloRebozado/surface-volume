@@ -11,7 +11,9 @@ function indicatorContext() {
           return { hook_runner: { status: 'down' } };
         }
       },
-      withTimeout: function () { return this; },
+      withTimeout: function () {
+        return this;
+      },
     }),
   };
 }
