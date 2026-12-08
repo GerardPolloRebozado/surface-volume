@@ -44,7 +44,9 @@ const subject = {
 
 describe('AccessPolicy', () => {
   it('allows an active user with an enabled app and connection', async () => {
-    await expect(policy({ userStatus: 'active' }).block(subject)).resolves.toBeNull();
+    await expect(
+      policy({ userStatus: 'active' }).block(subject),
+    ).resolves.toBeNull();
   });
 
   it('blocks a suspended user first', async () => {

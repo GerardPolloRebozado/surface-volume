@@ -31,12 +31,18 @@ export class AdminUserPageDto {
 }
 
 export class SuspendUserDto {
-  @ApiProperty({ maxLength: 500, description: 'Shown to the user and sent to them by email' })
+  @ApiProperty({
+    maxLength: 500,
+    description: 'Shown to the user and sent to them by email',
+  })
   reason: string;
 }
 
 export class AdminSuspensionDto extends AdminUserDto {
-  @ApiProperty({ description: 'False when the account was suspended but the email could not be sent' })
+  @ApiProperty({
+    description:
+      'False when the account was suspended but the email could not be sent',
+  })
   notified: boolean;
 }
 

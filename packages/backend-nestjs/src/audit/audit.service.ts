@@ -59,7 +59,10 @@ export class AuditService {
     }));
   }
 
-  record(entry: AuditEntry, writer: AuditWriter = this.prisma): Promise<unknown> {
+  record(
+    entry: AuditEntry,
+    writer: AuditWriter = this.prisma,
+  ): Promise<unknown> {
     return writer.auditLog.create({
       data: {
         actorId: entry.actorId,

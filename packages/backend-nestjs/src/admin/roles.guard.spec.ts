@@ -28,9 +28,9 @@ describe('RolesGuard', () => {
   const guard = new RolesGuard(reflector);
 
   it('refuses a normal user', () => {
-    expect(() => guard.canActivate(contextFor({ role: UserRole.user }))).toThrow(
-      ForbiddenException,
-    );
+    expect(() =>
+      guard.canActivate(contextFor({ role: UserRole.user })),
+    ).toThrow(ForbiddenException);
   });
 
   it('refuses a request without a user', () => {

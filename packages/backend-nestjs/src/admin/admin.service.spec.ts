@@ -59,20 +59,24 @@ function makePrisma(overrides: {
       }),
       update: tx.connection.update,
     },
-    $transaction: jest.fn(async (fn: (client: typeof tx) => unknown) =>
-      fn(tx),
-    ),
+    $transaction: jest.fn(async (fn: (client: typeof tx) => unknown) => fn(tx)),
     tx,
   };
   return prisma;
 }
 
-const audit = { record: jest.fn().mockResolvedValue({}) } as unknown as AuditService;
+const audit = {
+  record: jest.fn().mockResolvedValue({}),
+} as unknown as AuditService;
 
 const mailer = { send: jest.fn().mockResolvedValue({}) };
 
 function service(prisma: ReturnType<typeof makePrisma>): AdminService {
-  return new AdminService(prisma as unknown as PrismaService, audit, mailer as never);
+  return new AdminService(
+    prisma as unknown as PrismaService,
+    audit,
+    mailer as never,
+  );
 }
 
 const activeUser = {
@@ -135,9 +139,9 @@ describe('AdminService', () => {
       adminsElsewhere: 0,
     });
 
-    await expect(service(prisma).suspendUser(actor, 'user-1', 'Spam in workflows')).rejects.toThrow(
-      ConflictException,
-    );
+    await expect(
+      service(prisma).suspendUser(actor, 'user-1', 'Spam in workflows'),
+    ).rejects.toThrow(ConflictException);
     expect(prisma.tx.user.update).not.toHaveBeenCalled();
     expect(audit.record).not.toHaveBeenCalled();
   });
@@ -169,9 +173,9 @@ describe('AdminService', () => {
 
   it('rejects an unknown user', async () => {
     const prisma = makePrisma({});
-    await expect(service(prisma).suspendUser(actor, 'missing', 'Spam in workflows')).rejects.toThrow(
-      NotFoundException,
-    );
+    await expect(
+      service(prisma).suspendUser(actor, 'missing', 'Spam in workflows'),
+    ).rejects.toThrow(NotFoundException);
   });
 
   it('rejects disabling an app that is not in the catalogue', async () => {
@@ -186,7 +190,10 @@ describe('AdminService', () => {
     await service(prisma).setAppDisabled(actor, 'mastodon', true);
     expect(prisma.tx.disabledApp.upsert).toHaveBeenCalled();
     expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'admin.app.disable', targetId: 'mastodon' }),
+      expect.objectContaining({
+        action: 'admin.app.disable',
+        targetId: 'mastodon',
+      }),
       prisma.tx,
     );
   });
@@ -196,15 +203,23 @@ describe('AdminService self-action guards', () => {
   beforeEach(() => jest.clearAllMocks());
 
   it('refuses to suspend the administrator own account', async () => {
-    const prisma = makePrisma({ users: { target: { ...activeUser, role: UserRole.admin } } });
-    await expect(service(prisma).suspendUser({ id: 'user-1' }, 'user-1', 'Spam in workflows')).rejects.toThrow(
-      ConflictException,
-    );
+    const prisma = makePrisma({
+      users: { target: { ...activeUser, role: UserRole.admin } },
+    });
+    await expect(
+      service(prisma).suspendUser(
+        { id: 'user-1' },
+        'user-1',
+        'Spam in workflows',
+      ),
+    ).rejects.toThrow(ConflictException);
     expect(prisma.tx.user.update).not.toHaveBeenCalled();
   });
 
   it('refuses to remove the administrator own admin role', async () => {
-    const prisma = makePrisma({ users: { target: { ...activeUser, role: UserRole.admin } } });
+    const prisma = makePrisma({
+      users: { target: { ...activeUser, role: UserRole.admin } },
+    });
     await expect(
       service(prisma).setUserRole({ id: 'user-1' }, 'user-1', UserRole.user),
     ).rejects.toThrow(ConflictException);
@@ -217,7 +232,9 @@ describe('AdminService.listUsers', () => {
     const count = jest.fn().mockResolvedValue(total);
     const prisma = {
       user: { findMany, count },
-      $transaction: jest.fn((operations: Promise<unknown>[]) => Promise.all(operations)),
+      $transaction: jest.fn((operations: Promise<unknown>[]) =>
+        Promise.all(operations),
+      ),
     };
     return { prisma, findMany, count };
   }
@@ -229,7 +246,9 @@ describe('AdminService.listUsers', () => {
   it('defaults to 25 rows from the start and counts the matches', async () => {
     const { prisma, findMany, count } = listPrisma(3);
     const page = await listService(prisma).listUsers({});
-    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 0, take: 25 }));
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ skip: 0, take: 25 }),
+    );
     expect(count).toHaveBeenCalled();
     expect(page).toEqual({ items: [], total: 3, limit: 25, offset: 0 });
   });
@@ -256,10 +275,18 @@ describe('AdminService.listUsers', () => {
 
   it('rejects an unknown status or role, and out-of-range paging', async () => {
     const svc = listService(listPrisma().prisma);
-    await expect(svc.listUsers({ status: 'deleted-ish' })).rejects.toThrow(BadRequestException);
-    await expect(svc.listUsers({ role: 'owner' })).rejects.toThrow(BadRequestException);
-    await expect(svc.listUsers({ limit: '500' })).rejects.toThrow(BadRequestException);
-    await expect(svc.listUsers({ offset: '-1' })).rejects.toThrow(BadRequestException);
+    await expect(svc.listUsers({ status: 'deleted-ish' })).rejects.toThrow(
+      BadRequestException,
+    );
+    await expect(svc.listUsers({ role: 'owner' })).rejects.toThrow(
+      BadRequestException,
+    );
+    await expect(svc.listUsers({ limit: '500' })).rejects.toThrow(
+      BadRequestException,
+    );
+    await expect(svc.listUsers({ offset: '-1' })).rejects.toThrow(
+      BadRequestException,
+    );
   });
 
   it('maps verification and counts into each row and never returns the password hash', async () => {
@@ -306,7 +333,11 @@ describe('AdminService user responses', () => {
       createdAt: new Date(0),
     });
 
-    const result = await service(prisma).suspendUser(actor, 'user-1', 'Spam in workflows');
+    const result = await service(prisma).suspendUser(
+      actor,
+      'user-1',
+      'Spam in workflows',
+    );
 
     expect(result).toEqual({
       id: 'user-1',
@@ -326,12 +357,12 @@ describe('AdminService suspension reason and notice', () => {
 
   it('requires a non-empty reason', async () => {
     const prisma = makePrisma({ users: { target: activeUser } });
-    await expect(service(prisma).suspendUser(actor, 'user-1', '   ')).rejects.toThrow(
-      BadRequestException,
-    );
-    await expect(service(prisma).suspendUser(actor, 'user-1', undefined)).rejects.toThrow(
-      BadRequestException,
-    );
+    await expect(
+      service(prisma).suspendUser(actor, 'user-1', '   '),
+    ).rejects.toThrow(BadRequestException);
+    await expect(
+      service(prisma).suspendUser(actor, 'user-1', undefined),
+    ).rejects.toThrow(BadRequestException);
     expect(prisma.tx.user.update).not.toHaveBeenCalled();
   });
 
@@ -344,10 +375,17 @@ describe('AdminService suspension reason and notice', () => {
 
   it('emails the user the reason and reports the notice as sent', async () => {
     const prisma = makePrisma({ users: { target: activeUser } });
-    const result = await service(prisma).suspendUser(actor, 'user-1', '  Spam in workflows  ');
+    const result = await service(prisma).suspendUser(
+      actor,
+      'user-1',
+      '  Spam in workflows  ',
+    );
     expect(mailer.send).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ to: 'user@example.com', data: { reason: 'Spam in workflows' } }),
+      expect.objectContaining({
+        to: 'user@example.com',
+        data: { reason: 'Spam in workflows' },
+      }),
     );
     expect(result.notified).toBe(true);
   });
@@ -355,7 +393,11 @@ describe('AdminService suspension reason and notice', () => {
   it('keeps the suspension when the email cannot be delivered', async () => {
     const prisma = makePrisma({ users: { target: activeUser } });
     mailer.send.mockRejectedValueOnce(new Error('smtp down'));
-    const result = await service(prisma).suspendUser(actor, 'user-1', 'Spam in workflows');
+    const result = await service(prisma).suspendUser(
+      actor,
+      'user-1',
+      'Spam in workflows',
+    );
     expect(prisma.tx.user.update).toHaveBeenCalled();
     expect(audit.record).toHaveBeenCalled();
     expect(result.notified).toBe(false);
@@ -368,7 +410,11 @@ describe('AdminService suspension reason and notice', () => {
     await service(prisma).reactivateUser(actor, 'user-1');
     expect(prisma.tx.user.update).toHaveBeenCalledWith({
       where: { id: 'user-1' },
-      data: { status: UserStatus.active, suspensionReason: null, suspendedAt: null },
+      data: {
+        status: UserStatus.active,
+        suspensionReason: null,
+        suspendedAt: null,
+      },
     });
   });
 });

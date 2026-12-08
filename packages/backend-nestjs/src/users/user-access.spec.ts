@@ -17,6 +17,8 @@ describe('suspensionMessage', () => {
   });
 
   it('falls back to a plain message when no reason is stored', () => {
-    expect(suspensionMessage({ suspensionReason: null })).toBe('This account is suspended.');
+    expect(suspensionMessage({ suspensionReason: null })).toBe(
+      'This account is suspended.',
+    );
   });
 });

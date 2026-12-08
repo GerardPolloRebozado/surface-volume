@@ -388,7 +388,9 @@ export class OidcService {
   ): Promise<OidcLoginSuccess> {
     if (user.status !== 'active') {
       throw new OidcUnauthorizedError(
-        user.status === 'suspended' ? suspensionMessage(user) : 'This account cannot sign in',
+        user.status === 'suspended'
+          ? suspensionMessage(user)
+          : 'This account cannot sign in',
       );
     }
     const tokens = await this.tokens.generateTokens(user);

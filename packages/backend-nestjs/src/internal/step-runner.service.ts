@@ -120,7 +120,12 @@ export class StepRunnerService {
     if (block) {
       return this.finish(
         prepared,
-        { status: 'failed', outputs: {}, errorKind: 'fatal', errorMessage: block.message },
+        {
+          status: 'failed',
+          outputs: {},
+          errorKind: 'fatal',
+          errorMessage: block.message,
+        },
         attempt,
       );
     }

@@ -19,13 +19,17 @@ const claims = { sub: 'user-1', scope: 'access' } as never;
 
 describe('JwtAuth.validate', () => {
   it('accepts an active user', async () => {
-    await expect(makeProvider({ status: 'active' }).validate(claims)).resolves.toEqual({
+    await expect(
+      makeProvider({ status: 'active' }).validate(claims),
+    ).resolves.toEqual({
       status: 'active',
     });
   });
 
   it('rejects a suspended user even with a valid access token', async () => {
-    await expect(makeProvider({ status: 'suspended' }).validate(claims)).resolves.toBeNull();
+    await expect(
+      makeProvider({ status: 'suspended' }).validate(claims),
+    ).resolves.toBeNull();
   });
 
   it('rejects a token whose user no longer exists', async () => {
@@ -34,7 +38,10 @@ describe('JwtAuth.validate', () => {
 
   it('rejects a refresh-scoped token', async () => {
     await expect(
-      makeProvider({ status: 'active' }).validate({ sub: 'user-1', scope: 'refresh' } as never),
+      makeProvider({ status: 'active' }).validate({
+        sub: 'user-1',
+        scope: 'refresh',
+      } as never),
     ).resolves.toBeNull();
   });
 });

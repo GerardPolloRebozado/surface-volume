@@ -150,7 +150,9 @@ export function suspensionReason(raw: unknown): string {
     throw new BadRequestException('A reason is required to suspend an account');
   }
   if (text.length > MAX_REASON_LENGTH) {
-    throw new BadRequestException(`The reason must be at most ${MAX_REASON_LENGTH} characters`);
+    throw new BadRequestException(
+      `The reason must be at most ${MAX_REASON_LENGTH} characters`,
+    );
   }
   return text;
 }
@@ -165,7 +167,9 @@ function parseBounded(
   if (raw === undefined || raw === '') return fallback;
   const value = Number(raw);
   if (!Number.isInteger(value) || value < min || value > max) {
-    throw new BadRequestException(`${name} must be an integer from ${min} to ${max}`);
+    throw new BadRequestException(
+      `${name} must be an integer from ${min} to ${max}`,
+    );
   }
   return value;
 }
@@ -328,7 +332,10 @@ export class AdminService implements OnModuleInit {
     return { ...toAdminUser(updated), notified };
   }
 
-  private async notifySuspension(email: string, reason: string): Promise<boolean> {
+  private async notifySuspension(
+    email: string,
+    reason: string,
+  ): Promise<boolean> {
     try {
       await this.mailer.send(SuspensionMail, { to: email, data: { reason } });
       return true;
@@ -340,7 +347,10 @@ export class AdminService implements OnModuleInit {
     }
   }
 
-  async reactivateUser(actor: AdminActor, targetId: string): Promise<AdminUserProfile> {
+  async reactivateUser(
+    actor: AdminActor,
+    targetId: string,
+  ): Promise<AdminUserProfile> {
     const target = await this.findUserOrThrow(targetId);
     if (target.status !== UserStatus.suspended) {
       return toAdminUser(target);
@@ -348,7 +358,11 @@ export class AdminService implements OnModuleInit {
     return this.prisma.$transaction(async (tx) => {
       const updated = await tx.user.update({
         where: { id: target.id },
-        data: { status: UserStatus.active, suspensionReason: null, suspendedAt: null },
+        data: {
+          status: UserStatus.active,
+          suspensionReason: null,
+          suspendedAt: null,
+        },
       });
       const resumed = await tx.workflowTrigger.updateMany({
         where: { pausedBySuspension: true, workflow: { userId: target.id } },
@@ -383,7 +397,9 @@ export class AdminService implements OnModuleInit {
   ): Promise<AdminUserProfile> {
     const target = await this.findUserOrThrow(targetId);
     if (target.id === actor.id && role === UserRole.user) {
-      throw new ConflictException('You cannot remove your own administrator role');
+      throw new ConflictException(
+        'You cannot remove your own administrator role',
+      );
     }
     if (target.role === role) {
       return toAdminUser(target);
@@ -401,7 +417,9 @@ export class AdminService implements OnModuleInit {
           actorId: actor.id,
           actorType: ActorType.admin,
           action:
-            role === UserRole.admin ? 'admin.user.promote' : 'admin.user.demote',
+            role === UserRole.admin
+              ? 'admin.user.promote'
+              : 'admin.user.demote',
           targetType: 'user',
           targetId: target.id,
           metadata: { previousRole: target.role, newRole: role },
@@ -482,10 +500,20 @@ export class AdminService implements OnModuleInit {
   }
 
   async listUsers(query: UserListQuery): Promise<AdminUserPage> {
-    const limit = parseBounded(query.limit, DEFAULT_USER_PAGE, 1, MAX_USER_PAGE, 'limit');
+    const limit = parseBounded(
+      query.limit,
+      DEFAULT_USER_PAGE,
+      1,
+      MAX_USER_PAGE,
+      'limit',
+    );
     const offset = parseBounded(query.offset, 0, 0, MAX_OFFSET, 'offset');
     const where: Prisma.UserWhereInput = {
-      AND: [searchWhere(query.q), statusWhere(query.status), roleWhere(query.role)],
+      AND: [
+        searchWhere(query.q),
+        statusWhere(query.status),
+        roleWhere(query.role),
+      ],
     };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.user.findMany({
@@ -524,13 +552,19 @@ export class AdminService implements OnModuleInit {
     };
   }
 
-  async inspectUser(actor: AdminActor, targetId: string): Promise<UserInspection> {
+  async inspectUser(
+    actor: AdminActor,
+    targetId: string,
+  ): Promise<UserInspection> {
     const target = await this.findUserOrThrow(targetId);
     const [workflows, connections, runs] = await Promise.all([
       this.prisma.workflow.findMany({
         where: { userId: target.id },
         orderBy: { updatedAt: 'desc' },
-        include: { activeVersion: { select: { definition: true } }, trigger: true },
+        include: {
+          activeVersion: { select: { definition: true } },
+          trigger: true,
+        },
       }),
       this.prisma.connection.findMany({
         where: { userId: target.id },
@@ -647,4 +681,3 @@ export class AdminService implements OnModuleInit {
     }
   }
 }
-

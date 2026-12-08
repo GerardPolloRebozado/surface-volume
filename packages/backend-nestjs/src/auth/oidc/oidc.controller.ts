@@ -119,7 +119,10 @@ export class OidcController {
       result = await this.complete(query.code, query.state);
     } catch (error) {
       if (error instanceof HttpException) {
-        res.redirect(303, `${WEB_URL}/signin?error=${encodeURIComponent(error.message)}`);
+        res.redirect(
+          303,
+          `${WEB_URL}/signin?error=${encodeURIComponent(error.message)}`,
+        );
         return;
       }
       throw error;

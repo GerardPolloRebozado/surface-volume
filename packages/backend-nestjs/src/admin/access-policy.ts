@@ -2,9 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 export type AccessBlockCode =
-  | 'user_suspended'
-  | 'app_disabled'
-  | 'connection_disabled';
+  'user_suspended' | 'app_disabled' | 'connection_disabled';
 
 export interface AccessBlock {
   code: AccessBlockCode;

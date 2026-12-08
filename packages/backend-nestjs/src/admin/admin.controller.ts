@@ -56,10 +56,18 @@ export class AdminController {
 
   @Get('users')
   @ApiOperation({ summary: 'Search and page users (administrator)' })
-  @ApiQuery({ name: 'q', required: false, description: 'Email or username contains' })
+  @ApiQuery({
+    name: 'q',
+    required: false,
+    description: 'Email or username contains',
+  })
   @ApiQuery({ name: 'status', required: false, enum: UserStatus })
   @ApiQuery({ name: 'role', required: false, enum: UserRole })
-  @ApiQuery({ name: 'limit', required: false, description: '1-100, default 25' })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: '1-100, default 25',
+  })
   @ApiQuery({ name: 'offset', required: false, description: 'Default 0' })
   @ApiOkResponse({ type: AdminUserPageDto })
   listUsers(@Query() query: UserListQuery): Promise<AdminUserPage> {
@@ -81,7 +89,8 @@ export class AdminController {
   @Post('users/:id/suspend')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Suspend a user with a reason: blocks sign-in, pauses triggers, emails the user',
+    summary:
+      'Suspend a user with a reason: blocks sign-in, pauses triggers, emails the user',
   })
   @ApiOkResponse({ type: AdminSuspensionDto })
   suspend(
@@ -94,7 +103,9 @@ export class AdminController {
 
   @Post('users/:id/reactivate')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Reactivate a suspended user and resume their paused triggers' })
+  @ApiOperation({
+    summary: 'Reactivate a suspended user and resume their paused triggers',
+  })
   reactivate(
     @CurrentUser() actor: { id: string },
     @Param('id', ParseUUIDPipe) id: string,
@@ -114,7 +125,9 @@ export class AdminController {
   }
 
   @Get('apps')
-  @ApiOperation({ summary: 'List catalogue apps with their administrative disable state' })
+  @ApiOperation({
+    summary: 'List catalogue apps with their administrative disable state',
+  })
   async listApps(): Promise<AdminAppDto[]> {
     const disabled = await this.prisma.disabledApp.findMany({
       select: { appId: true },
@@ -148,7 +161,10 @@ export class AdminController {
 
   @Post('connections/:id/disable')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Disable one user connection; only an administrator can re-enable it' })
+  @ApiOperation({
+    summary:
+      'Disable one user connection; only an administrator can re-enable it',
+  })
   disableConnection(
     @CurrentUser() actor: { id: string },
     @Param('id', ParseUUIDPipe) id: string,
@@ -158,7 +174,9 @@ export class AdminController {
 
   @Post('connections/:id/enable')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Re-enable an administratively disabled connection' })
+  @ApiOperation({
+    summary: 'Re-enable an administratively disabled connection',
+  })
   enableConnection(
     @CurrentUser() actor: { id: string },
     @Param('id', ParseUUIDPipe) id: string,
@@ -167,7 +185,9 @@ export class AdminController {
   }
 
   @Get('audit')
-  @ApiOperation({ summary: 'Read the audit log, newest first, cursor-paginated' })
+  @ApiOperation({
+    summary: 'Read the audit log, newest first, cursor-paginated',
+  })
   @ApiOkResponse({ type: [AuditEntryDto] })
   listAudit(@Query() query: AuditQueryDto): Promise<AuditRow[]> {
     return this.audit.list({
