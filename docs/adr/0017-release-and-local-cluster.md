@@ -16,7 +16,7 @@ One GitHub Actions variable, `DEPLOY`, chooses whether Terraform creates the pai
 - `DEPLOY=true` runs `terraform apply -var=enabled=true`. Cloud Run, Cloud SQL, Memorystore and the VPC connector are created or updated. Images are GHCR tags. The job curls `/health` and the web `/api/health`. Both must report the commit and version baked into that image. If they do not, the job sends Cloud Run traffic back to the previous revisions and fails.
 - `DEPLOY=false` runs the same apply with `enabled=false`. Those resources are destroyed. The demo database goes with them. The Terraform state bucket is not destroyed, so the next `true` can apply again.
 - The default in Terraform is `enabled=false`. A laptop apply does not create the stack.
-- Pushing `vX.Y.Z` makes MAGIC ACTION build the images once, tag them with that version, and open a GitHub Release whose notes list the images, the changelog since the previous `v*` tag, and the debug Android APK.
+- A merge to `main` is the production release. MAGIC ACTION tags images `production`, `latest`, and the short SHA, moves the git tag `production`, and updates the GitHub Release named `production` with the changelog since the previous production tag and the debug APK. A merge to `dev` is the pre-production channel (`dev` image tag and git tag only).
 - Kubernetes lives in `k8s/` and runs on a local kind cluster. It pulls the same GHCR tags. It is not created by the Google Cloud apply.
 
 ## Consequences

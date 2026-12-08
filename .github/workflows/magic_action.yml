@@ -4,13 +4,12 @@ on:
   pull_request:
   push:
     branches: [dev, main]
-    tags: ['v*']
   schedule:
     - cron: '0 6 * * 1'
   workflow_dispatch:
     inputs:
       version:
-        description: Extra image tag (for example v0.0.1-test)
+        description: Extra image tag. Channels are only dev and production.
         required: false
         type: string
 
@@ -193,9 +192,7 @@ jobs:
           set -eu
           short="${GITHUB_SHA::7}"
           echo "sha=${short}" >> "$GITHUB_OUTPUT"
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-          elif [ -n "${{ inputs.version }}" ]; then
+          if [ -n "${{ inputs.version }}" ]; then
             echo "version=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
           else
             echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
@@ -216,11 +213,10 @@ jobs:
             latest=false
           tags: |
             type=raw,value=dev,enable=${{ github.ref == 'refs/heads/dev' }}
-            type=raw,value=production,enable=${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
+            type=raw,value=production,enable=${{ github.ref == 'refs/heads/main' }}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
             type=raw,value=pr-${{ github.event.pull_request.number }},enable=${{ github.event_name == 'pull_request' }}
             type=sha,format=short
-            type=ref,event=tag
             type=raw,value=${{ inputs.version }},enable=${{ github.event_name == 'workflow_dispatch' && inputs.version != '' }}
 
       - uses: docker/setup-qemu-action@v3
@@ -245,7 +241,7 @@ jobs:
   git-channel-tag:
     name: Move channel git tag
     needs: images
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -254,13 +250,8 @@ jobs:
 
       - name: Move channel git tag
         run: |
-          if [ "${GITHUB_REF}" = "refs/heads/dev" ]; then
-            tag=dev
-          else
-            tag=production
-          fi
-          git tag -f "$tag" "$GITHUB_SHA"
-          git push -f origin "refs/tags/$tag"
+          git tag -f dev "$GITHUB_SHA"
+          git push -f origin refs/tags/dev
 
   kotlin:
     name: Kotlin client - lint, test, build
@@ -295,37 +286,41 @@ jobs:
           retention-days: 7
 
   github-release:
-    name: GitHub Release
+    name: Production release
     needs: [images, kotlin]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
-      - name: Write release notes
+      - name: Changelog, production tag, release notes
         run: |
           set -eu
-          tag="${GITHUB_REF_NAME}"
-          prev=$(git tag -l 'v*' --sort=-v:refname | grep -vx "$tag" | head -1 || true)
+          git fetch origin tag production || true
+          prev=$(git rev-parse production^{commit} 2>/dev/null || true)
+          short="${GITHUB_SHA::7}"
           owner=$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
           {
             echo "## Images"
             echo
             for name in backend web runner; do
-              echo "- \`ghcr.io/${owner}/${name}:${tag}\`"
+              echo "- \`ghcr.io/${owner}/${name}:production\`"
+              echo "- \`ghcr.io/${owner}/${name}:${short}\`"
             done
             echo
             echo "## Changes"
             echo
-            if [ -n "$prev" ]; then
+            if [ -n "$prev" ] && [ "$prev" != "$GITHUB_SHA" ]; then
               git log --pretty=format:'- %s' "${prev}..HEAD"
             else
               git log --pretty=format:'- %s' -n 50 HEAD
             fi
             echo
           } > release-notes.md
+          git tag -f production "$GITHUB_SHA"
+          git push -f origin refs/tags/production
 
       - uses: actions/download-artifact@v4
         with:
@@ -334,8 +329,8 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: ${{ github.ref_name }}
+          tag_name: production
+          name: production
           body_path: release-notes.md
           files: apk/**/*.apk
           fail_on_unmatched_files: true

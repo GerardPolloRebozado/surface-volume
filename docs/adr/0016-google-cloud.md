@@ -19,7 +19,7 @@ Publish container images to **GitHub Container Registry**. Host the running stac
 
 What exists now:
 
-- **GHCR** receives `backend`, `web`, and `runner` from [`.github/workflows/magic_action.yml`](../../.github/workflows/magic_action.yml). The OpenAPI job in that workflow generates the clients; the image job reuses that artifact. A merge to `dev` tags `dev`. A merge to `main` tags `production` and `latest`. A GitHub Release also tags the version name. The matching git tags `dev` and `production` are moved to that commit. Authentication is `GITHUB_TOKEN` (`packages: write`).
+- **GHCR** receives `backend`, `web`, and `runner` from [`.github/workflows/magic_action.yml`](../../.github/workflows/magic_action.yml). The OpenAPI job in that workflow generates the clients; the image job reuses that artifact. A merge to `dev` tags `dev` (pre-production). A merge to `main` tags `production` and `latest` and updates the GitHub Release named `production`. The matching git tags `dev` and `production` are moved to that commit. Authentication is `GITHUB_TOKEN` (`packages: write`).
 
 What replaces the Azure resources when we deploy, still not built:
 

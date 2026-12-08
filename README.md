@@ -428,14 +428,13 @@ decrypted.
 
 ## Release images
 
-**MAGIC ACTION** generates the API clients, then builds `backend`, `web`, and `runner`. A pull request only builds. A push to `dev` or `main`, a push of a `v*` tag, or **Run workflow** publishes to GitHub Container Registry. The web image uses the client from the OpenAPI job in the same workflow. Pushing `vX.Y.Z` also opens the GitHub Release (changelog, image names, debug APK). Do not create that Release by hand.
+**MAGIC ACTION** generates the API clients, then builds `backend`, `web`, and `runner`. A pull request only builds. A push to `dev` or `main`, or **Run workflow**, publishes to GitHub Container Registry. `dev` is the pre-production channel. `main` is production. There is no version-number tag.
 
 | Event | Docker tags | Git tag |
 |---|---|---|
 | Push to `dev` | `dev`, short SHA | `dev` (moved) |
-| Push to `main` | `production`, `latest`, short SHA | `production` (moved) |
-| Push `vX.Y.Z` | version, `production`, `latest`, short SHA | the version tag you pushed |
-| Manual run | the version you type (optional), short SHA | none |
+| Push to `main` | `production`, `latest`, short SHA | `production` (moved), plus a GitHub Release named `production` (changelog and debug APK) |
+| Manual run | the extra tag you type (optional), short SHA | none |
 
 `GET /health` and the web `GET /api/health` return `commit` (short SHA) and `version` from the image. The runner logs the same pair.
 
@@ -450,7 +449,7 @@ ghcr.io/gerardpollorebozado/surface-volume/runner
 ```bash
 docker network create surface-net
 docker compose -f deploy/datastores/docker-compose.yml up -d
-GHCR_TAG=v0.0.1-test docker compose \
+GHCR_TAG=dev docker compose \
   -f deploy/app/docker-compose.yml \
   -f deploy/app/docker-compose.ghcr.yml \
   up -d --no-build
@@ -469,7 +468,7 @@ One-time, outside the destroy switch: a service account key in GitHub secret `GC
 Set the Actions variable `DEPLOY` to `true` or `false`, then:
 
 ```bash
-gh workflow run deploy.yml --repo GerardPolloRebozado/surface-volume -f image_tag=v0.1.0
+gh workflow run deploy.yml --repo GerardPolloRebozado/surface-volume -f image_tag=production
 gh workflow run deploy.yml --repo GerardPolloRebozado/surface-volume
 ```
 

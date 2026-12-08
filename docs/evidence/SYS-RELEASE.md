@@ -22,14 +22,11 @@ docker pull ghcr.io/gerardpollorebozado/surface-volume/backend:<short-sha>
 
 The same tag exists for `web` and `runner`. Nothing is built on the machine that deploys.
 
-### Version tag, changelog, Android APK
+### Production release (merge to `main`)
 
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
+There is no `vX.Y.Z` tag. Pre-production is a merge to `dev` (image tag `dev`). Production is a merge to `main`.
 
-MAGIC ACTION builds the three images once, tags them `v0.1.0`, `production`, `latest`, and the short SHA, then opens a GitHub Release. The release body lists the three image names and the commits since the previous `v*` tag, and it attaches the debug APK from the same workflow. Do not create the Release by hand first; the tag push creates it.
+That `main` run tags images `production`, `latest`, and the short SHA, moves the git tag `production`, and updates the GitHub Release named `production`. The release lists those images, the commits since the previous `production` tag, and the debug APK from the same workflow.
 
 ### Running version
 
@@ -38,7 +35,7 @@ curl -fsS "$BACKEND_URL/health"
 curl -fsS "$WEB_URL/api/health"
 ```
 
-`commit` is the seven-character SHA baked at build time. `version` is `main` on a main build and `v0.1.0` on that tag. The runner logs the same pair at startup and does not expose HTTP.
+`commit` is the seven-character SHA baked at build time. `version` is `dev` on a `dev` build and `main` on a `main` build. The runner logs the same pair at startup and does not expose HTTP.
 
 ### Cost switch
 
@@ -79,10 +76,10 @@ The first deploy has nothing to roll back to.
 ### Redeploy an older release
 
 ```bash
-gh workflow run deploy.yml --repo GerardPolloRebozado/surface-volume -f image_tag=v0.1.0
+gh workflow run deploy.yml --repo GerardPolloRebozado/surface-volume -f image_tag=production
 ```
 
-`DEPLOY` must be `true`. The command does not build. It points Cloud Run at the images already published for that tag. `/health` then reports `version` `v0.1.0` and the commit of that tag.
+`DEPLOY` must be `true`. The command does not build. It points Cloud Run at the images already published for `main`. `/health` then reports `version` `main` and that commit.
 
 ## Limits
 

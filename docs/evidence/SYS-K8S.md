@@ -12,7 +12,7 @@ Requires `kind`, `kubectl`, and a published GHCR tag (default `production`).
 
 ```bash
 sh k8s/up.sh
-# or: IMAGE_TAG=<short-sha-or-vX.Y.Z> sh k8s/up.sh
+# or: IMAGE_TAG=<short-sha> sh k8s/up.sh
 ```
 
 The script creates the `surface` kind cluster, installs ingress-nginx, and applies the manifests. Configuration is the ConfigMap `surface`. The JWT, internal token, and connection key are the Secret `surface` (local placeholders, the same class of value as `.env.example`, not a production key). Neither is copied into the image.

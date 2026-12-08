@@ -2,7 +2,7 @@ name: surface-app
 
 services:
   backend:
-    image: ghcr.io/gerardpollorebozado/surface-volume/backend:${GHCR_TAG:-v0.0.1-test}
+    image: ghcr.io/gerardpollorebozado/surface-volume/backend:${GHCR_TAG:-dev}
     platform: linux/amd64
     pull_policy: always
     environment:
@@ -11,7 +11,7 @@ services:
       OTEL_LOGS_EXPORTER: none
 
   web:
-    image: ghcr.io/gerardpollorebozado/surface-volume/web:${GHCR_TAG:-v0.0.1-test}
+    image: ghcr.io/gerardpollorebozado/surface-volume/web:${GHCR_TAG:-dev}
     platform: linux/amd64
     pull_policy: always
     environment:
@@ -20,7 +20,7 @@ services:
       OTEL_LOGS_EXPORTER: none
 
   runner:
-    image: ghcr.io/gerardpollorebozado/surface-volume/runner:${GHCR_TAG:-v0.0.1-test}
+    image: ghcr.io/gerardpollorebozado/surface-volume/runner:${GHCR_TAG:-dev}
     platform: linux/amd64
     pull_policy: always
     environment:
