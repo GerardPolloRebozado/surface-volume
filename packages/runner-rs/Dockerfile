@@ -18,4 +18,8 @@ RUN apt-get update \
 COPY --from=builder /build/target/release/runner-rs /usr/local/bin/runner-rs
 
 ENV RUST_LOG=info
+ARG GIT_SHA=unknown
+ARG GIT_VERSION=unknown
+ENV GIT_SHA=$GIT_SHA
+ENV GIT_VERSION=$GIT_VERSION
 ENTRYPOINT ["runner-rs"]

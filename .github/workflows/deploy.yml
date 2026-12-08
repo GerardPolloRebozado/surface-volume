@@ -1,0 +1,165 @@
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: ["MAGIC ACTION"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: GHCR tag to run (short SHA, vX.Y.Z, or production). Ignored when DEPLOY is false.
+        required: false
+        default: production
+        type: string
+
+concurrency:
+  group: gcp-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    name: Apply or destroy
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       (github.event.workflow_run.head_branch == 'main' ||
+        startsWith(github.event.workflow_run.head_branch, 'v')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GCP_PROJECT: area-516218
+      GCP_REGION: europe-west1
+      TF_STATE_BUCKET: area-516218-tfstate
+      TF_VAR_project_id: area-516218
+      TF_VAR_region: europe-west1
+      TF_VAR_enabled: ${{ vars.DEPLOY == 'true' && 'true' || 'false' }}
+      TF_VAR_jwt_secret: ${{ secrets.JWT_SECRET }}
+      TF_VAR_internal_service_token: ${{ secrets.INTERNAL_SERVICE_TOKEN }}
+      TF_VAR_connection_key: ${{ secrets.CONNECTION_KEY }}
+    steps:
+      - uses: actions/checkout@v6
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          fetch-depth: 0
+
+      - uses: actions/checkout@v6
+        if: github.event_name == 'workflow_run'
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - id: target
+        run: |
+          set -eu
+          enabled="${TF_VAR_enabled}"
+          echo "enabled=${enabled}" >> "$GITHUB_OUTPUT"
+          if [ "$enabled" != "true" ]; then
+            echo "tag=production" >> "$GITHUB_OUTPUT"
+            echo "expect_commit=" >> "$GITHUB_OUTPUT"
+            echo "expect_version=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch origin --tags --force
+          expect_commit=""
+          expect_version=""
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            tag="${{ inputs.image_tag }}"
+            if printf '%s' "$tag" | grep -Eq '^v'; then
+              expect_version="$tag"
+              expect_commit=$(git rev-parse "${tag}^{commit}" | cut -c1-7)
+            elif printf '%s' "$tag" | grep -Eq '^[0-9a-f]{7}$'; then
+              expect_commit="$tag"
+            fi
+          else
+            head_sha="${{ github.event.workflow_run.head_sha }}"
+            short=$(printf '%s' "$head_sha" | cut -c1-7)
+            version_tag=$(git tag -l 'v*' --points-at "$head_sha" | head -1 || true)
+            if [ -n "$version_tag" ]; then
+              tag="$version_tag"
+              expect_commit="$short"
+              expect_version="$version_tag"
+            else
+              tag="$short"
+              expect_commit="$short"
+              expect_version="main"
+            fi
+          fi
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "expect_commit=${expect_commit}" >> "$GITHUB_OUTPUT"
+          echo "expect_version=${expect_version}" >> "$GITHUB_OUTPUT"
+
+      - name: Require runtime secrets before spending
+        if: steps.target.outputs.enabled == 'true'
+        run: |
+          set -eu
+          test -n "$TF_VAR_jwt_secret"
+          test -n "$TF_VAR_internal_service_token"
+          test -n "$TF_VAR_connection_key"
+
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Remember current revisions
+        if: steps.target.outputs.enabled == 'true'
+        id: previous
+        run: |
+          set +e
+          region="$GCP_REGION"
+          project="$GCP_PROJECT"
+          backend=$(gcloud run services describe surface-backend --project="$project" --region="$region" --format='value(status.traffic[0].revisionName)' 2>/dev/null)
+          web=$(gcloud run services describe surface-web --project="$project" --region="$region" --format='value(status.traffic[0].revisionName)' 2>/dev/null)
+          runner=$(gcloud run services describe surface-runner --project="$project" --region="$region" --format='value(status.traffic[0].revisionName)' 2>/dev/null)
+          echo "backend=${backend}" >> "$GITHUB_OUTPUT"
+          echo "web=${web}" >> "$GITHUB_OUTPUT"
+          echo "runner=${runner}" >> "$GITHUB_OUTPUT"
+
+      - name: Bootstrap state bucket
+        run: sh deploy/gcp/bootstrap.sh
+
+      - name: Terraform init
+        working-directory: deploy/gcp
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=${TF_STATE_BUCKET}" \
+            -backend-config="prefix=surface-volume"
+
+      - name: Terraform apply
+        working-directory: deploy/gcp
+        run: |
+          terraform apply -input=false -auto-approve \
+            -var="enabled=${TF_VAR_enabled}" \
+            -var="image_tag=${{ steps.target.outputs.tag }}"
+
+      - name: Smoke backend
+        if: steps.target.outputs.enabled == 'true'
+        id: smoke
+        working-directory: deploy/gcp
+        run: |
+          set -eu
+          backend=$(terraform output -raw backend_url)
+          web=$(terraform output -raw web_url)
+          sh smoke.sh "${backend}/health" \
+            "${{ steps.target.outputs.expect_commit }}" \
+            "${{ steps.target.outputs.expect_version }}"
+          sh smoke.sh "${web}/api/health" \
+            "${{ steps.target.outputs.expect_commit }}" \
+            "${{ steps.target.outputs.expect_version }}"
+
+      - name: Roll back to the previous revisions
+        if: failure() && steps.target.outputs.enabled == 'true'
+        run: |
+          sh deploy/gcp/rollback.sh "$GCP_PROJECT" "$GCP_REGION" \
+            surface-backend "${{ steps.previous.outputs.backend }}" \
+            surface-web "${{ steps.previous.outputs.web }}" \
+            surface-runner "${{ steps.previous.outputs.runner }}"
+          exit 1

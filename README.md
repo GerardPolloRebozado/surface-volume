@@ -1,5 +1,7 @@
 # Surface Volume — Monorepo
 
+[![MAGIC ACTION](https://github.com/GerardPolloRebozado/surface-volume/actions/workflows/magic_action.yml/badge.svg?branch=main)](https://github.com/GerardPolloRebozado/surface-volume/actions/workflows/magic_action.yml?query=branch%3Amain)
+
 Automation platform: NestJS backend + Kotlin Multiplatform frontend, with a generated Kotlin API client from the NestJS OpenAPI spec.
 
 ```
@@ -425,14 +427,16 @@ decrypted.
 
 ## Release images
 
-**MAGIC ACTION** generates the API clients, then builds `backend`, `web`, and `runner`. A pull request only builds. A push to `dev` or `main`, a GitHub Release, or **Run workflow** publishes to GitHub Container Registry. The web image uses the client from the OpenAPI job in the same workflow.
+**MAGIC ACTION** generates the API clients, then builds `backend`, `web`, and `runner`. A pull request only builds. A push to `dev` or `main`, a push of a `v*` tag, or **Run workflow** publishes to GitHub Container Registry. The web image uses the client from the OpenAPI job in the same workflow. Pushing `vX.Y.Z` also opens the GitHub Release (changelog, image names, debug APK). Do not create that Release by hand.
 
 | Event | Docker tags | Git tag |
 |---|---|---|
 | Push to `dev` | `dev`, short SHA | `dev` (moved) |
 | Push to `main` | `production`, `latest`, short SHA | `production` (moved) |
-| GitHub Release | release tag, `production`, `latest`, short SHA | the release tag |
+| Push `vX.Y.Z` | version, `production`, `latest`, short SHA | the version tag you pushed |
 | Manual run | the version you type (optional), short SHA | none |
+
+`GET /health` and the web `GET /api/health` return `commit` (short SHA) and `version` from the image. The runner logs the same pair.
 
 Images:
 
@@ -454,6 +458,29 @@ GHCR_TAG=v0.0.1-test docker compose \
 Open http://localhost:4321 (web) and http://localhost:8080/health (API). Images are currently linux/amd64; Docker Desktop on Apple Silicon runs them through emulation.
 
 Private packages need `docker login ghcr.io` with a GitHub token that can read packages. No GCP secret is required to publish.
+
+### Hosted stack (on only while `DEPLOY=true`)
+
+`deploy/gcp/` is Terraform for Cloud Run, Cloud SQL, Memorystore, and a VPC connector in `europe-west1`. It pulls GHCR tags. It does not build images.
+
+One-time, outside the destroy switch: a service account key in GitHub secret `GCP_SA_KEY`, and GitHub secrets `JWT_SECRET`, `INTERNAL_SERVICE_TOKEN`, `CONNECTION_KEY`. The workflow creates the state bucket `gs://area-516218-tfstate` and does not delete it.
+
+Set the Actions variable `DEPLOY` to `true` or `false`, then:
+
+```bash
+gh workflow run deploy.yml --repo GerardPolloRebozado/surface-volume -f image_tag=v0.1.0
+gh workflow run deploy.yml --repo GerardPolloRebozado/surface-volume
+```
+
+`false` destroys the paid resources. A failed health check after `true` sends Cloud Run traffic back to the previous revisions. Details: `docs/evidence/SYS-RELEASE.md`.
+
+### Local Kubernetes
+
+```bash
+sh k8s/up.sh
+```
+
+Web through Ingress: http://localhost:8090. API: http://localhost:8080/health. Delete one backend pod and the other still answers. `sh k8s/break-redis.sh` is the broken component. Details: `docs/evidence/SYS-K8S.md`.
 
 ---
 

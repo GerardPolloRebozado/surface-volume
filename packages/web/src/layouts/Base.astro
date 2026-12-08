@@ -2,6 +2,10 @@
 import '../index.css'
 interface Props { title?: string }
 const { title = 'area · the workflow is the page' } = Astro.props
+const publicBackendUrl =
+  (typeof process !== 'undefined' && process.env.PUBLIC_BACKEND_URL) ||
+  import.meta.env.PUBLIC_BACKEND_URL ||
+  'http://localhost:8080'
 ---
 <!doctype html>
 <html lang="en">
@@ -9,6 +13,9 @@ const { title = 'area · the workflow is the page' } = Astro.props
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
+    <script is:inline define:vars={{ publicBackendUrl }}>
+      window.__PUBLIC_BACKEND_URL = publicBackendUrl
+    </script>
     <script is:inline>
       const stored = localStorage.getItem('area.theme') || 'system'
       const resolved = stored === 'system'

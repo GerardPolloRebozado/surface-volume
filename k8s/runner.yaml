@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: runner
+  namespace: surface
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: runner
+  template:
+    metadata:
+      labels:
+        app: runner
+    spec:
+      containers:
+        - name: runner
+          image: ghcr.io/gerardpollorebozado/surface-volume/runner
+          envFrom:
+            - configMapRef:
+                name: surface
+            - secretRef:
+                name: surface

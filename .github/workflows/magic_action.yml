@@ -4,8 +4,7 @@ on:
   pull_request:
   push:
     branches: [dev, main]
-  release:
-    types: [published]
+    tags: ['v*']
   schedule:
     - cron: '0 6 * * 1'
   workflow_dispatch:
@@ -166,11 +165,13 @@ jobs:
         include:
           - name: backend
             file: packages/backend-nestjs/Dockerfile
+            build_args: ""
           - name: web
             file: packages/web/Dockerfile
             build_args: PUBLIC_BACKEND_URL=http://localhost:8080
           - name: runner
             file: packages/runner-rs/Dockerfile
+            build_args: ""
     steps:
       - uses: actions/checkout@v6
 
@@ -187,6 +188,19 @@ jobs:
           fi
           test -d packages/api-client-ts
 
+      - id: rev
+        run: |
+          set -eu
+          short="${GITHUB_SHA::7}"
+          echo "sha=${short}" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          elif [ -n "${{ inputs.version }}" ]; then
+            echo "version=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: docker/login-action@v3
         if: env.PUSH_IMAGES == 'true'
         with:
@@ -202,8 +216,8 @@ jobs:
             latest=false
           tags: |
             type=raw,value=dev,enable=${{ github.ref == 'refs/heads/dev' }}
-            type=raw,value=production,enable=${{ github.ref == 'refs/heads/main' || github.event_name == 'release' }}
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' || github.event_name == 'release' }}
+            type=raw,value=production,enable=${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
             type=raw,value=pr-${{ github.event.pull_request.number }},enable=${{ github.event_name == 'pull_request' }}
             type=sha,format=short
             type=ref,event=tag
@@ -221,14 +235,17 @@ jobs:
           push: ${{ env.PUSH_IMAGES == 'true' }}
           load: ${{ env.PUSH_IMAGES != 'true' }}
           platforms: ${{ env.PUSH_IMAGES == 'true' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
-          build-args: ${{ matrix.build_args }}
+          build-args: |
+            GIT_SHA=${{ steps.rev.outputs.sha }}
+            GIT_VERSION=${{ steps.rev.outputs.version }}
+            ${{ matrix.build_args }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
   git-channel-tag:
     name: Move channel git tag
     needs: images
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -276,6 +293,52 @@ jobs:
           name: android-debug-apk
           path: packages/frontend-kmp/androidApp/build/outputs/apk/debug/*.apk
           retention-days: 7
+
+  github-release:
+    name: GitHub Release
+    needs: [images, kotlin]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Write release notes
+        run: |
+          set -eu
+          tag="${GITHUB_REF_NAME}"
+          prev=$(git tag -l 'v*' --sort=-v:refname | grep -vx "$tag" | head -1 || true)
+          owner=$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
+          {
+            echo "## Images"
+            echo
+            for name in backend web runner; do
+              echo "- \`ghcr.io/${owner}/${name}:${tag}\`"
+            done
+            echo
+            echo "## Changes"
+            echo
+            if [ -n "$prev" ]; then
+              git log --pretty=format:'- %s' "${prev}..HEAD"
+            else
+              git log --pretty=format:'- %s' -n 50 HEAD
+            fi
+            echo
+          } > release-notes.md
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-debug-apk
+          path: apk
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          body_path: release-notes.md
+          files: apk/**/*.apk
+          fail_on_unmatched_files: true
 
   dependency-review:
     name: Dependency review

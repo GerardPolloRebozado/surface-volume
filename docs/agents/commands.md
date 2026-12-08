@@ -256,13 +256,13 @@ revert that line, it is not a real dependency.
 ## Release images
 
 `.github/workflows/magic_action.yml` generates clients, then builds the three
-images. Pull requests do not push. Push to `dev` / `main`, a GitHub Release, or
+images. Pull requests do not push. Push to `dev` / `main`, a push of `v*`, or
 `workflow_dispatch` publishes to GHCR:
 
 - `dev` → Docker tags `dev` and the short SHA; git tag `dev` is moved
 - `main` → Docker tags `production`, `latest`, and the short SHA; git tag
   `production` is moved
-- a published GitHub Release → the release tag, plus `production` and `latest`
+- a push of `v*` → that version, `production`, `latest`, and the short SHA; the workflow opens the GitHub Release (changelog + debug APK)
 - `workflow_dispatch` with an optional `version` → that tag and the short SHA
 
 Images are `ghcr.io/<owner>/<repo>/{backend,web,runner}`. Authentication is
@@ -279,3 +279,25 @@ GHCR_TAG=v0.0.1-test docker compose \
   -f deploy/app/docker-compose.ghcr.yml \
   up -d --no-build
 ```
+
+`GET /health` reports `commit` and `version`. The web equivalent is `GET /api/health`.
+
+## Google Cloud (`DEPLOY`)
+
+`deploy/gcp/` applies only when GitHub variable `DEPLOY` is `true`. `false` destroys Cloud Run, Cloud SQL, Memorystore, and the VPC connector. State stays in `gs://area-516218-tfstate`.
+
+```bash
+gh workflow run deploy.yml -f image_tag=v0.1.0
+gh workflow run deploy.yml
+```
+
+The second command uses the variable as it is now. A failed post-deploy check rolls Cloud Run traffic back to the previous revisions. See `docs/evidence/SYS-RELEASE.md`.
+
+## Local Kubernetes
+
+```bash
+IMAGE_TAG=production sh k8s/up.sh
+sh k8s/break-redis.sh
+```
+
+Ingress: http://localhost:8090. API node port: http://localhost:8080/health. See `docs/evidence/SYS-K8S.md`.

@@ -132,3 +132,11 @@ api-client-kt
 api-client-ts
 # ---------- NestJS OpenAPI spec (generated at runtime) ----------
 packages/backend-nestjs/openapi.json
+
+# ---------- Terraform ----------
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+override.tf
+override.tf.json

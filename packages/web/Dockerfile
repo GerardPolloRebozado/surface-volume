@@ -36,6 +36,10 @@ ENV NODE_ENV=production
 ENV HOST=0.0.0.0
 ENV PORT=4321
 ENV BACKEND_URL=http://backend:8080
+ARG GIT_SHA=unknown
+ARG GIT_VERSION=unknown
+ENV GIT_SHA=$GIT_SHA
+ENV GIT_VERSION=$GIT_VERSION
 
 RUN npm install -g pnpm@12
 

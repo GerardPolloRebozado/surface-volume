@@ -7,6 +7,10 @@ declare namespace App {
 }
 
 declare global {
+  interface Window {
+    __PUBLIC_BACKEND_URL?: string
+  }
+
   interface ImportMetaEnv {
     readonly BACKEND_URL: string
     readonly PUBLIC_BACKEND_URL: string

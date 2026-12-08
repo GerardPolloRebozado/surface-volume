@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - secret.yaml
+  - postgres.yaml
+  - redis.yaml
+  - backend.yaml
+  - web.yaml
+  - runner.yaml
+  - ingress.yaml
+images:
+  - name: ghcr.io/gerardpollorebozado/surface-volume/backend
+    newTag: production
+  - name: ghcr.io/gerardpollorebozado/surface-volume/web
+    newTag: production
+  - name: ghcr.io/gerardpollorebozado/surface-volume/runner
+    newTag: production
