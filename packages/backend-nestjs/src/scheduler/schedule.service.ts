@@ -102,6 +102,15 @@ export class ScheduleService implements OnModuleInit {
             WHERE next_run_at IS NOT NULL
               AND next_run_at <= NOW()
               AND enabled = true
+              AND app_id NOT IN (SELECT app_id FROM disabled_apps)
+              AND (connection_id IS NULL OR connection_id NOT IN (
+                SELECT id FROM connections WHERE disabled_by_admin_at IS NOT NULL
+              ))
+              AND workflow_id IN (
+                SELECT w.id FROM workflows w
+                JOIN users u ON u.id = w.user_id
+                WHERE u.status <> 'suspended'
+              )
             ORDER BY next_run_at ASC
             LIMIT ${this.claimBatch}
             FOR UPDATE SKIP LOCKED

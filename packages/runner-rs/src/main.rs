@@ -29,11 +29,18 @@ fn parse_concurrency(raw: Option<&str>) -> usize {
         None => DEFAULT_CONCURRENCY,
         Some(value) => match value.trim().parse::<usize>() {
             Ok(0) => {
-                tracing::warn!(value, "RUNNER_CONCURRENCY must be at least 1; using default");
+                tracing::warn!(
+                    value,
+                    "RUNNER_CONCURRENCY must be at least 1; using default"
+                );
                 DEFAULT_CONCURRENCY
             }
             Ok(n) if n > MAX_CONCURRENCY => {
-                tracing::warn!(value, "RUNNER_CONCURRENCY above {}; clamping", MAX_CONCURRENCY);
+                tracing::warn!(
+                    value,
+                    "RUNNER_CONCURRENCY above {}; clamping",
+                    MAX_CONCURRENCY
+                );
                 MAX_CONCURRENCY
             }
             Ok(n) => n,
@@ -127,9 +134,9 @@ async fn process_job(job: Job, api: Arc<InternalApi>) -> Result<Value, BullmqErr
         let result = match name.as_str() {
             "run-step" => {
                 let data = job.data();
-                let step_id = data["stepId"].as_str().ok_or_else(|| {
-                    BullmqError::InvalidConfig("missing stepId".into())
-                })?;
+                let step_id = data["stepId"]
+                    .as_str()
+                    .ok_or_else(|| BullmqError::InvalidConfig("missing stepId".into()))?;
                 let attempt = data["attempt"].as_u64().unwrap_or(1);
                 tracing::Span::current().record("step.id", step_id);
                 let outcome = run_step(&api, step_id, attempt)
@@ -139,9 +146,9 @@ async fn process_job(job: Job, api: Arc<InternalApi>) -> Result<Value, BullmqErr
             }
             "poll" => {
                 let data = job.data();
-                let trigger_id = data["triggerId"].as_str().ok_or_else(|| {
-                    BullmqError::InvalidConfig("missing triggerId".into())
-                })?;
+                let trigger_id = data["triggerId"]
+                    .as_str()
+                    .ok_or_else(|| BullmqError::InvalidConfig("missing triggerId".into()))?;
                 let due_at = data["dueAt"].as_str().unwrap_or("");
                 tracing::Span::current().record("trigger.id", trigger_id);
                 let outcome = run_poll(&api, trigger_id, due_at)
@@ -159,7 +166,14 @@ async fn process_job(job: Job, api: Arc<InternalApi>) -> Result<Value, BullmqErr
         metrics.jobs_total.add(
             1,
             &[
-                KeyValue::new("outcome", if result.is_ok() { "succeeded" } else { "failed" }),
+                KeyValue::new(
+                    "outcome",
+                    if result.is_ok() {
+                        "succeeded"
+                    } else {
+                        "failed"
+                    },
+                ),
                 KeyValue::new("job_name", name.clone()),
             ],
         );
@@ -188,7 +202,6 @@ async fn work() -> anyhow::Result<()> {
     let mut opts = WorkerOptions::default();
     opts.connection = redis_options();
     opts.concurrency = concurrency;
-
 
     let worker = Worker::with_options(
         "workflow",

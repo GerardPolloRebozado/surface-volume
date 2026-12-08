@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -24,6 +25,7 @@ import {
 } from './triggers.types';
 import type { Link, WorkflowNode } from './workflow.types';
 import { RunsService } from './runs.service';
+import { AccessPolicy } from '../admin/access-policy';
 
 interface WorkflowRow {
   id: string;
@@ -60,6 +62,7 @@ const EMPTY_DEFINITION: DefinitionView = {
 @Injectable()
 export class WorkflowCrudService {
   constructor(
+    private readonly access: AccessPolicy,
     private readonly prisma: PrismaService,
     private readonly crypto: ConnectionCryptoService,
     private readonly queue: WorkflowQueue,
@@ -201,6 +204,13 @@ export class WorkflowCrudService {
     );
     if (!triggerDefinition) {
       throw new BadRequestException('The workflow trigger is not installed');
+    }
+    const block = await this.access.block({
+      userId,
+      appId: definition.trigger.appId,
+    });
+    if (block) {
+      throw new ConflictException(block.message);
     }
     const owner = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },

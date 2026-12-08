@@ -287,6 +287,7 @@ export class ConnectionsService {
     displayName: string;
     status: string;
     lastError: string | null;
+    disabledByAdminAt?: Date | null;
   }): ConnectionResourceDto {
     return {
       id: row.id,
@@ -294,7 +295,9 @@ export class ConnectionsService {
       appName: findApp(row.appId)?.name ?? row.appId,
       account: row.displayName,
       status: row.status,
-      lastError: row.lastError,
+      lastError: row.disabledByAdminAt
+        ? 'Disabled by an administrator'
+        : row.lastError,
     };
   }
 }

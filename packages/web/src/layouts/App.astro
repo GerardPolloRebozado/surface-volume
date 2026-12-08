@@ -13,6 +13,7 @@ const primary = [
   { to: '/services', label: 'Services', icon: 'bolt' },
 ]
 const secondary = [
+  ...(user?.role === 'admin' ? [{ to: '/admin', label: 'Admin', icon: 'sliders' }] : []),
   { to: '/android', label: 'Android client', icon: 'phone' },
   { to: '/settings', label: 'Settings', icon: 'sliders' },
 ]
