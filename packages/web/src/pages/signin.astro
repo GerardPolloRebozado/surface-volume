@@ -1,7 +1,12 @@
 ---
 import Base from '../layouts/Base.astro'
+import { BACKEND_URL } from '../lib/api-client'
+import { fetchOidcProviders } from '../lib/oidc'
 import { SigninRoute } from '../routes/Signin'
+
+const oidcLink = Astro.url.searchParams.get('oidcLink') ?? undefined
+const providers = await fetchOidcProviders(BACKEND_URL).catch(() => [])
 ---
 <Base title="Sign in · area">
-  <SigninRoute client:load />
+  <SigninRoute client:load oidcLink={oidcLink} providers={providers} />
 </Base>

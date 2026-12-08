@@ -117,6 +117,8 @@ not end-to-end tests:
 | `scripts/scan-secrets.sh` | gitleaks over the tree and full history |
 | `scripts/check-logs-for-secrets.sh` | boot all three stacks with a dummy secret and grep the logs |
 | `scripts/generate-api-client.sh` | regenerate the Kotlin and TypeScript clients from OpenAPI |
+| `scripts/verify-ssrf.sh` | controlled loopback target + plan-validation rejection, with evidence under `/tmp/opencode/sec-ssrf` |
+| `scripts/check-env-example.sh` | fails when a source env var is absent from the root `.env.example` |
 
 A PR that changes the runner or the queue should name the manual verification it
 ran, or state why it could not run. The backend

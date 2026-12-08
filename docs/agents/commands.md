@@ -165,12 +165,15 @@ it. Start datastores first.
 | `bash scripts/scan-secrets.sh` | gitleaks over the working tree and full history |
 | `bash scripts/check-logs-for-secrets.sh` | boots all three Compose stacks with a dummy secret and greps the logs |
 | `bash scripts/generate-api-client.sh` | regenerates the Kotlin and TypeScript clients from OpenAPI |
+| `bash scripts/verify-ssrf.sh` | demonstrates a reachable loopback target and the plan guard rejecting the same URL |
+| `bash scripts/check-env-example.sh` | reports any source environment variable missing from the root `.env.example` |
 
 There is no `start-everything.sh`; start the stacks with the Compose commands
 above, or run the processes directly as described in the root README.
 
-The trigger probes `pnpm --filter backend-nestjs run try:gmail` and `try:drive`
-take `GMAIL_TOKEN` and `DRIVE_TOKEN` from the environment. They are developer
+The trigger probes `pnpm --filter backend-nestjs run try:gmail`, `try:drive` and
+`try:calendar` take `GMAIL_TOKEN`, `DRIVE_TOKEN` and `CALENDAR_TOKEN` from the
+environment. They are developer
 helpers, not stack variables, and are deliberately absent from `.env.example`.
 
 ## Environment variables
@@ -249,3 +252,30 @@ It boots the API if needed, reads `openapi.json`, and generates
 `packages/api-client-ts` and `packages/api-client-kt`. Both are gitignored. After a
 run, check `pnpm-lock.yaml`: a build can add a `packages/api-client-ts` importer;
 revert that line, it is not a real dependency.
+
+## Release images
+
+`.github/workflows/magic_action.yml` generates clients, then builds the three
+images. Pull requests do not push. Push to `dev` / `main`, a GitHub Release, or
+`workflow_dispatch` publishes to GHCR:
+
+- `dev` → Docker tags `dev` and the short SHA; git tag `dev` is moved
+- `main` → Docker tags `production`, `latest`, and the short SHA; git tag
+  `production` is moved
+- a published GitHub Release → the release tag, plus `production` and `latest`
+- `workflow_dispatch` with an optional `version` → that tag and the short SHA
+
+Images are `ghcr.io/<owner>/<repo>/{backend,web,runner}`. Authentication is
+`GITHUB_TOKEN`. The web build uses `packages/api-client-ts` from the OpenAPI job
+in the same workflow. There is no mobile image.
+
+Run published images locally (does not rebuild):
+
+```bash
+docker network create surface-net
+docker compose -f deploy/datastores/docker-compose.yml up -d
+GHCR_TAG=v0.0.1-test docker compose \
+  -f deploy/app/docker-compose.yml \
+  -f deploy/app/docker-compose.ghcr.yml \
+  up -d --no-build
+```

@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://surfacevolume.local/schemas/catalogue.v1.schema.json",
+  "title": "Surface Volume service discovery payload, schema version 1.0",
+  "description": "Returned by GET /about.json. The services array is produced from the same AppCatalogueDto used by GET /apps.",
+  "type": "object",
+  "required": ["schema_version", "generated_at", "services"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "services": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/service" }
+    }
+  },
+  "$defs": {
+    "field": {
+      "type": "object",
+      "required": ["key", "label", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "type": "string" },
+        "label": { "type": "string" },
+        "type": {
+          "enum": [
+            "string",
+            "text",
+            "number",
+            "boolean",
+            "select",
+            "datetime",
+            "json",
+            "file"
+          ]
+        },
+        "required": { "type": "boolean" },
+        "secret": { "type": "boolean" },
+        "helpText": { "type": "string" },
+        "default": {},
+        "color": { "type": "string" },
+        "icon": { "type": "string" },
+        "choices": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "labels": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "fieldMap": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/field" }
+      }
+    },
+    "service": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "auth",
+        "triggers",
+        "actions",
+        "triggerFields",
+        "actionFields",
+        "triggerOutputs",
+        "actionOutputs"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "color": { "type": "string" },
+        "icon": { "type": "string" },
+        "auth": {
+          "type": "object",
+          "required": ["type", "fields"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "enum": ["none", "api_key", "basic", "oauth2", "custom"]
+            },
+            "fields": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/field" }
+            }
+          }
+        },
+        "triggers": { "$ref": "#/$defs/labels" },
+        "actions": { "$ref": "#/$defs/labels" },
+        "triggerFields": { "$ref": "#/$defs/fieldMap" },
+        "actionFields": { "$ref": "#/$defs/fieldMap" },
+        "triggerOutputs": { "$ref": "#/$defs/fieldMap" },
+        "actionOutputs": { "$ref": "#/$defs/fieldMap" }
+      }
+    }
+  }
+}

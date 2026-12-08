@@ -19,8 +19,8 @@ surface-volume-monorepo/
 ├── spikes/                 # Timeboxed technology spikes
 └── .github/
     └── workflows/
-        ├── magic_action.yml          # PR CI: lint, tests, build, OpenAPI, APK
-        └── mirror.yml                # Repository mirror
+        ├── magic_action.yml          # PR CI, OpenAPI clients, images to GHCR
+        └── mirror.yml
 ```
 
 ---
@@ -33,7 +33,7 @@ surface-volume-monorepo/
 | Frontend | React for web; Kotlin Multiplatform + Compose for Android/desktop/iOS | `docs/adr/0002-kotlin-multiplatform-frontend.md` |
 | Database | PostgreSQL (JSONB for workflow configs) | `docs/adr/0003-postgresql-database.md` |
 | Contingency | MongoDB — deferred with explicit triggers | `docs/adr/0004-mongodb-workflow-json-future.md` |
-| Hosting | Azure, managed with Terraform | `docs/adr/0005-azure-terraform.md` |
+| Hosting | Google Cloud | `docs/adr/0016-google-cloud.md` |
 
 **Stack decision:** `decision/RECOMMENDATION.md`
 
@@ -89,15 +89,33 @@ docker --version     # 20.x+
 
 ```bash
 cd /path/to/surface-volume-monorepo
-
-# Install backend dependencies
-cd packages/backend-nestjs
 pnpm install
-
-# From root, install everything
-cd ../..
-pnpm install
+cp .env.example .env
 ```
+
+Generated Prisma and API clients are gitignored. A fresh clone needs them before
+the Compose images can build:
+
+```bash
+pnpm --filter backend-nestjs exec prisma generate
+bash scripts/generate-api-client.sh
+```
+
+Then start the datastores, the app stack and observability:
+
+```bash
+docker compose -f deploy/datastores/docker-compose.yml up -d
+docker compose -f deploy/app/docker-compose.yml up -d --build
+docker compose -f deploy/observability/docker-compose.yml up -d
+
+curl -fsS http://localhost:8080/health
+curl -fsS http://localhost:4321/
+```
+
+The backend image runs `prisma migrate deploy` in its entrypoint, so no local
+migration step is needed for the Compose stack. For a non-container API run, copy
+`.env.example` into `packages/backend-nestjs/.env` and point `DATABASE_URL` at the
+published port (`5433` for Compose, `5432` for devenv).
 
 ### 2. Backend (NestJS)
 
@@ -118,6 +136,34 @@ The backend serves:
 - REST API on `http://localhost:8080`
 - Swagger UI on `http://localhost:8080/api`
 - OpenAPI JSON on `http://localhost:8080/api-json` (written to `openapi.json` on startup)
+- Service discovery on `http://localhost:8080/about.json`
+
+### Service discovery
+
+`GET /about.json` is a public, machine-readable catalogue of the built-in
+services. It lists each service's id, name, auth fields, trigger and action ids
+with their names, and the input/output field schemas for every trigger and
+action. Clients use these ids and fields instead of hard-coding the catalogue.
+
+```bash
+curl -s http://localhost:8080/about.json | jq '{schema_version, services: [.services[].id]}'
+```
+
+The payload is `{"schema_version", "generated_at", "services"}`, where
+`services` is `AppCatalogueDto[]` — the same shape returned by `GET /apps`, so
+adding a node changes the data but not the payload shape. The shape is described
+by [`docs/api/catalogue.v1.schema.json`](docs/api/catalogue.v1.schema.json).
+
+| Endpoint | Auth | Contents |
+|---|---|---|
+| `GET /about.json` | public | Built-in services only |
+| `GET /apps` | bearer token | Built-in services plus the caller's custom connectors |
+
+A schema change bumps `CATALOGUE_SCHEMA_VERSION` in
+`packages/backend-nestjs/src/apps/apps.dto.ts`, the `const` in the JSON schema and
+the ADR under `docs/adr/`. Adding a service, action or trigger needs none of
+these: follow [`HOWTOCONTRIBUTE.md`](HOWTOCONTRIBUTE.md) and the change appears
+in both endpoints automatically.
 
 ### 3. Frontend
 
@@ -157,6 +203,51 @@ workflow graph from `packages/backend-nestjs/src/workflow/workflow.types.ts`, an
 `:core` decodes it into `@Serializable` DTOs with `ignoreUnknownKeys = false`.
 That decode runs in `:core:jvmTest`, so a fixture and a DTO cannot drift apart
 without failing the build.
+
+---
+
+## Authentication: local accounts and OIDC
+
+Local sign-up, email confirmation and username/password sign-in stay the default.
+OIDC is an additional login method for an external identity provider; it is
+disabled until an issuer and client id are configured. Delegated OAuth 2.0 for
+service connections is a separate flow with its own encrypted credential
+lifecycle ([persistence model](docs/persistence.md#2-connections-what-the-app-may-do-on-the-users-behalf)).
+
+Configure the provider in `packages/backend-nestjs/.env` (or the Compose root `.env`):
+
+```dotenv
+WEB_URL=http://localhost:4321
+OIDC_PROVIDER_ID=epitech
+OIDC_PROVIDER_NAME=Epitech
+OIDC_ISSUER=https://idp.example.com
+OIDC_CLIENT_ID=<client id>
+OIDC_CLIENT_SECRET=<client secret>
+OIDC_SCOPES=openid profile email
+OIDC_ALLOWED_REDIRECT_URIS=http://localhost:8080/auth/oidc/callback,surfacevolume://auth/callback
+```
+
+`OIDC_REDIRECT_URI` defaults to `${APP_URL}/auth/oidc/callback` and is always
+allow-listed. Every other callback must appear in `OIDC_ALLOWED_REDIRECT_URIS`
+exactly; the Android app uses `surfacevolume://auth/callback`. The provider must
+publish a discovery document and return a verified email address.
+
+Web flow: the sign-in page loads `GET /auth/oidc/providers`, calls
+`GET /auth/oidc/authorize` through the web proxy and opens the returned URL.
+The provider redirects to `GET /auth/oidc/callback`, which validates the
+single-use state and ID token, sets the same HttpOnly cookies as a local sign-in
+and redirects to `${WEB_URL}/workflows`. Android opens the same authorize URL
+and exchanges the code with `POST /auth/oidc/callback`, receiving the token pair
+in the body.
+
+An external identity is linked by its `(provider, sub)` pair, never by email. If
+the email already belongs to a local account, the callback returns a short-lived
+`LINK_REQUIRED` token; the user signs in locally and calls `POST /auth/oidc/link`
+before the link is created. A new verified email creates a passwordless account.
+`GET/DELETE /auth/oidc/identities` list and unlink identities; the last identity
+cannot be unlinked without a password. See
+[ADR 0015](docs/adr/0015-oidc-login.md) for the threat model, alternatives and
+limits.
 
 ---
 
@@ -329,6 +420,40 @@ The observability stack can keep running in Docker; the host processes reach the
 collector at `localhost:4318`. `CONNECTION_KEY` must be the same random 32-byte
 base64 value for both dev and Compose, otherwise saved connections cannot be
 decrypted.
+
+---
+
+## Release images
+
+**MAGIC ACTION** generates the API clients, then builds `backend`, `web`, and `runner`. A pull request only builds. A push to `dev` or `main`, a GitHub Release, or **Run workflow** publishes to GitHub Container Registry. The web image uses the client from the OpenAPI job in the same workflow.
+
+| Event | Docker tags | Git tag |
+|---|---|---|
+| Push to `dev` | `dev`, short SHA | `dev` (moved) |
+| Push to `main` | `production`, `latest`, short SHA | `production` (moved) |
+| GitHub Release | release tag, `production`, `latest`, short SHA | the release tag |
+| Manual run | the version you type (optional), short SHA | none |
+
+Images:
+
+```text
+ghcr.io/gerardpollorebozado/surface-volume/backend
+ghcr.io/gerardpollorebozado/surface-volume/web
+ghcr.io/gerardpollorebozado/surface-volume/runner
+```
+
+```bash
+docker network create surface-net
+docker compose -f deploy/datastores/docker-compose.yml up -d
+GHCR_TAG=v0.0.1-test docker compose \
+  -f deploy/app/docker-compose.yml \
+  -f deploy/app/docker-compose.ghcr.yml \
+  up -d --no-build
+```
+
+Open http://localhost:4321 (web) and http://localhost:8080/health (API). Images are currently linux/amd64; Docker Desktop on Apple Silicon runs them through emulation.
+
+Private packages need `docker login ghcr.io` with a GitHub token that can read packages. No GCP secret is required to publish.
 
 ---
 

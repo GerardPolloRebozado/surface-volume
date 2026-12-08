@@ -238,3 +238,44 @@ export interface PlanCall {
 export interface ActionPlan {
   calls: PlanCall[]
 }
+
+export interface OidcProvider {
+  id: string
+  name: string
+}
+
+export interface OidcAuthorizeResponse {
+  url: string
+  state: string
+}
+
+export interface OidcUser {
+  id: string
+  email: string
+  username: string
+  status: string
+}
+
+export interface OidcCallbackResponse {
+  accessToken: string
+  refreshToken: string
+  user: OidcUser
+}
+
+export interface OidcLinkRequiredResponse {
+  code: 'LINK_REQUIRED'
+  linkToken: string
+  email: string
+}
+
+export interface OidcLinkResponse {
+  provider: string
+  linked: boolean
+}
+
+export interface OidcIdentity {
+  provider: string
+  subject: string
+  emailAtLink: string | null
+  linkedAt: string
+}

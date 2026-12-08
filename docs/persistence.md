@@ -63,20 +63,34 @@ erDiagram
 - **Reset link**: `{sub, purpose: "password_reset", pwd, exp}`, where `pwd` is a fingerprint of the current `password_hash`. Once the password changes, the fingerprint no longer matches, so the link is single-use without any stored state.
 - Both are short-lived (`exp` of 15 to 60 minutes) and signed with a key separate from the access-token key.
 
-**Linking external identities.**
+**Linking external identities.** Implemented for issue #143; see
+[ADR 0015](adr/0015-oidc-login.md).
 - On OIDC login, look up `(provider, sub)`. If found, sign that user in.
-- If not found and the provider says the email is verified, offer to link it to the local account with that email. Linking requires signing in to that account first; it is never automatic. Otherwise create a new user.
-- One user can have several identities. Unlinking the last identity is refused unless the user has a password.
+- The in-flight login lives in `oauth_states` for 10 minutes (`purpose=login`):
+  `state` doubles as the OIDC `nonce`, and the PKCE verifier is encrypted with
+  `CONNECTION_KEY`. The row is deleted on the first callback; a replay fails.
+- If no identity matches and the provider returns a verified email, a user with
+  that email is **not** linked automatically. The callback returns a 10-minute
+  signed `oidc_link` token; the user signs in locally and posts that token to
+  `POST /auth/oidc/link` to create the `user_identities` row. If no local account
+  has that email, a passwordless user (`status=active`, `email_verified_at` set)
+  and its first identity are inserted in one transaction.
+- One user can have several identities. Unlinking the last identity is refused
+  unless the user has a password. Link, unlink and OIDC sign-in write
+  `audit_logs` entries; no OIDC token is stored in this domain.
 
 ### 2. Connections: *what the app may do on the user's behalf*
 
 | Table | Purpose |
 |---|---|
 | `connections` | A user's authorization for one service account (`AppCredential` in code). Tokens are stored only in `credentials_enc`. Unique `(user_id, app_id, external_account_id)`, so a user can connect two GitHub accounts but not the same one twice. |
-| `oauth_states` | `state` + PKCE `code_verifier` for an in-flight OIDC login (`purpose=login`) or OAuth connect (`purpose=connect`). They live about 10 minutes. They are stored in Postgres because there is no Redis (ADR 0005). |
+| `oauth_states` | `state` + encrypted PKCE `code_verifier` for an in-flight OIDC login (`purpose=login`, implemented) or OAuth connect (`purpose=connect`, not implemented yet). They live about 10 minutes. They are stored in Postgres because there is no Redis (ADR 0005). |
 
-**Lifecycle of delegated credentials.**
-1. **Grant.** The OAuth callback validates `oauth_states`, exchanges the code, then encrypts the tokens and inserts or updates `connections` (`status=active`, `expires_at`, `scopes`). An `audit_logs` row records `connection.grant`.
+**Lifecycle of delegated credentials.** This is OAuth 2.0 for unattended service
+calls, not OIDC login: OIDC identity tokens never enter `connections`, and a
+service connection never creates a session. See [ADR 0015](adr/0015-oidc-login.md).
+
+1. **Grant.** The OAuth callback validates `oauth_states`, exchanges the code, then encrypts the tokens and inserts or updates `connections` (`status=active`, `expires_at`, `scopes`). An `audit_logs` row records `connection.grant`. This route is still planned, not implemented.
 2. **Refresh.** A scheduled job selects `status='active' AND expires_at < now() + 10 min` (index `(status, expires_at)`) and calls `AuthDefinition.refresh`. Workers also refresh lazily when an action fails with `auth_expired`.
 3. **Failure.** If the refresh token is rejected, the connection is set to `status=expired`. All workflows in `workflow_connections` for it go to `status=error` with `status_reason`, which drives the "Reconnect X" banner.
 4. **Revoke/delete.** In one transaction: call the provider's revoke endpoint (best effort), flag the dependent workflows, delete the row, and write an audit entry.
@@ -100,7 +114,7 @@ workflows that reference it and revokes its connections.
 |---|---|
 | `workflows` | Owner, name, status (`draft/on/off/error`), and two pointers: `latest_version_id` (what the builder shows) and `active_version_id` (what hooks execute). |
 | `workflow_versions` | **Immutable** snapshot `{trigger, nodes[], links[]}` matching `src/workflow/workflow.types.ts`. Every save inserts `version = max + 1`. A DB trigger refuses `UPDATE`. |
-| `workflow_triggers` | Projection of the active version's trigger node, for the hook engine: type, schedule, `next_run_at`, webhook token/secret, external subscription id, polling `cursor`, and a lease for multi-worker claiming. One per workflow. |
+| `workflow_triggers` | Projection of the active version's trigger node, for the hook engine: type, schedule (`cron` evaluated in `timezone`, UTC when null, or `interval_sec`), `next_run_at`, webhook token/secret, external subscription id, polling `cursor`, and a lease for multi-worker claiming. One per workflow. |
 | `workflow_connections` | Every connection referenced by the active version (trigger and action nodes), so revocation can find dependent workflows through a real foreign key. |
 | `connector_store` | Key/value state for connectors (`RunContext.store`), scoped per workflow and node. |
 
