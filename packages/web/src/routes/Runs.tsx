@@ -41,10 +41,21 @@ export function RunsRoute({ runs }: { runs: RunListItem[] }) {
     const times = finished
       .map((run) => runDuration(run))
       .filter((value): value is number => value !== null)
+    const failures = runs.filter((run) => run.status === 'failed' || run.status === 'cancelled')
+    const byWorkflow = new Map<string, number>()
+    for (const run of failures) {
+      const name = run.workflow.name || 'Unknown workflow'
+      byWorkflow.set(name, (byWorkflow.get(name) ?? 0) + 1)
+    }
+    let topFailure: { name: string; count: number } | null = null
+    for (const [name, count] of byWorkflow) {
+      if (!topFailure || count > topFailure.count) topFailure = { name, count }
+    }
     return {
       rate: finished.length ? Math.round((succeeded / finished.length) * 100) : 0,
-      failed: runs.filter((run) => run.status === 'failed' || run.status === 'cancelled').length,
+      failed: failures.length,
       average: times.length ? times.reduce((a, b) => a + b, 0) / times.length : 0,
+      topFailure,
     }
   }, [runs])
 
@@ -55,11 +66,18 @@ export function RunsRoute({ runs }: { runs: RunListItem[] }) {
       <div className="scroll flex-1 overflow-auto">
         <Page>
           <div className="card p-4">
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
               <Stat value={number(weekRuns)} label="runs this week" />
               <Stat value={`${stats.rate}%`} label="success rate" />
               <Stat value={String(stats.failed)} label="failed" tone="bad" />
               <Stat value={duration(stats.average)} label="average run" />
+              <div>
+                <div className="text-[18px] font-semibold leading-none">{stats.topFailure ? stats.topFailure.name : '—'}</div>
+                <div className="mt-1 text-[11.5px] text-mute">most failing AREA</div>
+                <div className="mt-0.5 text-[10.5px] text-faint">
+                  {stats.topFailure ? `${stats.topFailure.count} failed run${stats.topFailure.count === 1 ? '' : 's'}` : 'No failures in this period'}
+                </div>
+              </div>
             </div>
           </div>
 
