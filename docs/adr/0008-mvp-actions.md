@@ -1,6 +1,6 @@
 # ADR 0008 - MVP actions
 
-- Status: **Proposed**
+- Status: **Accepted**
 - Date: 2026-11-18
 - Checked against `main`: 2026-11-21
 - Deciders: the whole team

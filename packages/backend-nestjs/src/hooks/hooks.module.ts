@@ -5,10 +5,11 @@ import { UsersModule } from '../users/users.module';
 import { WorkflowsModule } from '../workflow/workflows.module';
 import { HooksController } from './hooks.controller';
 import { HooksService } from './hooks.service';
+import { SlackEventsService } from './slack-events.service';
 
 @Module({
   imports: [ConnectionsModule, TriggersModule, UsersModule, WorkflowsModule],
   controllers: [HooksController],
-  providers: [HooksService],
+  providers: [HooksService, SlackEventsService],
 })
 export class HooksModule {}

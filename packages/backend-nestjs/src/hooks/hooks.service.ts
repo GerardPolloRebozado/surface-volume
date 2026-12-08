@@ -15,7 +15,15 @@ import type {
 import { TriggersService } from '../triggers/triggers.service';
 import { withSpan } from '../telemetry/tracing';
 
-interface WebhookRequest {
+export interface WebhookTriggerRow {
+  id: string;
+  workflowId: string;
+  versionId: string;
+  connectionId: string | null;
+  inputs: unknown;
+}
+
+export interface WebhookRequest {
   method: string;
   headers: Record<string, string>;
   query: Record<string, string>;
@@ -84,6 +92,15 @@ export class HooksService {
       throw new UnauthorizedException();
     }
 
+    await this.deliver(trigger, webhook, incoming);
+    return undefined;
+  }
+
+  async deliver(
+    trigger: WebhookTriggerRow,
+    webhook: WebhookTrigger,
+    incoming: IncomingWebhook,
+  ): Promise<number> {
     const context = await this.contexts.build({
       workflowId: trigger.workflowId,
       nodeId: 'trigger',
@@ -92,15 +109,14 @@ export class HooksService {
     });
 
     const events = await webhook.parse(incoming, context);
+    if (events.length === 0) return 0;
     const version = await this.prisma.workflowVersion.findUniqueOrThrow({
       where: { id: trigger.versionId },
     });
-    await this.triggers.ingestEvents(
+    return this.triggers.ingestEvents(
       trigger,
       events,
       version.definition as unknown as PlannerWindow,
     );
-
-    return undefined;
   }
 }

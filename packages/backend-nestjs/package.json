@@ -68,7 +68,7 @@
     "rxjs": "7.8.2"
   },
   "devDependencies": {
-    "@nestjs/cli": "12.0.13",
+    "@nestjs/cli": "12.0.15",
     "@nestjs/schematics": "12.0.13",
     "@nestjs/testing": "12.5.1",
     "@types/bcryptjs": "3.0.0",
