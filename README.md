@@ -480,7 +480,7 @@ gh workflow run deploy.yml --repo GerardPolloRebozado/surface-volume
 sh k8s/up.sh
 ```
 
-Web through Ingress: http://localhost:8090. API: http://localhost:8080/health. Delete one backend pod and the other still answers. `sh k8s/break-redis.sh` is the broken component. Details: `docs/evidence/SYS-K8S.md`.
+Web through Ingress: http://localhost:8090. API: http://localhost:8080/health. The API has one replica. The runner has two: delete one runner pod and the other keeps consuming jobs. `sh k8s/break-redis.sh` is the broken component. Details: `docs/evidence/SYS-K8S.md`.
 
 ---
 

@@ -24,15 +24,18 @@ The script creates the `surface` kind cluster, installs ingress-nginx, and appli
 
 `/health` returns `commit` and `version` for the image tag that was applied.
 
-### Two API replicas
+### One API replica, two runners
+
+The API Deployment asks for 1 replica. It handles many requests per second, so a second copy does not change the demo. The runner Deployment asks for 2 replicas. Each runner executes one workflow at a time, so the second copy is what keeps the queue moving.
 
 ```bash
-kubectl -n surface get pods -l app=backend
-kubectl -n surface delete pod -l app=backend
-curl -fsS http://localhost:8080/health
+kubectl -n surface get pods -l app=runner
+pod=$(kubectl -n surface get pod -l app=runner -o jsonpath='{.items[0].metadata.name}')
+kubectl -n surface delete pod "$pod"
+kubectl -n surface get pods -l app=runner
 ```
 
-The Deployment asks for 2 replicas. Deleting one pod leaves the other serving. A replacement pod is scheduled. The curl still returns `status` `ok` while at least one pod is ready.
+Deleting one runner leaves the other consuming jobs. A replacement pod is scheduled. The API stays on its single replica at http://localhost:8080/health.
 
 ### Broken component
 
