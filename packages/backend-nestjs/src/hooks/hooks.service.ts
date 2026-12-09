@@ -11,6 +11,7 @@ import type { PlannerWindow } from '../workflow/planner';
 import { RunContextService } from '../workflow/run-context';
 import type {
   IncomingWebhook,
+  WebhookResponse,
   WebhookTrigger,
 } from '../workflow/triggers.types';
 import { TriggersService } from '../triggers/triggers.service';
@@ -45,7 +46,7 @@ export class HooksService {
   async receive(
     token: string,
     request: WebhookRequest,
-  ): Promise<{ status: number; body: unknown } | undefined> {
+  ): Promise<WebhookResponse | undefined> {
     return withSpan(
       'HooksService.receive',
       { 'http.request.method': request.method },
@@ -56,7 +57,7 @@ export class HooksService {
   private async receiveInner(
     token: string,
     request: WebhookRequest,
-  ): Promise<{ status: number; body: unknown } | undefined> {
+  ): Promise<WebhookResponse | undefined> {
     const trigger = await this.prisma.workflowTrigger.findUnique({
       where: { webhookToken: token },
       include: { workflow: { select: { userId: true } } },
@@ -85,9 +86,6 @@ export class HooksService {
       receivedAt: new Date().toISOString(),
     };
 
-    const handshake = webhook.handshake?.(incoming);
-    if (handshake) return handshake;
-
     let signingSecret: string | undefined;
     if (trigger.webhookSecretEnc) {
       const secret = this.crypto.decrypt(trigger.webhookSecretEnc);
@@ -100,6 +98,9 @@ export class HooksService {
     ) {
       throw new UnauthorizedException();
     }
+
+    const handshake = webhook.handshake?.(incoming);
+    if (handshake) return handshake;
 
     await this.deliver(trigger, webhook, incoming);
     return undefined;

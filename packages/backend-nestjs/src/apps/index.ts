@@ -12,6 +12,7 @@ import { mastodonApp } from './mastodon/mastodon.app';
 import { notionApp } from './notion/notion.app';
 import { slackApp } from './slack/slack.app';
 import { spotifyApp } from './spotify/spotify.app';
+import { twitchApp } from './twitch/twitch.app';
 import { timerApp } from './timer/timer.app';
 
 export const apps: AppDefinition[] = [
@@ -24,6 +25,7 @@ export const apps: AppDefinition[] = [
   spotifyApp,
   notionApp,
   slackApp,
+  twitchApp,
   timerApp,
 ];
 
