@@ -5,8 +5,9 @@ import { fetchOidcProviders } from '../lib/oidc'
 import { SigninRoute } from '../routes/Signin'
 
 const oidcLink = Astro.url.searchParams.get('oidcLink') ?? undefined
+const loginError = Astro.url.searchParams.get('error') ?? undefined
 const providers = await fetchOidcProviders(BACKEND_URL).catch(() => [])
 ---
 <Base title="Sign in · area">
-  <SigninRoute client:load oidcLink={oidcLink} providers={providers} />
+  <SigninRoute client:load oidcLink={oidcLink} loginError={loginError} providers={providers} />
 </Base>

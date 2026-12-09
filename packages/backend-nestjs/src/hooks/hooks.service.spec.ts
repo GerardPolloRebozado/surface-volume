@@ -3,6 +3,7 @@ jest.mock('@nestjs/common', () => ({
   NotFoundException: class NotFoundException extends Error {},
   UnauthorizedException: class UnauthorizedException extends Error {},
 }));
+jest.mock('../admin/access-policy', () => ({ AccessPolicy: class {} }));
 jest.mock('../prisma/prisma.service', () => ({ PrismaService: class {} }));
 jest.mock('../workflow/run-context', () => ({ RunContextService: class {} }));
 jest.mock('../triggers/triggers.service', () => ({
@@ -14,6 +15,7 @@ jest.mock('../connections/connection-crypto.service', () => ({
 
 import { UnauthorizedException } from '@nestjs/common';
 import { createHmac } from 'node:crypto';
+import type { AccessPolicy } from '../admin/access-policy';
 import type { ConnectionCryptoService } from '../connections/connection-crypto.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { TriggersService } from '../triggers/triggers.service';
@@ -53,6 +55,8 @@ function hooks() {
         id: 'trigger-1',
         workflowId: 'wf-1',
         appId: 'twitch',
+        connectionId: null,
+        workflow: { userId: 'user-1' },
         triggerKey: 'stream_online',
         enabled: true,
         webhookSecretEnc: Buffer.from('encrypted'),
@@ -62,7 +66,9 @@ function hooks() {
   const crypto = {
     decrypt: () => ({ secret: SECRET }),
   } as unknown as ConnectionCryptoService;
+  const access = { block: async () => null } as unknown as AccessPolicy;
   return new HooksService(
+    access,
     prisma,
     {} as RunContextService,
     {} as TriggersService,

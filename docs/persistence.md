@@ -64,7 +64,7 @@ erDiagram
 - Both are short-lived (`exp` of 15 to 60 minutes) and signed with a key separate from the access-token key.
 
 **Linking external identities.** Implemented for issue #143; see
-[ADR 0015](adr/0015-oidc-login.md).
+[ADR 0017](adr/0017-oidc-login.md).
 - On OIDC login, look up `(provider, sub)`. If found, sign that user in.
 - The in-flight login lives in `oauth_states` for 10 minutes (`purpose=login`):
   `state` doubles as the OIDC `nonce`, and the PKCE verifier is encrypted with
@@ -84,11 +84,11 @@ erDiagram
 | Table | Purpose |
 |---|---|
 | `connections` | A user's authorization for one service account (`AppCredential` in code). Tokens are stored only in `credentials_enc`. Unique `(user_id, app_id, external_account_id)`, so a user can connect two GitHub accounts but not the same one twice. |
-| `oauth_states` | `state` + encrypted PKCE `code_verifier` for an in-flight OIDC login (`purpose=login`, implemented) or OAuth connect (`purpose=connect`, not implemented yet). They live about 10 minutes. They are stored in Postgres because there is no Redis (ADR 0005). |
+| `oauth_states` | `state` + encrypted PKCE `code_verifier` for an in-flight OIDC login (`purpose=login`, implemented) or OAuth connect (`purpose=connect`, not implemented yet). They live about 10 minutes. They are stored in Postgres deliberately, so an in-flight login does not depend on the queue backend. |
 
 **Lifecycle of delegated credentials.** This is OAuth 2.0 for unattended service
 calls, not OIDC login: OIDC identity tokens never enter `connections`, and a
-service connection never creates a session. See [ADR 0015](adr/0015-oidc-login.md).
+service connection never creates a session. See [ADR 0017](adr/0017-oidc-login.md).
 
 1. **Grant.** The OAuth callback validates `oauth_states`, exchanges the code, then encrypts the tokens and inserts or updates `connections` (`status=active`, `expires_at`, `scopes`). An `audit_logs` row records `connection.grant`. This route is still planned, not implemented.
 2. **Refresh.** A scheduled job selects `status='active' AND expires_at < now() + 10 min` (index `(status, expires_at)`) and calls `AuthDefinition.refresh`. Workers also refresh lazily when an action fails with `auth_expired`.
@@ -196,7 +196,10 @@ RETURNING id;   -- no row returned => already seen, do not start a run
 | `consents` | Which policy version was accepted, and when. Kept after erasure with `user_id = NULL` and a keyed `subject_hash`, so consent can still be proven. |
 | `data_requests` | GDPR export/erasure requests, and user-requested exports such as run history. An export produces a `files` row and an expiring link. |
 | `push_devices`, `notifications` | FCM tokens for Android, and a sent-notification log used to throttle ("at most one per workflow per hour"). |
-| `users.role`, `users.status` | ENG-ADMIN: `admin` role; `suspended` blocks sign-in and disables hooks. |
+| `users.suspension_reason`, `users.suspended_at` | ENG-ADMIN: why and when an administrator suspended the account. Shown to the user at sign-in and emailed; cleared on reactivation. |
+| `users.role`, `users.status` | ENG-ADMIN: `admin` role; `suspended` blocks sign-in, access tokens and refresh, and pauses the user's triggers (`workflow_triggers.paused_by_suspension` remembers which ones, so reactivation resumes only those). |
+| `disabled_apps` | ENG-ADMIN: catalogue apps an administrator switched off. Catalogue code is unchanged; the row only gates the app. |
+| `connections.disabled_by_admin_at`, `disabled_by_admin_id` | ENG-ADMIN: administrative disable of one connection, separate from user revocation. Only an administrator clears it. |
 
 ## Deletion and erasure (SEC-GDPR)
 

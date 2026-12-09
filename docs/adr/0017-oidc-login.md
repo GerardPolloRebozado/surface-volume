@@ -1,4 +1,4 @@
-# ADR 0015 — OIDC login and identity linking
+# ADR 0017 — OIDC login and identity linking
 
 - Status: Accepted
 - Date: 2026-12-07

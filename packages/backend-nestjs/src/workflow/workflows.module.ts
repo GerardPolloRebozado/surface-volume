@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { QueueModule } from '../queue/queue.module';
 import { UsersModule } from '../users/users.module';
+import { AccessPolicyModule } from '../admin/access-policy.module';
 import { ConnectionsModule } from '../connections/connections.module';
 import { PlanEgressService } from '../connections/plan-egress';
 import { CustomConnectorsModule } from '../custom-connectors/custom-connectors.module';
@@ -19,6 +20,7 @@ import { WorkflowCrudService } from './workflow-crud.service';
     QueueModule,
     UsersModule,
     ConnectionsModule,
+    AccessPolicyModule,
     CustomConnectorsModule,
   ],
   controllers: [RunsController, WorkflowsController],

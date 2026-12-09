@@ -1,0 +1,23 @@
+---
+import App from '../layouts/App.astro'
+import { AdminRoute } from '../routes/Admin'
+import { ACCESS_COOKIE, BACKEND_URL } from '../lib/auth'
+import { fetchAdminApps, fetchAdminAudit, fetchAdminUsers } from '../lib/admin'
+
+const token = Astro.cookies.get(ACCESS_COOKIE)?.value ?? ''
+let loadError: string | null = null
+const load = <T,>(request: Promise<T>, fallback: T): Promise<T> =>
+  request.catch(() => {
+    loadError = 'Some administration data could not be loaded. Try refreshing.'
+    return fallback
+  })
+const [usersPage, apps, audit] = await Promise.all([
+  load(fetchAdminUsers(token, BACKEND_URL), { items: [], total: 0, limit: 25, offset: 0 }),
+  load(fetchAdminApps(token, BACKEND_URL), []),
+  load(fetchAdminAudit(token, BACKEND_URL), []),
+])
+const currentUserId = Astro.locals.user?.id ?? ''
+---
+<App title="Admin · area" active="admin">
+  <AdminRoute client:load initialUsers={usersPage} apps={apps} audit={audit} currentUserId={currentUserId} loadError={loadError} />
+</App>

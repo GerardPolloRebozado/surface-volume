@@ -6,6 +6,7 @@ import {
 } from '@nestjs/authentication';
 import { UsersService } from '../users/users.service';
 import { User } from '../generated/prisma/client';
+import { isSuspended } from '../users/user-access.js';
 
 @Injectable()
 export class JwtAuth extends JwtBearerProvider<User> {
@@ -21,6 +22,11 @@ export class JwtAuth extends JwtBearerProvider<User> {
     if (!claims.sub || claims.scope !== 'access') {
       return Promise.resolve(null);
     }
-    return this.usersRepository.findById(claims.sub);
+    return this.usersRepository.findById(claims.sub).then((user) => {
+      if (!user || isSuspended(user)) {
+        return null;
+      }
+      return user;
+    });
   }
 }

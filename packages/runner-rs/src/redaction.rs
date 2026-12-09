@@ -30,7 +30,10 @@ fn is_sensitive(key: &str) -> bool {
 
 fn clip(text: &str) -> String {
     if text.chars().count() > MAX_LENGTH {
-        format!("{}…[truncated]", text.chars().take(MAX_LENGTH).collect::<String>())
+        format!(
+            "{}…[truncated]",
+            text.chars().take(MAX_LENGTH).collect::<String>()
+        )
     } else {
         text.to_string()
     }
