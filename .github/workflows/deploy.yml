@@ -4,6 +4,13 @@ on:
   workflow_run:
     workflows: ["MAGIC ACTION"]
     types: [completed]
+  workflow_call:
+    inputs:
+      image_tag:
+        description: GHCR tag to run (dev, production, or a short SHA). Ignored when DEPLOY is false.
+        required: false
+        default: production
+        type: string
   workflow_dispatch:
     inputs:
       image_tag:
@@ -24,6 +31,7 @@ jobs:
     name: Apply or destroy
     if: >
       github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'workflow_call' ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
@@ -41,7 +49,7 @@ jobs:
       TF_VAR_connection_key: ${{ secrets.CONNECTION_KEY }}
     steps:
       - uses: actions/checkout@v6
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call'
         with:
           fetch-depth: 0
 
@@ -65,7 +73,7 @@ jobs:
           git fetch origin --tags --force
           expect_commit=""
           expect_version=""
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event_name }}" = "workflow_call" ]; then
             tag="${{ inputs.image_tag }}"
             if [ "$tag" = "dev" ]; then
               expect_version="dev"

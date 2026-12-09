@@ -12,10 +12,20 @@ on:
         description: Extra image tag. Channels are only dev and production.
         required: false
         type: string
+      gcp_deploy:
+        description: Apply or destroy GCP from this branch. Uses repo vars DEPLOY and OBSERVABILITY.
+        required: false
+        type: boolean
+        default: false
+      image_tag:
+        description: GHCR tag for GCP (dev, production, or a short SHA).
+        required: false
+        type: string
+        default: production
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ${{ inputs.gcp_deploy && 'gcp-deploy' || format('ci-{0}', github.event.pull_request.number || github.ref) }}
+  cancel-in-progress: ${{ !inputs.gcp_deploy }}
 
 permissions:
   contents: write
@@ -27,8 +37,17 @@ env:
   OTEL_SDK_DISABLED: "true"
 
 jobs:
+  gcp:
+    name: GCP apply or destroy
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.gcp_deploy }}
+    uses: ./.github/workflows/deploy.yml
+    with:
+      image_tag: ${{ inputs.image_tag }}
+    secrets: inherit
+
   backend:
     name: Backend - lint, test, build
+    if: ${{ !inputs.gcp_deploy }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -60,6 +79,7 @@ jobs:
 
   openapi:
     name: Backend - served OpenAPI + client generation
+    if: ${{ !inputs.gcp_deploy }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -255,6 +275,7 @@ jobs:
 
   kotlin:
     name: Kotlin client - lint, test, build
+    if: ${{ !inputs.gcp_deploy }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -348,6 +369,7 @@ jobs:
 
   audit:
     name: Dependency audit
+    if: ${{ !inputs.gcp_deploy }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
