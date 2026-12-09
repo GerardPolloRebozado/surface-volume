@@ -284,7 +284,9 @@ GHCR_TAG=dev docker compose \
 
 ## Google Cloud (`DEPLOY`)
 
-`deploy/gcp/` applies only when GitHub variable `DEPLOY` is `true`. `false` destroys Cloud Run, Cloud SQL, Memorystore, and the VPC connector. State stays in `gs://area-516218-tfstate`.
+`deploy/gcp/` applies only when GitHub variable `DEPLOY` is `true`. `false` destroys Cloud Run, Cloud SQL, Memorystore, the VPC connector, and the observability VM. State stays in `gs://area-516218-tfstate`.
+
+`OBSERVABILITY=true` adds the Grafana VM, and only while `DEPLOY` is also `true`. The admin password is Secret Manager secret `surface-grafana-admin`.
 
 ```bash
 gh workflow run deploy.yml -f image_tag=production

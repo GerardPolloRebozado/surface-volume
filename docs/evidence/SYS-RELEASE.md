@@ -43,8 +43,16 @@ Repository variable `DEPLOY` (Settings → Secrets and variables → Actions →
 
 | Value | What CI does |
 |---|---|
-| `false` or unset | `terraform apply -var=enabled=false` destroys Cloud Run, Cloud SQL, Memorystore, and the VPC connector |
+| `false` or unset | `terraform apply -var=enabled=false` destroys Cloud Run, Cloud SQL, Memorystore, the VPC connector, and the observability VM |
 | `true` | the same apply creates them and rolls the GHCR tag |
+
+Repository variable `OBSERVABILITY` is the Grafana switch. The VM (collector, Tempo, Prometheus, Loki, Grafana) is created only when `OBSERVABILITY=true` and `DEPLOY=true`. Any other combination destroys that VM and Cloud Run exports no telemetry. The workflow prints `http://<public-ip>:3001`. Log in as `admin`. The password is Secret Manager secret `surface-grafana-admin`:
+
+```bash
+gcloud secrets versions access latest --secret=surface-grafana-admin --project=area-516218
+```
+
+The first request can take a few minutes while the VM pulls the images. Local Grafana stays `docker compose -f deploy/observability/docker-compose.yml up -d`.
 
 The state bucket `area-516218-tfstate` is created once and is not destroyed by the switch. Runtime secrets `JWT_SECRET`, `INTERNAL_SERVICE_TOKEN`, and `CONNECTION_KEY` are GitHub secrets, copied into Secret Manager only while `DEPLOY=true`. They are not in the image or the git history.
 
@@ -83,7 +91,7 @@ gh workflow run deploy.yml --repo GerardPolloRebozado/surface-volume -f image_ta
 
 ## Limits
 
-- Google Cloud is created only after `GCP_SA_KEY` can manage Cloud Run, Cloud SQL, Memorystore, Secret Manager, and the state bucket, and after the three GitHub secrets above exist.
+- Google Cloud is created only after `GCP_SA_KEY` can manage Cloud Run, Cloud SQL, Memorystore, Secret Manager, Compute Engine, and the state bucket, and after the three GitHub secrets above exist.
 - Destroying the stack deletes the demo database.
 - Cloud SQL may keep the name `surface-pg` reserved for a few days after deletion.
 - The runner Cloud Run service has an nginx sidecar so the service has a port. The product check is the API `/health`, not that sidecar.

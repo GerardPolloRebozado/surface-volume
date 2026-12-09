@@ -15,3 +15,11 @@ output "image_tag" {
 output "enabled" {
   value = var.enabled
 }
+
+output "observability_enabled" {
+  value = local.observability_enabled
+}
+
+output "grafana_url" {
+  value = join("", [for instance in google_compute_instance.observability : "http://${instance.network_interface[0].access_config[0].nat_ip}:3001"])
+}

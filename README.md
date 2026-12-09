@@ -472,7 +472,11 @@ gh workflow run deploy.yml --repo GerardPolloRebozado/surface-volume -f image_ta
 gh workflow run deploy.yml --repo GerardPolloRebozado/surface-volume
 ```
 
-`false` destroys the paid resources. A failed health check after `true` sends Cloud Run traffic back to the previous revisions. Details: `docs/evidence/SYS-RELEASE.md`.
+`false` destroys the paid resources. A failed health check after `true` sends Cloud Run traffic back to the previous revisions.
+
+Grafana on Google Cloud uses a second Actions variable, `OBSERVABILITY`. The VM is created only when `OBSERVABILITY` and `DEPLOY` are both `true`. The workflow prints the Grafana URL. The admin user is `admin` and the password is Secret Manager secret `surface-grafana-admin`. Local Grafana is unchanged: `docker compose -f deploy/observability/docker-compose.yml up -d` on port 3001.
+
+Details: `docs/evidence/SYS-RELEASE.md`.
 
 ### Local Kubernetes
 

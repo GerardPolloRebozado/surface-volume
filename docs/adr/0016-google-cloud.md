@@ -27,7 +27,7 @@ What replaces the Azure resources when we deploy, still not built:
 - **Cloud Run** for one runner, CPU always allocated, minimum instances 1. The worker has to stay up to consume BullMQ. It cannot scale to zero.
 - **Cloud SQL for PostgreSQL**, `db-f1-micro`, single zone, 10 GiB SSD. Same Postgres as ADR 0003. Shared-core instances have no SLA; that is acceptable for the defense.
 - **Memorystore for Redis**, Basic, 1 GiB, only once the hosted runner exists. ADR 0005 deferred Redis. The runner now needs it, and this line is most of the bill.
-- Terraform in `deploy/gcp/` creates that stack only when `enabled=true`. GitHub variable `DEPLOY` sets that flag. `enabled=false` destroys Cloud Run, Cloud SQL, Memorystore and the VPC connector. The state bucket is not part of that destroy. See [ADR 0017](0017-release-and-local-cluster.md).
+- Terraform in `deploy/gcp/` creates that stack only when `enabled=true`. GitHub variable `DEPLOY` sets that flag. `enabled=false` destroys Cloud Run, Cloud SQL, Memorystore, the VPC connector and the observability VM. The state bucket is not part of that destroy. Grafana is a separate variable, `OBSERVABILITY`, and is created only when that variable and `DEPLOY` are both true. See [ADR 0017](0017-release-and-local-cluster.md).
 
 ### Alternatives rejected
 

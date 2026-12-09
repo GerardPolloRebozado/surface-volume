@@ -1,7 +1,13 @@
 # Cloud Run services: pull GHCR images only. Probes match deploy smoke checks (/health, /api/health).
 
 locals {
-  otel_env = {
+  otel_env = local.observability_enabled ? {
+    OTEL_TRACES_EXPORTER        = "otlp"
+    OTEL_METRICS_EXPORTER       = "otlp"
+    OTEL_LOGS_EXPORTER          = "otlp"
+    OTEL_EXPORTER_OTLP_ENDPOINT = local.otel_collector_endpoint
+    OTEL_EXPORTER_OTLP_PROTOCOL = "http/protobuf"
+    } : {
     OTEL_TRACES_EXPORTER  = "none"
     OTEL_METRICS_EXPORTER = "none"
     OTEL_LOGS_EXPORTER    = "none"
@@ -63,6 +69,10 @@ resource "google_cloud_run_v2_service" "backend" {
         }
       }
 
+      env {
+        name  = "OTEL_SERVICE_NAME"
+        value = "backend"
+      }
       env {
         name  = "NODE_ENV"
         value = "production"
@@ -181,6 +191,14 @@ resource "google_cloud_run_v2_service" "web" {
 
     service_account = google_service_account.run[0].email
 
+    dynamic "vpc_access" {
+      for_each = local.observability_enabled ? [1] : []
+      content {
+        connector = google_vpc_access_connector.main[0].id
+        egress    = "PRIVATE_RANGES_ONLY"
+      }
+    }
+
     containers {
       image = local.web_image
 
@@ -204,6 +222,10 @@ resource "google_cloud_run_v2_service" "web" {
         }
       }
 
+      env {
+        name  = "OTEL_SERVICE_NAME"
+        value = "web"
+      }
       env {
         name  = "BACKEND_URL"
         value = local.backend_url
@@ -273,6 +295,10 @@ resource "google_cloud_run_v2_service" "runner" {
         }
       }
 
+      env {
+        name  = "OTEL_SERVICE_NAME"
+        value = "runner"
+      }
       env {
         name  = "REDIS_URL"
         value = "redis://${google_redis_instance.main[0].host}:${google_redis_instance.main[0].port}"

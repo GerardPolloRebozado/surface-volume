@@ -1,7 +1,13 @@
 # Inputs for deploy/gcp. GitHub Actions maps secrets and vars here (see deploy.yml).
 
 variable "enabled" {
-  description = "Create the paid stack. False destroys Cloud Run, Cloud SQL, Memorystore and the VPC connector."
+  description = "Create the paid stack. False destroys Cloud Run, Cloud SQL, Memorystore, the VPC connector and the observability VM."
+  type        = bool
+  default     = false
+}
+
+variable "observability" {
+  description = "Create Grafana and the telemetry VM. Ignored unless enabled is true. False destroys only that VM."
   type        = bool
   default     = false
 }
