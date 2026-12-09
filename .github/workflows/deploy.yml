@@ -1,0 +1,21 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: GHCR tag to run (dev, production, or a short SHA). Ignored when DEPLOY is false.
+        required: false
+        default: production
+        type: string
+
+jobs:
+  terraform:
+    name: Apply or destroy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Stub on default branch
+        run: |
+          echo "This file only registers Deploy on main."
+          echo "Dispatch it with --ref pointing at the branch that has the real workflow."
+          exit 1
