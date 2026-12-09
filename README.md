@@ -463,7 +463,7 @@ Private packages need `docker login ghcr.io` with a GitHub token that can read p
 
 `deploy/gcp/` is Terraform for Cloud Run, Cloud SQL, Memorystore, and a VPC connector in `europe-west1`. It pulls GHCR tags. It does not build images.
 
-One-time, outside the destroy switch: a service account key in GitHub secret `GCP_SA_KEY`, and GitHub secrets `JWT_SECRET`, `INTERNAL_SERVICE_TOKEN`, `CONNECTION_KEY`. The workflow creates the state bucket `gs://area-516218-tfstate` and does not delete it.
+One-time, outside the destroy switch: a service account key in GitHub secret `GCP_SA_KEY`, and GitHub secrets `JWT_SECRET`, `INTERNAL_SERVICE_TOKEN`, `CONNECTION_KEY`. The workflow creates the state bucket `gs://light-scarab-516215-q1-tfstate` and does not delete it.
 
 Set the Actions variable `DEPLOY` to `true` or `false`, then:
 

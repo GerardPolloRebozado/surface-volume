@@ -14,7 +14,7 @@ variable "observability" {
 
 variable "project_id" {
   type    = string
-  default = "area-516218"
+  default = "light-scarab-516215-q1"
 }
 
 variable "region" {

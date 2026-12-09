@@ -37,10 +37,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      GCP_PROJECT: area-516218
+      GCP_PROJECT: light-scarab-516215-q1
       GCP_REGION: europe-west1
-      TF_STATE_BUCKET: area-516218-tfstate
-      TF_VAR_project_id: area-516218
+      TF_STATE_BUCKET: light-scarab-516215-q1-tfstate
+      TF_VAR_project_id: light-scarab-516215-q1
       TF_VAR_region: europe-west1
       TF_VAR_enabled: ${{ vars.DEPLOY == 'true' && 'true' || 'false' }}
       TF_VAR_observability: ${{ vars.DEPLOY == 'true' && vars.OBSERVABILITY == 'true' && 'true' || 'false' }}

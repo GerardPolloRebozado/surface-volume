@@ -54,7 +54,7 @@ gcloud secrets versions access latest --secret=surface-grafana-admin --project=a
 
 The first request can take a few minutes while the VM pulls the images. Local Grafana stays `docker compose -f deploy/observability/docker-compose.yml up -d`.
 
-The state bucket `area-516218-tfstate` is created once and is not destroyed by the switch. Runtime secrets `JWT_SECRET`, `INTERNAL_SERVICE_TOKEN`, and `CONNECTION_KEY` are GitHub secrets, copied into Secret Manager only while `DEPLOY=true`. They are not in the image or the git history.
+The state bucket `light-scarab-516215-q1-tfstate` is created once and is not destroyed by the switch. Runtime secrets `JWT_SECRET`, `INTERNAL_SERVICE_TOKEN`, and `CONNECTION_KEY` are GitHub secrets, copied into Secret Manager only while `DEPLOY=true`. They are not in the image or the git history.
 
 ```bash
 # stop spending

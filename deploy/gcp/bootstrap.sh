@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-project="${GCP_PROJECT:-area-516218}"
+project="${GCP_PROJECT:-light-scarab-516215-q1}"
 bucket="${TF_STATE_BUCKET:-${project}-tfstate}"
 
 if gcloud storage buckets describe "gs://${bucket}" --project="${project}" >/dev/null 2>&1; then
