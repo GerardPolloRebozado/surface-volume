@@ -49,7 +49,7 @@ Repository variable `DEPLOY` (Settings → Secrets and variables → Actions →
 Repository variable `OBSERVABILITY` is the Grafana switch. The VM (collector, Tempo, Prometheus, Loki, Grafana) is created only when `OBSERVABILITY=true` and `DEPLOY=true`. Any other combination destroys that VM and Cloud Run exports no telemetry. The workflow prints `http://<public-ip>:3001`. Log in as `admin`. The password is Secret Manager secret `surface-grafana-admin`:
 
 ```bash
-gcloud secrets versions access latest --secret=surface-grafana-admin --project=area-516218
+gcloud secrets versions access latest --secret=surface-grafana-admin --project=light-scarab-516215-q1
 ```
 
 The first request can take a few minutes while the VM pulls the images. Local Grafana stays `docker compose -f deploy/observability/docker-compose.yml up -d`.
