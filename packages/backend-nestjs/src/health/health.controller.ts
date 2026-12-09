@@ -1,21 +1,20 @@
 import { Public } from '@nestjs/authentication';
 import { Controller, Get } from '@nestjs/common';
-import {
-  HealthCheck,
-  HealthCheckService,
-  PrismaHealthIndicator,
-} from '@nestjs/terminus';
-import { PrismaService } from '../prisma/prisma.service';
+import { HealthCheck, HealthCheckService } from '@nestjs/terminus';
+import { AuthProvidersHealthIndicator } from './auth-providers.health';
+import { DatabaseHealthIndicator } from './database.health';
 import { RedisHealthIndicator } from './redis.health';
+import { WorkerHealthIndicator } from './worker.health';
 
 @Public()
 @Controller('health')
 export class HealthController {
   constructor(
     private readonly health: HealthCheckService,
-    private readonly prismaIndicator: PrismaHealthIndicator,
-    private readonly prisma: PrismaService,
+    private readonly database: DatabaseHealthIndicator,
     private readonly redis: RedisHealthIndicator,
+    private readonly worker: WorkerHealthIndicator,
+    private readonly authProviders: AuthProvidersHealthIndicator,
   ) {}
 
   @Get()
@@ -27,8 +26,10 @@ export class HealthController {
   @HealthCheck()
   readiness() {
     return this.health.check([
-      () => this.prismaIndicator.pingCheck('database', this.prisma),
+      () => this.database.pingCheck(),
       () => this.redis.pingCheck(),
+      () => this.worker.pingCheck(),
+      () => this.authProviders.pingCheck(),
     ]);
   }
 }
