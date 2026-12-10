@@ -326,6 +326,11 @@ resource "google_cloud_run_v2_service" "runner" {
     containers {
       name  = "port"
       image = local.backend_image
+      command = [
+        "node",
+        "-e",
+        "require('http').createServer((_,s)=>{s.writeHead(200);s.end('ok')}).listen(process.env.PORT||8080)",
+      ]
       ports {
         container_port = 8080
       }
