@@ -251,7 +251,8 @@ resource "google_cloud_run_v2_service" "web" {
   depends_on = [google_cloud_run_v2_service.backend]
 }
 
-# Rust BullMQ worker: always-on (cpu_idle false), Redis + internal API. Not public; nginx satisfies Run port requirement.
+# Rust BullMQ worker: always-on (cpu_idle false), Redis + internal API. Not public.
+# Cloud Run requires a listening port; the sidecar must be GHCR (same registry as the runner).
 resource "google_cloud_run_v2_service" "runner" {
   count               = var.enabled ? 1 : 0
   name                = "surface-runner"
@@ -324,9 +325,9 @@ resource "google_cloud_run_v2_service" "runner" {
 
     containers {
       name  = "port"
-      image = "nginx:1.27-alpine"
+      image = local.backend_image
       ports {
-        container_port = 80
+        container_port = 8080
       }
       resources {
         limits = {
