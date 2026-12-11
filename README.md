@@ -191,6 +191,13 @@ cd packages/frontend-kmp
 ./gradlew :androidApp:installDebug
 ```
 
+The server address is set inside the app, not only at build time: on the sign-in
+screen tap **Change** next to "Server: …" (or **Settings → Server address** once
+signed in). It is saved on the device and survives restarts. Use
+`http://10.0.2.2:8080` from the Android emulator, or `http://<LAN IP of the
+machine running the API>:8080` from a phone on the same network. The build-time
+`SURFACE_VOLUME_API_BASE_URL` only sets the default.
+
 Both UIs read the same API shape from `packages/contract` (types derived from the
 backend's graph) and the same demo JSON from `packages/contract/fixtures`.
 

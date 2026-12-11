@@ -14,6 +14,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.isSuccess
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -195,6 +196,24 @@ object MobileApi {
                 throw Exception("Request failed (${response.status.value})")
             }
             return response.body<T>()
+        } finally {
+            client.close()
+        }
+    }
+
+    suspend fun health(config: ApiConfig): Result<Unit> {
+        val client = client()
+        return try {
+            val response = client.request(url(config, "/health")) { method = HttpMethod.Get }
+            if (response.status.isSuccess()) {
+                Result.success(Unit)
+            } else {
+                Result.failure(Exception("The server answered ${response.status.value}"))
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(Exception(error.message ?: "The server could not be reached"))
         } finally {
             client.close()
         }

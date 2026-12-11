@@ -20,6 +20,17 @@ This is a Kotlin Multiplatform project targeting Android, iOS, Web, Desktop (JVM
     Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./shared/src/jvmMain/kotlin)
     folder is the appropriate location.
 
+### Server address
+
+The app talks to the API at a server address the user can change at runtime: on the
+sign-in screen tap **Change** next to "Server: …", or open **Settings → Server address**.
+The value is validated, can be checked with **Test connection** (`GET /health`), and is
+saved on the device, so it survives restarts. **Use default** goes back to the
+build-time value (`SURFACE_VOLUME_API_BASE_URL`, default `http://10.0.2.2:8080` on Android).
+
+- Android emulator: `http://10.0.2.2:8080`
+- Physical device on the same network: `http://<your computer's LAN IP>:8080`
+
 ### Running the apps
 
 Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and options:

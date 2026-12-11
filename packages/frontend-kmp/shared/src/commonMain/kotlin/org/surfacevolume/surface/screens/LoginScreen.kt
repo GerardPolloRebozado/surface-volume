@@ -340,11 +340,7 @@ fun LoginScreen(
                         fontSize = 10.5.sp,
                         lineHeight = 17.sp,
                     )
-                    HintText(
-                        text = "Connected to ${config.url("")}",
-                        fontSize = 10.5.sp,
-                        lineHeight = 17.sp,
-                    )
+                    ServerAddressLink(modifier = Modifier.fillMaxWidth())
                 }
             }
         }
