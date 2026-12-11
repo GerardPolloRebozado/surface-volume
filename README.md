@@ -253,8 +253,14 @@ On first launch, tap **Change** next to "Server: …" on the sign-in screen (lat
 | Android emulator | `http://10.0.2.2:8080` (the default baked into the APK) |
 | Phone on the same network | `http://<LAN IP of the machine running Compose>:8080` |
 
-`SURFACE_VOLUME_API_BASE_URL` in the root `.env` changes the default baked into the
-APK at build time; users can still override it in the app.
+To bake a different default address into the APK, set it for the build command
+(users can still change it in the app). The root `.env` is not read for build
+arguments when the compose file lives in `deploy/app/`:
+
+```bash
+SURFACE_VOLUME_API_BASE_URL=http://192.168.1.10:8080 \
+  docker compose -f deploy/app/docker-compose.yml run --rm --build mobile
+```
 
 ---
 
