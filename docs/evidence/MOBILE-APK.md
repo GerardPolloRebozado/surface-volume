@@ -53,11 +53,34 @@ The built web server (`node dist/server/entry.mjs`) was run on a spare port:
 | `GET /client.apk`, file present | `200`, `application/vnd.android.package-archive`, `content-length: 16747473`, `attachment; filename="client.apk"`; the body is byte-identical to the file |
 | `GET /android` without a session | `302 /signin` (the page is authenticated; the download is public) |
 
+## Local network permission (Android 17, SDK 37)
+
+From the rebuilt stack, `Test connection` to the default `http://10.0.2.2:8080` timed
+out, while Chrome on the same emulator loaded `/health`.
+
+| App state | `Test connection` to `http://10.0.2.2:8080` |
+|---|---|
+| `ACCESS_LOCAL_NETWORK` not declared | Connect timeout |
+| Declared and granted (`pm grant`) | Server reachable |
+| Revoked (`pm revoke`) | Connect timeout |
+| Fix: declared and requested in `MainActivity` at startup; user taps Allow | Server reachable |
+| Relaunch after granting | No second prompt |
+
+A LAN address such as `192.168.1.248` worked without the permission only because it
+is not on the emulator's own subnet. On a phone, the computer's LAN address is on the
+same subnet, so it needs the permission too.
+
+## Full stack (rebuilt in place)
+
+`docker compose -f deploy/app/docker-compose.yml up -d --build`: exit 0 in 2 min 54 s.
+`mobile` exited 0. backend, web and runner were up with 0 restarts.
+`GET /health` returned 200. `GET http://localhost:4321/client.apk` returned 200 and was byte-identical to
+`dist/android/client.apk`. `GET /android` without a session returned 302 to `/signin`.
+
 ## Not verified
 
-- The full `up -d --build` stack from the fresh clone was not started next to the
-  developer's running `surface-app` stack, because the ports and the `backend` alias on
-  `surface-net` would collide. The web container's read-only mount of `dist/android`
-  takes effect when the `web` container is recreated.
-- The Docker-built APK was not installed on a device; the identical Gradle debug
-  build was.
+- The full stack was rebuilt in place, not started from the fresh clone, because
+  the developer's stack was using the same ports and network alias.
+- Settings → Server address while signed in (needs an account).
+- Emulator runs showed "isn't responding" dialogs while the load was high (8 GB host
+  with Docker at 4 GB). The app's traces could not be read on a non-root image.

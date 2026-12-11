@@ -245,8 +245,18 @@ Install and point the app at your server:
 adb install -r dist/android/client.apk
 ```
 
+On Android 17 and later the app asks at startup to connect to nearby devices
+(`ACCESS_LOCAL_NETWORK`). Allow it: without it Android blocks connections to
+addresses on the device's own network, including `10.0.2.2` on the emulator and your
+computer's LAN address on a phone. If you denied it, enable it in the app's
+Android settings (Permissions → Nearby devices).
+
 On first launch, tap **Change** next to "Server: …" on the sign-in screen (later:
 **Settings → Server address**). The address is saved on the device.
+
+Each machine signs debug builds with its own key, so an APK built by Compose cannot
+replace one built by Gradle on your machine (or the other way round). Uninstall
+first: `adb uninstall org.surfacevolume.surface`.
 
 | Device | Server address |
 |---|---|

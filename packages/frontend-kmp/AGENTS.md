@@ -88,7 +88,9 @@ it resolves in this order:
 4. `http://10.0.2.2:8080`
 
 The emulator reaches the host at `10.0.2.2`; a physical device needs the machine's
-LAN IP. Desktop and web pass their default from the entry point.
+LAN IP. Since `targetSdk` 37, reaching the device's own network needs the runtime
+permission `ACCESS_LOCAL_NETWORK`; `MainActivity` requests it at startup. Without it,
+connections to `10.0.2.2` or a LAN address time out. Desktop and web pass their default from the entry point.
 
 ## Commands
 
