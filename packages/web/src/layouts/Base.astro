@@ -1,10 +1,13 @@
 ---
 import '../index.css'
+import { translator } from '../i18n'
 interface Props { title?: string }
-const { title = 'area · the workflow is the page' } = Astro.props
+const locale = Astro.locals.locale
+const t = translator(locale)
+const { title = t('app.tagline') } = Astro.props
 ---
 <!doctype html>
-<html lang="en">
+<html lang={locale}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

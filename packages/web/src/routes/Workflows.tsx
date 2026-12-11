@@ -2,11 +2,13 @@ import { useState } from 'react'
 
 import { Topbar } from '@/components/Topbar'
 import { Icon } from '@/components/Icon'
+import { I18nProvider } from '@/components/I18nProvider'
 import { ListRow } from '@/components/ListRow'
 import { Page } from '@/components/Page'
 import { Pill } from '@/components/Pill'
 import { ServiceMark } from '@/components/ServiceMark'
 import type { WorkflowListItem } from '@/data/contract'
+import { useI18n, type Locale } from '@/i18n'
 import { relativeTime } from '@/lib/format'
 import {
   createWorkflow,
@@ -16,11 +18,16 @@ import {
   runWorkflow,
 } from '@/lib/workflows'
 
-export function WorkflowsRoute({
-  workflows,
-}: {
-  workflows: WorkflowListItem[]
-}) {
+export function WorkflowsRoute({ locale, workflows }: { locale: Locale; workflows: WorkflowListItem[] }) {
+  return (
+    <I18nProvider locale={locale}>
+      <Workflows workflows={workflows} />
+    </I18nProvider>
+  )
+}
+
+function Workflows({ workflows }: { workflows: WorkflowListItem[] }) {
+  const { t, plural, maybe } = useI18n()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -38,13 +45,13 @@ export function WorkflowsRoute({
 
   return (
     <div className="flex h-full flex-col">
-      <Topbar title="Workflows" subtitle="Your automations" />
+      <Topbar title={t('nav.workflows')} subtitle={t('workflows.subtitle')} />
 
       <div className="scroll flex-1 overflow-auto">
         <Page>
           <div className="mb-4 flex items-center justify-between gap-3">
             <div className="text-[12px] text-mute">
-              {workflows.length} workflow{workflows.length === 1 ? '' : 's'}
+              {plural('workflows.count', workflows.length)}
             </div>
             <button
               type="button"
@@ -52,12 +59,12 @@ export function WorkflowsRoute({
               disabled={busy}
               onClick={() =>
                 act(async () => {
-                  const created = await createWorkflow('Untitled workflow')
+                  const created = await createWorkflow(t('workflows.untitled'))
                   window.location.href = `/builder/${created.id}`
                 }, false)
               }
             >
-              New workflow
+              {t('workflows.new')}
             </button>
           </div>
 
@@ -78,26 +85,26 @@ export function WorkflowsRoute({
                             {workflow.name}
                           </a>
                           <div className="text-[11.5px] text-mute">
-                            {item.services.length > 0 ? item.services.join(' · ') : 'No services used'}
+                            {item.services.length > 0 ? item.services.join(' · ') : t('workflows.noServices')}
                             {workflow.statusReason ? ` · ${workflow.statusReason}` : ''}
                           </div>
                           <div className="text-[11px] text-faint">
                             {workflow.lastRunAt
-                              ? `Last run ${relativeTime(workflow.lastRunAt)}`
-                              : 'Never run'}
+                              ? t('workflows.lastRun', { time: relativeTime(t, workflow.lastRunAt) })
+                              : t('workflows.neverRun')}
                           </div>
                         </>
                       }
                       trailing={
                         <>
-                          <Pill tone={tone}>{workflow.status}</Pill>
+                          <Pill tone={tone}>{maybe(`status.workflow.${workflow.status}`, workflow.status)}</Pill>
                           <button
                             type="button"
                             className="btn btn-quiet btn-sm"
                             disabled={busy}
                             onClick={() => act(() => runWorkflow(workflow.id))}
                           >
-                            Run now
+                            {t('workflows.runNow')}
                           </button>
                           <button
                             type="button"
@@ -111,7 +118,7 @@ export function WorkflowsRoute({
                               )
                             }
                           >
-                            {workflow.status === 'on' ? 'Pause' : 'Enable'}
+                            {workflow.status === 'on' ? t('workflows.pause') : t('workflows.enable')}
                           </button>
                           <button
                             type="button"
@@ -119,7 +126,7 @@ export function WorkflowsRoute({
                             disabled={busy}
                             onClick={() => act(() => deleteWorkflow(workflow.id))}
                           >
-                            Delete
+                            {t('common.delete')}
                           </button>
                         </>
                       }
@@ -133,13 +140,13 @@ export function WorkflowsRoute({
               <span className="grid mx-auto h-10 w-10 place-items-center rounded-xl bg-fill text-mute">
                 <Icon name="grid" size={18} />
               </span>
-              <div className="mt-3 text-[13px] font-semibold">No workflows yet</div>
-              <div className="mt-1 text-[12px] text-mute">Create one to start automating.</div>
+              <div className="mt-3 text-[13px] font-semibold">{t('workflows.emptyTitle')}</div>
+              <div className="mt-1 text-[12px] text-mute">{t('workflows.emptyBody')}</div>
             </div>
           )}
 
           <div className="mt-5 text-[11px] font-semibold uppercase tracking-[.09em] text-faint">
-            Connected services
+            {t('workflows.connectedServices')}
           </div>
           <div className="mt-2 flex flex-wrap gap-2">
             {Array.from(new Set(workflows.flatMap((item) => item.services))).map((name) => (
@@ -149,7 +156,7 @@ export function WorkflowsRoute({
               </span>
             ))}
             {workflows.every((item) => item.services.length === 0) ? (
-              <span className="text-[12px] text-mute">Connect a service from the Services page.</span>
+              <span className="text-[12px] text-mute">{t('workflows.connectHint')}</span>
             ) : null}
           </div>
         </Page>

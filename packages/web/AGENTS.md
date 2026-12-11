@@ -13,6 +13,7 @@ API: no local database, no client-side store, no demo data in production screens
 | `src/components/` | `Page`, `Topbar`, `Pill`, `Stat`, `ListRow`, charts, icons |
 | `src/layouts/` | `Base.astro` (public), `App.astro` (authenticated shell) |
 | `src/data/contract.ts` | Re-exports `@contract/types` |
+| `src/i18n/` | `en.ts` (source of truth), `fr.ts`, `translator`, `useI18n`, locale negotiation |
 | `src/middleware.ts` | Auth redirect, route span |
 
 ## Data flow
@@ -64,6 +65,14 @@ bash scripts/generate-api-client.sh
 
 or an already-generated directory. The web currently uses the generated client only
 for auth (`src/lib/api-client.ts`); the rest uses typed `fetch` helpers.
+
+## Languages
+
+English and French. The middleware sets `Astro.locals.locale` from the `area.lang`
+cookie, then `Accept-Language`. Pages pass `locale` to the island, and the island
+wraps itself in `<I18nProvider>`. Components call `useI18n()` / `useT()`. Never
+hardcode a user-facing string: add it to `en.ts` and `fr.ts`. Full guide:
+[`docs/i18n.md`](../../docs/i18n.md).
 
 ## Styling
 

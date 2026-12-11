@@ -1,7 +1,10 @@
 ---
+import { translator } from '../i18n'
 import App from '../layouts/App.astro'
 import { AndroidRoute } from '../routes/Android'
+const locale = Astro.locals.locale
+const t = translator(locale)
 ---
-<App title="Android client · area" active="android">
-  <AndroidRoute client:load />
+<App title={t('page.title', { page: t('nav.android') })} active="android">
+  <AndroidRoute client:load locale={locale} />
 </App>

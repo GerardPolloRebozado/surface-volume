@@ -1,4 +1,5 @@
 ---
+import { translator } from '../i18n'
 import App from '../layouts/App.astro'
 import { ServicesRoute } from '../routes/Services'
 import { ACCESS_COOKIE, BACKEND_URL } from '../lib/auth'
@@ -11,7 +12,9 @@ const [apps, connections, customConnectors] = await Promise.all([
   fetchConnections(token, BACKEND_URL).catch(() => []),
   fetchCustomConnectors(token, BACKEND_URL).catch(() => []),
 ])
+const locale = Astro.locals.locale
+const t = translator(locale)
 ---
-<App title="Services · area" active="services">
-  <ServicesRoute client:load apps={apps} connections={connections} customConnectors={customConnectors} initialApp={focusApp} />
+<App title={t('page.title', { page: t('nav.services') })} active="services">
+  <ServicesRoute client:load locale={locale} apps={apps} connections={connections} customConnectors={customConnectors} initialApp={focusApp} />
 </App>

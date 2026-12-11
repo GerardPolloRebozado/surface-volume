@@ -2,20 +2,22 @@
 import Base from './Base.astro'
 import { initials } from '../lib/session'
 import { Icon } from '../components/Icon'
+import { translator } from '../i18n'
 
 interface Props { title?: string; active?: string }
 const { title = 'area', active = '' } = Astro.props
 const user = Astro.locals.user
+const t = translator(Astro.locals.locale)
 
 const primary = [
-  { to: '/workflows', label: 'Workflows', icon: 'grid' },
-  { to: '/runs', label: 'Runs', icon: 'activity' },
-  { to: '/services', label: 'Services', icon: 'bolt' },
+  { to: '/workflows', label: t('nav.workflows'), icon: 'grid' },
+  { to: '/runs', label: t('nav.runs'), icon: 'activity' },
+  { to: '/services', label: t('nav.services'), icon: 'bolt' },
 ]
 const secondary = [
-  ...(user?.role === 'admin' ? [{ to: '/admin', label: 'Admin', icon: 'sliders' }] : []),
-  { to: '/android', label: 'Android client', icon: 'phone' },
-  { to: '/settings', label: 'Settings', icon: 'sliders' },
+  ...(user?.role === 'admin' ? [{ to: '/admin', label: t('nav.admin'), icon: 'sliders' }] : []),
+  { to: '/android', label: t('nav.android'), icon: 'phone' },
+  { to: '/settings', label: t('nav.settings'), icon: 'sliders' },
 ]
 const isActive = (to: string) => (to === '/' ? active === '' || active === 'workflows' : active === to.slice(1))
 ---
@@ -31,13 +33,15 @@ const isActive = (to: string) => (to === '/' ? active === '' || active === 'work
       document.addEventListener('DOMContentLoaded', function () {
         var button = document.getElementById('side-menu-toggle')
         if (!button) return
+        var expandLabel = button.getAttribute('data-label-expand') || ''
+        var collapseLabel = button.getAttribute('data-label-collapse') || ''
         function collapsed() {
           return document.documentElement.getAttribute('data-side-collapsed') === 'true'
         }
         function sync() {
           var isCollapsed = collapsed()
           button.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true')
-          button.setAttribute('aria-label', isCollapsed ? 'Expand side menu' : 'Collapse side menu')
+          button.setAttribute('aria-label', isCollapsed ? expandLabel : collapseLabel)
           document.documentElement.classList.add('side-ready')
         }
         sync()
@@ -54,7 +58,7 @@ const isActive = (to: string) => (to === '/' ? active === '' || active === 'work
     })()
   </script>
   <div class="h-screen">
-    <a href="#main" class="skip">Skip to main content</a>
+    <a href="#main" class="skip">{t('nav.skip')}</a>
     <div class="flex h-full">
       <aside id="side-menu" class="side-menu hidden shrink-0 flex-col gap-0.5 overflow-hidden border-r border-line bg-side p-3 lg:flex">
         <div class="side-head flex items-center gap-2 px-1 pb-3 pt-2">
@@ -65,14 +69,16 @@ const isActive = (to: string) => (to === '/' ? active === '' || active === 'work
             class="side-toggle btn btn-ghost btn-icon btn-sm"
             aria-controls="side-menu"
             aria-expanded="true"
-            aria-label="Collapse side menu"
+            aria-label={t('nav.collapse')}
+            data-label-collapse={t('nav.collapse')}
+            data-label-expand={t('nav.expand')}
           >
             <span class="side-when-open"><Icon name="chevron-left" size={16} /></span>
             <span class="side-when-collapsed"><Icon name="chevron-right" size={16} /></span>
           </button>
         </div>
-        <div class="side-label px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[.09em] text-faint">Automation</div>
-        <nav aria-label="Automation" class="flex flex-col gap-0.5">
+        <div class="side-label px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[.09em] text-faint">{t('nav.automation')}</div>
+        <nav aria-label={t('nav.automation')} class="flex flex-col gap-0.5">
           {primary.map((item) => (
             <a href={item.to} title={item.label} class:list={['side-link flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px]', isActive(item.to) ? 'bg-fill font-semibold text-ink' : 'text-mute hover:bg-fill hover:text-ink']}>
               <Icon name={item.icon} size={17} className="shrink-0" />
@@ -80,8 +86,8 @@ const isActive = (to: string) => (to === '/' ? active === '' || active === 'work
             </a>
           ))}
         </nav>
-        <div class="side-label mt-4 px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[.09em] text-faint">Workspace</div>
-        <nav aria-label="Workspace" class="flex flex-col gap-0.5">
+        <div class="side-label mt-4 px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[.09em] text-faint">{t('nav.workspace')}</div>
+        <nav aria-label={t('nav.workspace')} class="flex flex-col gap-0.5">
           {secondary.map((item) => (
             <a href={item.to} title={item.label} class:list={['side-link flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px]', isActive(item.to) ? 'bg-fill font-semibold text-ink' : 'text-mute hover:bg-fill hover:text-ink']}>
               <Icon name={item.icon} size={17} className="shrink-0" />
@@ -92,12 +98,12 @@ const isActive = (to: string) => (to === '/' ? active === '' || active === 'work
         <div class="side-user mt-auto flex items-center gap-2.5 rounded-xl p-2">
           <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent-soft text-[12px] font-semibold text-accent">{initials(user)}</span>
           <span class="side-label min-w-0 flex-1">
-            <span class="block truncate text-[12.5px] font-semibold">{user?.username ?? user?.email ?? 'Not signed in'}</span>
+            <span class="block truncate text-[12.5px] font-semibold">{user?.username ?? user?.email ?? t('nav.notSignedIn')}</span>
             <span class="block truncate text-[11px] text-mute">{user?.email ?? ''}</span>
           </span>
-          <a href="/api/auth/signout" class="side-signout btn btn-ghost btn-sm" title="Sign out">
+          <a href="/api/auth/signout" class="side-signout btn btn-ghost btn-sm" title={t('nav.signOut')}>
             <Icon name="logout" size={15} className="side-when-collapsed" />
-            <span class="side-label">Sign out</span>
+            <span class="side-label">{t('nav.signOut')}</span>
           </a>
         </div>
       </aside>
