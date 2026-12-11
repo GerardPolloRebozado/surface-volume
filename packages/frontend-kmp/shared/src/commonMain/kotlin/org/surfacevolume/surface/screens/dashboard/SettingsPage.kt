@@ -126,17 +126,5 @@ internal fun SettingsPage(
                 modifier = Modifier.widthIn(max = 180.dp),
             )
         }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(AppIcon.Info, size = 14.dp, tint = colors.faint)
-            Text(
-                text = "Mock data",
-                color = colors.faint,
-                fontSize = 11.sp,
-            )
-        }
     }
 }
