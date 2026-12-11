@@ -22,6 +22,11 @@ Docker Compose is the deployment target for 1.0:
 - `deploy/app/docker-compose.yml` builds the backend, web and runner images from
   their Dockerfiles, loads secrets through `env_file: ../../.env`, joins the
   external `surface-net` network and supports `--scale runner=N`.
+- The app project also has a one-shot `mobile` service
+  (`packages/frontend-kmp/Dockerfile`, `linux/amd64`) that builds the debug APK into
+  `dist/android/client.apk`; the web mounts that folder read-only and serves it at
+  `/client.apk`. The GHCR override puts `mobile` behind the `apk` profile because no
+  mobile image is published.
 - `deploy/observability/docker-compose.yml` provides Grafana, Tempo, Loki,
   Prometheus and the OTLP collector.
 - README §1 gives the full fresh-clone order, including the gitignored generated
