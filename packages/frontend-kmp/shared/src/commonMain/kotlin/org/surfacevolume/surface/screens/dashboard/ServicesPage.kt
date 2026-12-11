@@ -32,6 +32,9 @@ import org.surfacevolume.surface.components.PillTone
 import org.surfacevolume.surface.components.ServiceIcon
 import org.surfacevolume.surface.components.TextField
 import org.surfacevolume.surface.components.TopRule
+import org.surfacevolume.surface.i18n.S
+import org.surfacevolume.surface.i18n.t
+import org.surfacevolume.surface.i18n.tPlural
 
 @Composable
 internal fun ServicesPage(
@@ -54,14 +57,14 @@ internal fun ServicesPage(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Your connections",
+                    text = t(S.ServicesYours),
                     color = colors.ink,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = "$connected of ${connections.size} connected",
+                    text = t(S.ServicesConnectedCount, connected, connections.size),
                     color = colors.mute,
                     fontSize = 11.5.sp,
                 )
@@ -69,7 +72,7 @@ internal fun ServicesPage(
             if (connections.isEmpty()) {
                 TopRule()
                 Text(
-                    text = "No connections yet. Connect a service below.",
+                    text = t(S.ServicesEmpty),
                     color = colors.mute,
                     fontSize = 12.sp,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
@@ -103,9 +106,9 @@ internal fun ServicesPage(
                     trailing = {
                         Pill(
                             text = when {
-                                connection.connected -> "Connected"
-                                connection.needsAttention -> "Needs reconnecting"
-                                else -> "Disconnected"
+                                connection.connected -> t(S.ServicesConnected)
+                                connection.needsAttention -> t(S.ServicesNeedsReconnecting)
+                                else -> t(S.ServicesDisconnected)
                             },
                             tone = when {
                                 connection.connected -> PillTone.Ok
@@ -120,13 +123,13 @@ internal fun ServicesPage(
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
                 ) {
                     Button(
-                        text = "Test",
+                        text = t(S.ServicesTest),
                         onClick = { onTest(connection.id) },
                         variant = ButtonVariant.Quiet,
                         small = true,
                     )
                     Button(
-                        text = "Disconnect",
+                        text = t(S.ServicesDisconnect),
                         onClick = { onDisconnect(connection.id) },
                         variant = ButtonVariant.Ghost,
                         small = true,
@@ -136,12 +139,12 @@ internal fun ServicesPage(
         }
 
         error?.let { message ->
-            Banner(tone = BannerTone.Warn, title = "Connection error", body = message)
+            Banner(tone = BannerTone.Warn, title = t(S.ServicesError), body = message)
         }
 
         Card(contentPadding = 8.dp, contentSpacing = 0.dp) {
             Text(
-                text = "Available services",
+                text = t(S.ServicesAvailable),
                 color = colors.ink,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -161,17 +164,18 @@ internal fun ServicesPage(
                     content = {
                         Text(text = app.name, color = colors.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         Text(
-                            text = "${app.triggers.size} triggers · ${app.actions.size} actions",
+                            text = "${tPlural(S.ServicesTriggerOne, S.ServicesTriggerOther, app.triggers.size)} · " +
+                                tPlural(S.ServicesActionOne, S.ServicesActionOther, app.actions.size),
                             color = colors.mute,
                             fontSize = 11.5.sp,
                         )
                     },
                     trailing = {
                         if (fields.isEmpty()) {
-                            Pill(text = "OAuth only")
+                            Pill(text = t(S.ServicesOauthOnly))
                         } else {
                             Button(
-                                text = if (open == app.id) "Close" else "Connect",
+                                text = if (open == app.id) t(S.CommonClose) else t(S.ServicesConnect),
                                 onClick = {
                                     open = if (open == app.id) null else app.id
                                     values.clear()
@@ -195,7 +199,7 @@ internal fun ServicesPage(
                             )
                         }
                         Button(
-                            text = "Connect ${app.name}",
+                            text = t(S.ServicesConnectApp, app.name),
                             onClick = { onConnect(app.id, values.toMap()) },
                             variant = ButtonVariant.Accent,
                             small = true,

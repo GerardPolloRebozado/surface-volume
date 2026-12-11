@@ -1,5 +1,7 @@
 package org.surfacevolume.surface
 
+import org.surfacevolume.surface.i18n.LocalizedException
+import org.surfacevolume.surface.i18n.S
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -192,7 +194,7 @@ object MobileApi {
         try {
             val response = request(config, path, method, body, client)
             if (!response.status.isSuccess()) {
-                throw Exception("Request failed (${response.status.value})")
+                throw LocalizedException(S.CommonRequestFailed, response.status.value)
             }
             return response.body<T>()
         } finally {
@@ -269,7 +271,7 @@ object MobileApi {
                 }
             }
             if (!response.status.isSuccess()) {
-                throw Exception("Request failed (${response.status.value})")
+                throw LocalizedException(S.CommonRequestFailed, response.status.value)
             }
             return OidcCallbackOutcome.Success(response.body<OidcCallbackResponse>())
         } finally {
