@@ -1,6 +1,8 @@
 package org.surfacevolume.surface
 
 import web.navigator.navigator
+import web.window.WindowTarget
+import web.window._blank
 import web.window.window
 
 class JsPlatform: Platform {
@@ -15,5 +17,5 @@ class JsPlatform: Platform {
 actual fun getPlatform(): Platform = JsPlatform()
 
 actual fun openExternalUrl(url: String) {
-    window.open(url = url, target = "_blank")
+    window.open(url = url, target = WindowTarget._blank)
 }
