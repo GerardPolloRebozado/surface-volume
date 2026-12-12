@@ -28,7 +28,35 @@ fun App(config: ApiConfig) {
         storeLanguage(it.code)
     }
 
-    CompositionLocalProvider(LocalApiConfig provides config, LocalLanguage provides language) {
+    val serverAddressStore = remember(config.baseUrl) {
+        ServerAddressStore(platformSettingsStorage(), config.baseUrl)
+    }
+    var activeConfig by remember(serverAddressStore) {
+        mutableStateOf(ApiConfig(serverAddressStore.current()))
+    }
+    val serverAddressEditor = remember(serverAddressStore) {
+        fun applyServerAddress() {
+            val next = serverAddressStore.current()
+            if (next == activeConfig.baseUrl) return
+            AuthSession.clear()
+            signedInEmail = null
+            activeConfig = ApiConfig(next)
+        }
+        ServerAddressEditor(
+            defaultBaseUrl = serverAddressStore.defaultBaseUrl,
+            save = { input -> serverAddressStore.save(input).onSuccess { applyServerAddress() } },
+            reset = {
+                serverAddressStore.reset()
+                applyServerAddress()
+            },
+        )
+    }
+
+    CompositionLocalProvider(
+        LocalApiConfig provides activeConfig,
+        LocalServerAddressEditor provides serverAddressEditor,
+        LocalLanguage provides language,
+    ) {
         AppTheme(darkTheme = darkTheme) {
             val email = signedInEmail
             if (email == null) {

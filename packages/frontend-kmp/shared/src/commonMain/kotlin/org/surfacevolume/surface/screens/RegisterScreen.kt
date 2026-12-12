@@ -223,6 +223,8 @@ fun RegisterScreen(
                             fontSize = 11.sp,
                         )
                     }
+
+                    ServerAddressLink(modifier = Modifier.fillMaxWidth())
                 }
 
                 LanguagePicker(onChange = onLanguageChange)

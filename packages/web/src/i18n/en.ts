@@ -302,6 +302,14 @@ export const en = {
   'settings.signOutHint': 'You can sign back in with your account.',
 
   'android.subtitle': 'Same workspace, smaller screen',
-  'android.emptyTitle': 'Device pairing is not available yet',
-  'android.emptyBody': 'The Android app signs in against the same API. Pairing will appear here once it is implemented.',
+  'android.installTitle': 'Install the Android app',
+  'android.apkMeta': '{size} MB · built {time}',
+  'android.download': 'Download client.apk',
+  'android.notBuiltTitle': 'The APK has not been built yet',
+  'android.notBuiltBody': 'Build it with',
+  'android.pointTitle': 'Point the app at this server',
+  'android.pointBody': 'On the sign-in screen tap Change next to “Server”, or open Settings → Server address. The address is saved on the device.',
+  'android.emulator': 'Android emulator:',
+  'android.sameNetwork': 'Phone on the same network:',
+  'android.lanIp': 'this computer’s LAN IP',
 } as const

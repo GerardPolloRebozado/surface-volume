@@ -355,11 +355,7 @@ fun LoginScreen(
                         fontSize = 10.5.sp,
                         lineHeight = 17.sp,
                     )
-                    HintText(
-                        text = t(S.LoginConnectedTo, config.url("")),
-                        fontSize = 10.5.sp,
-                        lineHeight = 17.sp,
-                    )
+                    ServerAddressLink(modifier = Modifier.fillMaxWidth())
                 }
             }
         }

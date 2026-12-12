@@ -14,7 +14,7 @@ export const onRequest = defineMiddleware((context, next) =>
         context.cookies.get(LOCALE_COOKIE)?.value,
         context.request.headers.get('accept-language'),
       )
-      const publicPaths = ['/', '/signin', '/register']
+      const publicPaths = ['/', '/signin', '/register', '/client.apk']
       const isPublic =
         publicPaths.includes(pathname) ||
         pathname.startsWith('/api/auth') ||

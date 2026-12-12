@@ -81,7 +81,14 @@ a service list or an action list. `Service.from(appId)` is a display fallback
 
 ## Base URL
 
-Android resolution order:
+The server address the user saves in the app wins. It is set from the sign-in or
+register screen ("Server: … · Change") or Settings → Server address, and is persisted
+per device by `ServerAddressStore` over `platformSettingsStorage()`
+(SharedPreferences, `java.util.prefs`, NSUserDefaults, `localStorage`). Saving a
+different address signs the user out. "Use default" clears it.
+
+The build/launch value passed to `App(ApiConfig(...))` is only the default. On Android
+it resolves in this order:
 
 1. `-Psurface.api.baseUrl=...`
 2. `SURFACE_VOLUME_API_BASE_URL`
@@ -89,7 +96,9 @@ Android resolution order:
 4. `http://10.0.2.2:8080`
 
 The emulator reaches the host at `10.0.2.2`; a physical device needs the machine's
-LAN IP. Desktop and web use `ApiConfig` passed by the entry point.
+LAN IP. Since `targetSdk` 37, reaching the device's own network needs the runtime
+permission `ACCESS_LOCAL_NETWORK`; `MainActivity` requests it at startup. Without it,
+connections to `10.0.2.2` or a LAN address time out. Desktop and web pass their default from the entry point.
 
 ## Commands
 

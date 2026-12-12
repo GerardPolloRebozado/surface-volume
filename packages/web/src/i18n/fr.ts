@@ -304,6 +304,14 @@ export const fr: Record<keyof typeof en, string> = {
   'settings.signOutHint': 'Vous pourrez vous reconnecter avec votre compte.',
 
   'android.subtitle': 'Même espace de travail, écran plus petit',
-  'android.emptyTitle': 'L’appairage d’appareil n’est pas encore disponible',
-  'android.emptyBody': 'L’application Android se connecte à la même API. L’appairage apparaîtra ici une fois implémenté.',
+  'android.installTitle': 'Installer l’application Android',
+  'android.apkMeta': '{size} Mo · compilé {time}',
+  'android.download': 'Télécharger client.apk',
+  'android.notBuiltTitle': 'L’APK n’a pas encore été compilé',
+  'android.notBuiltBody': 'Compilez-le avec',
+  'android.pointTitle': 'Connecter l’application à ce serveur',
+  'android.pointBody': 'Sur l’écran de connexion, touchez Modifier à côté de « Serveur », ou ouvrez Paramètres → Adresse du serveur. L’adresse est enregistrée sur l’appareil.',
+  'android.emulator': 'Émulateur Android :',
+  'android.sameNetwork': 'Téléphone sur le même réseau :',
+  'android.lanIp': 'IP locale de cet ordinateur',
 }

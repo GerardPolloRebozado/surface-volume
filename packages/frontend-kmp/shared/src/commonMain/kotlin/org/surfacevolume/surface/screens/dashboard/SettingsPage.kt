@@ -7,13 +7,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.surfacevolume.surface.AuthSession
+import org.surfacevolume.surface.LocalApiConfig
 import org.surfacevolume.surface.LocalAppColors
+import org.surfacevolume.surface.LocalServerAddressEditor
 import org.surfacevolume.surface.components.AppIcon
 import org.surfacevolume.surface.components.Avatar
 import org.surfacevolume.surface.components.Button
@@ -31,6 +37,7 @@ import org.surfacevolume.surface.components.LanguagePicker
 import org.surfacevolume.surface.i18n.Language
 import org.surfacevolume.surface.i18n.S
 import org.surfacevolume.surface.i18n.t
+import org.surfacevolume.surface.screens.ServerAddressDialog
 
 @Composable
 internal fun SettingsPage(
@@ -42,6 +49,19 @@ internal fun SettingsPage(
     onLanguageChange: (Language) -> Unit = {},
 ) {
     val colors = LocalAppColors.current
+    val apiConfig = LocalApiConfig.current
+    val serverAddressEditor = LocalServerAddressEditor.current
+    var editingServerAddress by remember { mutableStateOf(false) }
+
+    if (editingServerAddress && serverAddressEditor != null) {
+        ServerAddressDialog(
+            currentBaseUrl = apiConfig.baseUrl,
+            editor = serverAddressEditor,
+            signsOut = true,
+            onDismiss = { editingServerAddress = false },
+        )
+    }
+
     Page(contentMaxWidth = 720.dp) {
         Card(contentPadding = 16.dp, contentSpacing = 14.dp) {
             Row(
@@ -83,6 +103,31 @@ internal fun SettingsPage(
                     )
                 },
             )
+            if (serverAddressEditor != null) {
+                ListRow(
+                    content = {
+                        Text(
+                            text = t(S.ServerAddressTitle),
+                            color = colors.ink,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            text = apiConfig.baseUrl,
+                            color = colors.mute,
+                            fontSize = 11.5.sp,
+                        )
+                    },
+                    trailing = {
+                        Button(
+                            text = t(S.ServerAddressChange),
+                            onClick = { editingServerAddress = true },
+                            variant = ButtonVariant.Quiet,
+                            small = true,
+                        )
+                    },
+                )
+            }
             ListRow(
                 content = {
                     Text(
