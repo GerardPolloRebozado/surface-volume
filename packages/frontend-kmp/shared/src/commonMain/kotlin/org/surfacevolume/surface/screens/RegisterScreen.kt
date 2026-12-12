@@ -46,14 +46,23 @@ import org.surfacevolume.surface.components.Card
 import org.surfacevolume.surface.components.FieldLabel
 import org.surfacevolume.surface.components.TextField
 import org.surfacevolume.surface.components.TextLink
+import org.surfacevolume.surface.components.LanguagePicker
+import org.surfacevolume.surface.i18n.Language
+import org.surfacevolume.surface.i18n.LocalLanguage
+import org.surfacevolume.surface.i18n.S
+import org.surfacevolume.surface.i18n.messageIn
+import org.surfacevolume.surface.i18n.t
+import org.surfacevolume.surface.i18n.translate
 
 @Composable
 fun RegisterScreen(
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
     onRegistered: (email: String) -> Unit = {},
+    onLanguageChange: (Language) -> Unit = {},
 ) {
     val colors = LocalAppColors.current
+    val language = LocalLanguage.current
     val config = LocalApiConfig.current
     val scope = rememberCoroutineScope()
 
@@ -68,7 +77,7 @@ fun RegisterScreen(
         if (busy) return
         error = null
         if (username.isBlank() || email.isBlank() || password.length < 12) {
-            error = "Enter a username, email and a password of at least 12 characters."
+            error = translate(language, S.RegisterInvalid)
             return
         }
         busy = true
@@ -77,14 +86,15 @@ fun RegisterScreen(
         scope.launch {
             val result = AuthApi.signUp(config, username, email, password)
             if (result.isFailure) {
-                error = result.exceptionOrNull()?.message ?: "Registration failed"
+                error = result.exceptionOrNull()?.messageIn(language, S.RegisterFailed)
+                    ?: translate(language, S.RegisterFailed)
                 busy = false
                 return@launch
             }
             AuthApi.signIn(config, email, password).fold(
                 onSuccess = { onRegistered(it) },
                 onFailure = {
-                    error = "Account created, but sign in failed. Please sign in."
+                    error = translate(language, S.RegisterSignInFailed)
                     busy = false
                 },
             )
@@ -114,7 +124,7 @@ fun RegisterScreen(
             ) {
                 Brand()
                 Text(
-                    text = "Create your account",
+                    text = t(S.RegisterTitle),
                     color = colors.ink,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -126,29 +136,29 @@ fun RegisterScreen(
                     contentSpacing = 14.dp,
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        FieldLabel("Username")
+                        FieldLabel(t(S.AuthUsername))
                         TextField(
                             value = username,
                             onValueChange = { username = it; error = null },
                             placeholder = "lskywalker",
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                             modifier = Modifier.fillMaxWidth(),
-                            label = "Username",
+                            label = t(S.AuthUsername),
                         )
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        FieldLabel("Email")
+                        FieldLabel(t(S.AuthEmail))
                         TextField(
                             value = email,
                             onValueChange = { email = it; error = null },
-                            placeholder = "you@company.com",
+                            placeholder = t(S.AuthEmailPlaceholder),
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Email,
                                 imeAction = ImeAction.Next,
                             ),
                             modifier = Modifier.fillMaxWidth(),
-                            label = "Email",
+                            label = t(S.AuthEmail),
                             contentType = ContentType.EmailAddress,
                         )
                     }
@@ -158,9 +168,9 @@ fun RegisterScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        FieldLabel("Password")
+                        FieldLabel(t(S.AuthPassword))
                         TextLink(
-                            text = if (showingPassword) "Hide" else "Show",
+                            text = if (showingPassword) t(S.CommonHide) else t(S.CommonShow),
                             onClick = { showingPassword = !showingPassword },
                             color = colors.mute,
                             hoverColor = colors.ink,
@@ -170,7 +180,7 @@ fun RegisterScreen(
                     TextField(
                         value = password,
                         onValueChange = { password = it; error = null },
-                        placeholder = "At least 12 characters",
+                        placeholder = t(S.RegisterPasswordPlaceholder),
                         visualTransformation = if (showingPassword) {
                             VisualTransformation.None
                         } else {
@@ -183,7 +193,7 @@ fun RegisterScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .semantics { contentType = ContentType.Password },
-                        label = "Password",
+                        label = t(S.AuthPassword),
                     )
 
                     error?.let { message ->
@@ -196,7 +206,7 @@ fun RegisterScreen(
                     }
 
                     Button(
-                        text = if (busy) "Creating…" else "Create account",
+                        text = if (busy) t(S.RegisterSubmitting) else t(S.RegisterSubmit),
                         onClick = { submit() },
                         variant = ButtonVariant.Accent,
                         enabled = !busy,
@@ -208,7 +218,7 @@ fun RegisterScreen(
                         horizontalArrangement = Arrangement.Center,
                     ) {
                         TextLink(
-                            text = "Already have an account? Sign in",
+                            text = t(S.RegisterHaveAccount),
                             onClick = onBack,
                             fontSize = 11.sp,
                         )
@@ -216,6 +226,8 @@ fun RegisterScreen(
 
                     ServerAddressLink(modifier = Modifier.fillMaxWidth())
                 }
+
+                LanguagePicker(onChange = onLanguageChange)
             }
         }
     }

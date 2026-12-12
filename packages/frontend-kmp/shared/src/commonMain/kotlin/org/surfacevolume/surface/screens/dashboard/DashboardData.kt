@@ -19,6 +19,10 @@ import org.surfacevolume.core.relativeTime
 import org.surfacevolume.core.runDurationMillis
 import org.surfacevolume.surface.components.AppIcon
 import org.surfacevolume.surface.components.PillTone
+import org.surfacevolume.surface.i18n.Language
+import org.surfacevolume.surface.i18n.S
+import org.surfacevolume.surface.i18n.relativeTimeWords
+import org.surfacevolume.surface.i18n.translate
 
 data class Service(val appId: String, val label: String, val icon: AppIcon, val tint: Color) {
     companion object {
@@ -45,11 +49,11 @@ data class Service(val appId: String, val label: String, val icon: AppIcon, val 
     }
 }
 
-enum class WorkflowStatus(val label: String, val tone: PillTone, val icon: AppIcon?) {
-    Active("Active", PillTone.Ok, null),
-    Paused("Paused", PillTone.Neutral, null),
-    Draft("Draft", PillTone.Neutral, AppIcon.Info),
-    NeedsAttention("Needs attention", PillTone.Warn, AppIcon.Alert),
+enum class WorkflowStatus(val label: S, val tone: PillTone, val icon: AppIcon?) {
+    Active(S.StatusActive, PillTone.Ok, null),
+    Paused(S.StatusPaused, PillTone.Neutral, null),
+    Draft(S.StatusDraft, PillTone.Neutral, AppIcon.Info),
+    NeedsAttention(S.StatusNeedsAttention, PillTone.Warn, AppIcon.Alert),
 }
 
 data class Workflow(
@@ -164,8 +168,12 @@ val DemoTemplates: List<Template> = listOf(
 
 val DemoPerDay: List<Int> = DemoData.stats.runsPerDay
 
-fun List<ApiWorkflowListItem>.toRows(apps: List<AppCatalogueEntry>): List<Workflow> {
+fun List<ApiWorkflowListItem>.toRows(
+    apps: List<AppCatalogueEntry>,
+    language: Language = Language.Default,
+): List<Workflow> {
     val now = Clock.System.now().toString()
+    val words = relativeTimeWords(language)
     val catalogue = apps.associateBy { it.id }
     return map { item ->
         val resource = item.workflow
@@ -182,7 +190,7 @@ fun List<ApiWorkflowListItem>.toRows(apps: List<AppCatalogueEntry>): List<Workfl
             enabled = resource.status == "on",
             draft = resource.status == "draft",
             needsAttention = resource.status == "error",
-            lastRun = item.lastRun?.let { run -> relativeTime(run.finishedAt ?: run.queuedAt, now) },
+            lastRun = item.lastRun?.let { run -> relativeTime(run.finishedAt ?: run.queuedAt, now, words) },
             lastRunOk = item.lastRun?.status != RunStatus.FAILED,
         )
     }
@@ -191,14 +199,16 @@ fun List<ApiWorkflowListItem>.toRows(apps: List<AppCatalogueEntry>): List<Workfl
 fun List<WorkflowRun>.toRows(
     workflowNames: Map<String, String>,
     workflowApps: Map<String, String>,
+    language: Language = Language.Default,
 ): List<Run> {
     val now = Clock.System.now().toString()
+    val words = relativeTimeWords(language)
     return map { run ->
         Run(
-            workflow = workflowNames[run.workflowId] ?: "Workflow",
+            workflow = workflowNames[run.workflowId] ?: translate(language, S.CommonWorkflow),
             service = workflowApps[run.workflowId]?.let { Service.from(it) } ?: Service.Webhook,
-            whenLabel = relativeTime(run.finishedAt ?: run.queuedAt, now),
-            duration = formatDuration(runDurationMillis(run)),
+            whenLabel = relativeTime(run.finishedAt ?: run.queuedAt, now, words),
+            duration = formatDuration(runDurationMillis(run), language.decimalSeparator),
             ok = run.status != RunStatus.FAILED,
         )
     }

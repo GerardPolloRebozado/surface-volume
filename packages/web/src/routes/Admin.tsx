@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
+import { I18nProvider } from '@/components/I18nProvider'
 import { Page } from '@/components/Page'
 import { Pill } from '@/components/Pill'
 import { Topbar } from '@/components/Topbar'
+import { intlLocale, useI18n, type Locale } from '@/i18n'
 import type {
   AdminApp,
   AdminAuditEntry,
@@ -52,8 +54,8 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong. Try again.'
 }
 
-function formatDate(value: string | null): string {
-  return value ? new Date(value).toLocaleDateString() : '—'
+function formatDate(value: string | null, locale: Locale): string {
+  return value ? new Date(value).toLocaleDateString(intlLocale(locale)) : '—'
 }
 
 function statusTone(status: AdminUserStatus): 'ok' | 'bad' | 'warn' {
@@ -69,19 +71,30 @@ type Confirmation =
   | { kind: 'app'; app: AdminApp }
   | null
 
-export function AdminRoute({
-  initialUsers,
-  apps: initialApps,
-  audit: initialAudit,
-  currentUserId,
-  loadError = null,
-}: {
+type AdminProps = {
   initialUsers: AdminUserPage
   apps: AdminApp[]
   audit: AdminAuditEntry[]
   currentUserId: string
   loadError?: string | null
-}) {
+}
+
+export function AdminRoute({ locale, ...props }: AdminProps & { locale: Locale }) {
+  return (
+    <I18nProvider locale={locale}>
+      <Admin {...props} />
+    </I18nProvider>
+  )
+}
+
+function Admin({
+  initialUsers,
+  apps: initialApps,
+  audit: initialAudit,
+  currentUserId,
+  loadError = null,
+}: AdminProps) {
+  const { locale, t } = useI18n()
   const [tab, setTab] = useState<Tab>('users')
   const [error, setError] = useState<string | null>(loadError)
   const [busy, setBusy] = useState(false)
@@ -228,7 +241,7 @@ export function AdminRoute({
 
   return (
     <>
-      <Topbar title="Admin" subtitle="Users, services and audit trail" />
+      <Topbar title={t('nav.admin')} subtitle="Users, services and audit trail" />
       <div className="scroll flex-1 overflow-auto">
         <Page maxWidth={1240}>
           <div role="tablist" aria-label="Admin sections" className="tabs">
@@ -379,7 +392,7 @@ export function AdminRoute({
                             </td>
                             <td className="num">{row.workflowCount}</td>
                             <td className="num">{row.connectionCount}</td>
-                            <td>{formatDate(row.createdAt)}</td>
+                            <td>{formatDate(row.createdAt, locale)}</td>
                             <td>
                               <div className="flex flex-wrap justify-end gap-1.5">
                                 <button
@@ -573,7 +586,7 @@ export function AdminRoute({
                     ) : null}
                     {visibleAudit.map((entry) => (
                       <tr key={entry.id}>
-                        <td className="whitespace-nowrap">{new Date(entry.createdAt).toLocaleString()}</td>
+                        <td className="whitespace-nowrap">{new Date(entry.createdAt).toLocaleString(intlLocale(locale))}</td>
                         <td>
                           <code className="text-xs">{entry.action}</code>
                         </td>
@@ -784,6 +797,7 @@ function describe(confirmation: Confirmation): {
 }
 
 function UserDetail({ inspection, onClose }: { inspection: AdminUserInspection; onClose: () => void }) {
+  const { locale } = useI18n()
   const { user } = inspection
   return (
     <article aria-labelledby="admin-detail-title" className="flex flex-col gap-4 text-sm">
@@ -804,7 +818,7 @@ function UserDetail({ inspection, onClose }: { inspection: AdminUserInspection; 
       {user.status === 'suspended' ? (
         <section aria-labelledby="admin-detail-suspension" className="rounded-lg bg-bad-soft p-3 text-bad">
           <h3 id="admin-detail-suspension" className="font-semibold">
-            Suspended{user.suspendedAt ? ` on ${formatDate(user.suspendedAt)}` : ''}
+            Suspended{user.suspendedAt ? ` on ${formatDate(user.suspendedAt, locale)}` : ''}
           </h3>
           <p className="break-words text-ink">{user.suspensionReason ?? 'No reason was recorded.'}</p>
         </section>

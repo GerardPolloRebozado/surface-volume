@@ -2,30 +2,32 @@ package org.surfacevolume.surface
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import io.ktor.http.Url
+import org.surfacevolume.surface.i18n.LocalizedException
+import org.surfacevolume.surface.i18n.S
 
 private val allowedSchemes = setOf("http", "https")
 
 fun normalizeServerAddress(input: String): Result<String> {
     val trimmed = input.trim()
-    if (trimmed.isEmpty()) return invalidAddress("Enter the server address")
-    if (trimmed.any { it.isWhitespace() }) return invalidAddress("The address cannot contain spaces")
-    if ('?' in trimmed || '#' in trimmed) return invalidAddress("Remove the query or fragment from the address")
+    if (trimmed.isEmpty()) return invalidAddress(S.ServerAddressEmpty)
+    if (trimmed.any { it.isWhitespace() }) return invalidAddress(S.ServerAddressSpaces)
+    if ('?' in trimmed || '#' in trimmed) return invalidAddress(S.ServerAddressQuery)
 
     val withScheme = if ("://" in trimmed) trimmed else "http://$trimmed"
     val scheme = withScheme.substringBefore("://").lowercase()
-    if (scheme !in allowedSchemes) return invalidAddress("Use an http:// or https:// address")
+    if (scheme !in allowedSchemes) return invalidAddress(S.ServerAddressScheme)
 
     val authority = withScheme.substringAfter("://").substringBefore('/')
     if (authority.isEmpty() || authority.startsWith(':')) {
-        return invalidAddress("The address needs a host, for example 192.168.1.10:8080")
+        return invalidAddress(S.ServerAddressHost)
     }
-    runCatching { Url(withScheme) }.getOrElse { return invalidAddress("This is not a valid address") }
+    runCatching { Url(withScheme) }.getOrElse { return invalidAddress(S.ServerAddressInvalid) }
 
     return Result.success(withScheme.trimEnd('/'))
 }
 
-private fun invalidAddress(message: String): Result<String> =
-    Result.failure(IllegalArgumentException(message))
+private fun invalidAddress(key: S): Result<String> =
+    Result.failure(LocalizedException(key))
 
 class ServerAddressStore(
     private val storage: SettingsStorage,

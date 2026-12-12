@@ -1,24 +1,29 @@
 import { useState } from 'react'
 
 import { Icon } from '@/components/Icon'
+import { I18nProvider } from '@/components/I18nProvider'
+import { LanguageSelect } from '@/components/LanguageSelect'
 import { Page } from '@/components/Page'
+import { useI18n, type Locale } from '@/i18n'
+import { authErrorMessage } from '@/lib/auth-errors'
 import type { OidcProvider } from '@/lib/oidc'
 
-interface SigninRouteProps {
+interface SigninProps {
   oidcLink?: string
   loginError?: string
   providers: OidcProvider[]
 }
 
-function errorMessage(body: unknown, fallback: string): string {
-  if (typeof body === 'object' && body !== null) {
-    const message = (body as { message?: unknown }).message
-    if (typeof message === 'string' && message) return message
-  }
-  return fallback
+export function SigninRoute({ locale, ...props }: SigninProps & { locale: Locale }) {
+  return (
+    <I18nProvider locale={locale}>
+      <Signin {...props} />
+    </I18nProvider>
+  )
 }
 
-export function SigninRoute({ oidcLink, loginError, providers }: SigninRouteProps) {
+function Signin({ oidcLink, loginError, providers }: SigninProps) {
+  const { locale, t } = useI18n()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(loginError || null)
@@ -38,7 +43,7 @@ export function SigninRoute({ oidcLink, loginError, providers }: SigninRouteProp
       })
       if (!response.ok) {
         const body: unknown = await response.json().catch(() => ({}))
-        setError(errorMessage(body, `Sign in failed (${response.status})`))
+        setError(authErrorMessage(t, response.status, body, t('signin.failed', { status: response.status })))
         return
       }
       if (oidcLink) {
@@ -51,9 +56,11 @@ export function SigninRoute({ oidcLink, loginError, providers }: SigninRouteProp
         if (!linkResponse.ok) {
           const body: unknown = await linkResponse.json().catch(() => ({}))
           setError(
-            errorMessage(
+            authErrorMessage(
+              t,
+              linkResponse.status,
               body,
-              `Could not link the external identity (${linkResponse.status})`,
+              t('signin.linkFailed', { status: linkResponse.status }),
             ),
           )
           return
@@ -61,7 +68,7 @@ export function SigninRoute({ oidcLink, loginError, providers }: SigninRouteProp
       }
       window.location.href = '/workflows'
     } catch {
-      setError('Cannot reach the server. Is the backend running?')
+      setError(t('common.networkError'))
     } finally {
       setBusy(false)
     }
@@ -79,18 +86,17 @@ export function SigninRoute({ oidcLink, loginError, providers }: SigninRouteProp
             aria-live="polite"
             className="card p-4 text-[12px] text-mute"
           >
-            Sign in with your local account below to link the external identity
-            to it. No new account will be created.
+            {t('signin.oidcLinkNotice')}
           </div>
         ) : null}
         <form className="card p-6" onSubmit={submit}>
-          <div className="text-[15px] font-semibold">Welcome back</div>
+          <div className="text-[15px] font-semibold">{t('signin.title')}</div>
           <div className="mt-1 text-[12.5px] text-mute">
-            Sign in with your Surface Volume account.
+            {t('signin.subtitle')}
           </div>
 
           <label className="mt-4 block text-[12px] font-medium text-mute" htmlFor="email">
-            Email
+            {t('auth.email')}
           </label>
           <input
             id="email"
@@ -100,11 +106,11 @@ export function SigninRoute({ oidcLink, loginError, providers }: SigninRouteProp
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="input mt-1.5 w-full"
-            placeholder="you@company.com"
+            placeholder={t('auth.emailPlaceholder')}
           />
 
           <label className="mt-3 block text-[12px] font-medium text-mute" htmlFor="password">
-            Password
+            {t('auth.password')}
           </label>
           <input
             id="password"
@@ -122,20 +128,23 @@ export function SigninRoute({ oidcLink, loginError, providers }: SigninRouteProp
 
           <button type="submit" className="btn btn-accent mt-4 w-full" disabled={busy}>
             <Icon name="logout" size={15} />
-            {busy ? 'Signing in…' : 'Sign in'}
+            {busy ? t('signin.submitting') : t('signin.submit')}
           </button>
           <div className="mt-4 text-center text-[12px] text-mute">
-            No account yet?{' '}
-            <a href="/register" className="text-accent hover:underline">Create one</a>
+            {t('signin.noAccount')}{' '}
+            <a href="/register" className="text-accent hover:underline">{t('signin.createOne')}</a>
           </div>
           <div className="mt-4 text-center">
-            <a href="/" className="text-[12px] text-mute hover:text-ink">Back to home</a>
+            <a href="/" className="text-[12px] text-mute hover:text-ink">{t('signin.backHome')}</a>
+          </div>
+          <div className="mt-4">
+            <LanguageSelect locale={locale} centered />
           </div>
         </form>
 
         {providers.length > 0 ? (
           <div className="card p-6">
-            <div className="text-[13px] font-semibold">Or continue with</div>
+            <div className="text-[13px] font-semibold">{t('auth.orContinueWith')}</div>
             <div className="mt-3 flex flex-col gap-2">
               {providers.map((provider) => (
                 <a
@@ -150,7 +159,7 @@ export function SigninRoute({ oidcLink, loginError, providers }: SigninRouteProp
                       className="h-5 w-5 shrink-0 rounded bg-white/95 p-0.5 object-contain"
                     />
                   ) : null}
-                  Continue with {provider.name}
+                  {t('auth.continueWith', { provider: provider.name })}
                 </a>
               ))}
             </div>

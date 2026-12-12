@@ -33,6 +33,10 @@ import org.surfacevolume.surface.components.PillTone
 import org.surfacevolume.surface.components.SectionHeader
 import org.surfacevolume.surface.components.Switch
 import org.surfacevolume.surface.components.TopRule
+import org.surfacevolume.surface.components.LanguagePicker
+import org.surfacevolume.surface.i18n.Language
+import org.surfacevolume.surface.i18n.S
+import org.surfacevolume.surface.i18n.t
 import org.surfacevolume.surface.screens.ServerAddressDialog
 
 @Composable
@@ -42,6 +46,7 @@ internal fun SettingsPage(
     darkTheme: Boolean,
     onToggleTheme: () -> Unit,
     onSignOut: () -> Unit,
+    onLanguageChange: (Language) -> Unit = {},
 ) {
     val colors = LocalAppColors.current
     val apiConfig = LocalApiConfig.current
@@ -79,13 +84,13 @@ internal fun SettingsPage(
             ListRow(
                 content = {
                     Text(
-                        text = "Dark mode",
+                        text = t(S.SettingsDarkMode),
                         color = colors.ink,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                     )
                     Text(
-                        text = "Follows your system setting until you toggle it here.",
+                        text = t(S.SettingsDarkModeHint),
                         color = colors.mute,
                         fontSize = 11.5.sp,
                     )
@@ -94,7 +99,7 @@ internal fun SettingsPage(
                     Switch(
                         checked = darkTheme,
                         onCheckedChange = { onToggleTheme() },
-                        label = "Dark mode",
+                        label = t(S.SettingsDarkMode),
                     )
                 },
             )
@@ -102,7 +107,7 @@ internal fun SettingsPage(
                 ListRow(
                     content = {
                         Text(
-                            text = "Server address",
+                            text = t(S.ServerAddressTitle),
                             color = colors.ink,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
@@ -115,7 +120,7 @@ internal fun SettingsPage(
                     },
                     trailing = {
                         Button(
-                            text = "Change",
+                            text = t(S.ServerAddressChange),
                             onClick = { editingServerAddress = true },
                             variant = ButtonVariant.Quiet,
                             small = true,
@@ -126,13 +131,29 @@ internal fun SettingsPage(
             ListRow(
                 content = {
                     Text(
-                        text = "Sessions",
+                        text = t(S.LanguageLabel),
                         color = colors.ink,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                     )
                     Text(
-                        text = "Account settings are managed by the API.",
+                        text = t(S.LanguageHint),
+                        color = colors.mute,
+                        fontSize = 11.5.sp,
+                    )
+                },
+                trailing = { LanguagePicker(onChange = onLanguageChange, showLabel = false) },
+            )
+            ListRow(
+                content = {
+                    Text(
+                        text = t(S.SettingsSessions),
+                        color = colors.ink,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        text = t(S.SettingsSessionsHint),
                         color = colors.mute,
                         fontSize = 11.5.sp,
                     )
@@ -142,24 +163,12 @@ internal fun SettingsPage(
         }
 
         Card(contentPadding = 16.dp, contentSpacing = 10.dp) {
-            SectionHeader(title = "Sign out", caption = "You can sign back in with your account.")
+            SectionHeader(title = t(S.NavSignOut), caption = t(S.SettingsSignOutHint))
             Button(
-                text = "Sign out",
+                text = t(S.NavSignOut),
                 onClick = onSignOut,
                 variant = ButtonVariant.Danger,
                 modifier = Modifier.widthIn(max = 180.dp),
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(AppIcon.Info, size = 14.dp, tint = colors.faint)
-            Text(
-                text = "Mock data",
-                color = colors.faint,
-                fontSize = 11.sp,
             )
         }
     }

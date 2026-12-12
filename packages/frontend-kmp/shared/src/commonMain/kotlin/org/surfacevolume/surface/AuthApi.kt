@@ -7,6 +7,8 @@ import surfacevolume.api.models.SignUpDto
 import surfacevolume.api.models.VerifyEmailDto
 import org.openapitools.client.infrastructure.HttpResponse
 import kotlin.Result
+import org.surfacevolume.surface.i18n.LocalizedException
+import org.surfacevolume.surface.i18n.S
 
 object AuthApi {
 
@@ -18,7 +20,7 @@ object AuthApi {
             val dto = SignInDto(email.trim(), password)
             val response: HttpResponse<surfacevolume.api.models.SignInResponseDto> = client.authControllerSignIn(dto)
             if (!response.success) {
-                return Result.failure(Exception("Invalid email or password"))
+                return Result.failure(LocalizedException(S.AuthInvalidCredentials))
             }
             val tokens = response.body()
             AuthSession.storeTokens(tokens.accessToken, tokens.refreshToken)
@@ -38,7 +40,7 @@ object AuthApi {
             Result.success(email.trim())
         } catch (e: Exception) {
             println("AuthApi.signIn failed: $e")
-            Result.failure(Exception("Cannot reach the server"))
+            Result.failure(LocalizedException(S.CommonNetworkError))
         }
     }
 
@@ -53,12 +55,12 @@ object AuthApi {
             val dto = SignUpDto(username.trim(), email.trim(), password)
             val response: HttpResponse<kotlin.Unit> = client.authControllerSignUp(dto)
             if (!response.success) {
-                return Result.failure(Exception("Email or username already registered"))
+                return Result.failure(LocalizedException(S.AuthAlreadyRegistered))
             }
             Result.success(Unit)
         } catch (e: Exception) {
             println("AuthApi.signUp failed: $e")
-            Result.failure(Exception("Cannot reach the server"))
+            Result.failure(LocalizedException(S.CommonNetworkError))
         }
     }
 
@@ -67,12 +69,12 @@ object AuthApi {
         return try {
             val response: HttpResponse<surfacevolume.api.models.UserResponseDto> = client.authControllerGetMe()
             if (!response.success) {
-                return Result.failure(Exception("Failed to get profile"))
+                return Result.failure(LocalizedException(S.AuthProfileFailed))
             }
             Result.success(response.body())
         } catch (e: Exception) {
             println("AuthApi.getMe failed: $e")
-            Result.failure(Exception("Cannot reach the server"))
+            Result.failure(LocalizedException(S.CommonNetworkError))
         }
     }
 
@@ -82,12 +84,12 @@ object AuthApi {
             val dto = RefreshTokenDto(refreshToken)
             val response: HttpResponse<surfacevolume.api.models.SignInResponseDto> = client.authControllerRefresh(dto)
             if (!response.success) {
-                return Result.failure(Exception("Token refresh failed"))
+                return Result.failure(LocalizedException(S.AuthRefreshFailed))
             }
             Result.success(response.body())
         } catch (e: Exception) {
             println("AuthApi.refreshToken failed: $e")
-            Result.failure(Exception("Cannot reach the server"))
+            Result.failure(LocalizedException(S.CommonNetworkError))
         }
     }
 
@@ -99,7 +101,7 @@ object AuthApi {
             Result.success(response.success)
         } catch (e: Exception) {
             println("AuthApi.signOut failed: $e")
-            Result.failure(Exception("Cannot reach the server"))
+            Result.failure(LocalizedException(S.CommonNetworkError))
         }
     }
 
@@ -109,12 +111,12 @@ object AuthApi {
             val dto = VerifyEmailDto(email.trim())
             val response: HttpResponse<surfacevolume.api.models.VerifyEmailResponseDto> = client.emailVerificationControllerVerify(dto)
             if (!response.success) {
-                return Result.failure(Exception("Email verification failed"))
+                return Result.failure(LocalizedException(S.AuthVerifyFailed))
             }
             Result.success(Unit)
         } catch (e: Exception) {
             println("AuthApi.verifyEmail failed: $e")
-            Result.failure(Exception("Cannot reach the server"))
+            Result.failure(LocalizedException(S.CommonNetworkError))
         }
     }
 
@@ -122,14 +124,14 @@ object AuthApi {
         try {
             Result.success(MobileApi.oidcProviders(config).providers)
         } catch (e: Exception) {
-            Result.failure(Exception("Cannot reach the server"))
+            Result.failure(LocalizedException(S.CommonNetworkError))
         }
 
     suspend fun oidcAuthorize(config: ApiConfig, provider: String?): Result<String> =
         try {
             Result.success(MobileApi.oidcAuthorize(config, provider).url)
         } catch (e: Exception) {
-            Result.failure(Exception("Cannot reach the server"))
+            Result.failure(LocalizedException(S.CommonNetworkError))
         }
 
     suspend fun oidcCallback(config: ApiConfig, code: String, state: String): Result<String> =
@@ -146,31 +148,31 @@ object AuthApi {
                 }
                 is OidcCallbackOutcome.LinkRequired -> {
                     AuthSession.storePendingOidcLinkToken(outcome.linkToken)
-                    Result.failure(Exception("Sign in with your local account to link your external identity"))
+                    Result.failure(LocalizedException(S.AuthLinkRequired))
                 }
             }
         } catch (e: Exception) {
-            Result.failure(Exception("Cannot reach the server"))
+            Result.failure(LocalizedException(S.CommonNetworkError))
         }
 
     suspend fun linkOidc(config: ApiConfig, linkToken: String): Result<OidcLinkResponse> =
         try {
             Result.success(MobileApi.oidcLink(config, linkToken))
         } catch (e: Exception) {
-            Result.failure(Exception("Could not link your external identity"))
+            Result.failure(LocalizedException(S.AuthLinkFailed))
         }
 
     suspend fun oidcIdentities(config: ApiConfig): Result<List<OidcIdentity>> =
         try {
             Result.success(MobileApi.oidcIdentities(config).identities)
         } catch (e: Exception) {
-            Result.failure(Exception("Cannot reach the server"))
+            Result.failure(LocalizedException(S.CommonNetworkError))
         }
 
     suspend fun oidcUnlink(config: ApiConfig, provider: String): Result<Boolean> =
         try {
             Result.success(MobileApi.oidcUnlink(config, provider).success)
         } catch (e: Exception) {
-            Result.failure(Exception("Could not unlink your external identity"))
+            Result.failure(LocalizedException(S.AuthUnlinkFailed))
         }
 }

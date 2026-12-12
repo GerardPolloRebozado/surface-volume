@@ -18,6 +18,7 @@ import '@xyflow/react/dist/style.css'
 
 import { Topbar } from '@/components/Topbar'
 import { Icon } from '@/components/Icon'
+import { I18nProvider } from '@/components/I18nProvider'
 import { ServiceMark } from '@/components/ServiceMark'
 import { Pill } from '@/components/Pill'
 import type {
@@ -29,6 +30,7 @@ import type {
   WorkflowNode,
   WorkflowResource,
 } from '@/data/contract'
+import { isMessageKey, useI18n, type Locale, type Translate } from '@/i18n'
 import { fetchRunById, runWorkflow, saveWorkflow } from '@/lib/workflows'
 import { PUBLIC_BACKEND_URL } from '@/lib/api-client'
 
@@ -143,13 +145,9 @@ function initialEdges(workflow: WorkflowResource | null): Edge[] {
   }))
 }
 
-const KIND_LABEL: Record<string, string> = {
-  trigger: 'Trigger',
-  action: 'Action',
-  branch: 'Condition',
-  filter: 'Filter',
-  loop: 'Loop',
-  delay: 'Delay',
+function kindLabel(t: Translate, kind: string | undefined): string {
+  const key = `builder.kind.${kind ?? ''}`
+  return isMessageKey(key) ? t(key) : ''
 }
 
 function Port({
@@ -173,7 +171,8 @@ function StatusIcon({ tone }: { tone?: RunTone }) {
   return <span className={className}><Icon name={name} size={13} /></span>
 }
 
-function TriggerCard({ id, data, selected }: NodeProps<Node<Data>>) {
+function TriggerCard({ data, selected }: NodeProps<Node<Data>>) {
+  const { t } = useI18n()
   return (
     <div className="node-card px-3 pt-2.5 pb-2" data-selected={selected} data-run={data.run}>
       <Port type="source" position={Position.Right} id="out" style={{ right: -7, top: 21 }} />
@@ -181,17 +180,18 @@ function TriggerCard({ id, data, selected }: NodeProps<Node<Data>>) {
         <span className="grid h-5 w-5 shrink-0 place-items-center rounded-[6px] bg-accent text-[10.5px] font-semibold text-on-accent">1</span>
         <ServiceMark id={data.appId} size={24} />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[12.5px] font-semibold leading-tight">{data.name || data.key || 'Trigger'}</div>
-          <div className="truncate text-[10.5px] text-mute">{KIND_LABEL.trigger} · {data.appId || 'No service'}</div>
+          <div className="truncate text-[12.5px] font-semibold leading-tight">{data.name || data.key || kindLabel(t, 'trigger')}</div>
+          <div className="truncate text-[10.5px] text-mute">{kindLabel(t, 'trigger')} · {data.appId || t('common.noService')}</div>
         </div>
         <StatusIcon tone={data.run} />
       </div>
-      <div className="mt-1 truncate font-mono text-[10.5px] text-faint">{data.key || 'Choose a trigger'}</div>
+      <div className="mt-1 truncate font-mono text-[10.5px] text-faint">{data.key || t('builder.chooseTrigger')}</div>
     </div>
   )
 }
 
 function ActionCard({ data, selected }: NodeProps<Node<Data>>) {
+  const { t } = useI18n()
   return (
     <div className="node-card px-3 pt-2.5 pb-2" data-selected={selected} data-run={data.run}>
       <Port type="target" position={Position.Left} id="in" style={{ left: -7, top: 21 }} />
@@ -200,20 +200,21 @@ function ActionCard({ data, selected }: NodeProps<Node<Data>>) {
         <span className="grid h-5 w-5 shrink-0 place-items-center rounded-[6px] bg-fill text-[10.5px] font-semibold text-mute">·</span>
         <ServiceMark id={data.appId} size={24} />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[12.5px] font-semibold leading-tight">{data.name || data.key || 'Action'}</div>
-          <div className="truncate text-[10.5px] text-mute">{KIND_LABEL.action} · {data.appId || 'No service'}</div>
+          <div className="truncate text-[12.5px] font-semibold leading-tight">{data.name || data.key || kindLabel(t, 'action')}</div>
+          <div className="truncate text-[10.5px] text-mute">{kindLabel(t, 'action')} · {data.appId || t('common.noService')}</div>
         </div>
         <StatusIcon tone={data.run} />
-        <button type="button" className="btn btn-ghost btn-icon btn-sm nodrag" onClick={() => data.onRemove?.()} aria-label="Remove step">
+        <button type="button" className="btn btn-ghost btn-icon btn-sm nodrag" onClick={() => data.onRemove?.()} aria-label={t('builder.removeStep')}>
           <Icon name="x" size={13} />
         </button>
       </div>
-      <div className="mt-1 truncate font-mono text-[10.5px] text-faint">{Object.values(data.inputs).find(Boolean)?.toString().slice(0, 42) || data.key || 'Not configured'}</div>
+      <div className="mt-1 truncate font-mono text-[10.5px] text-faint">{Object.values(data.inputs).find(Boolean)?.toString().slice(0, 42) || data.key || t('common.notConfigured')}</div>
     </div>
   )
 }
 
 function ConditionCard({ data, selected }: NodeProps<Node<Data>>) {
+  const { t } = useI18n()
   return (
     <div className="node-card px-3 pt-2.5 pb-2" data-selected={selected} data-run={data.run}>
       <Port type="target" position={Position.Left} id="in" style={{ left: -7, top: 21 }} />
@@ -221,21 +222,21 @@ function ConditionCard({ data, selected }: NodeProps<Node<Data>>) {
         <span className="grid h-5 w-5 shrink-0 place-items-center rounded-[6px] bg-warn-soft text-[10.5px] font-semibold text-warn">?</span>
         <span className="grid h-6 w-6 place-items-center rounded-lg bg-warn-soft text-warn"><Icon name="split" size={13} /></span>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[12.5px] font-semibold leading-tight">{data.name || 'Condition'}</div>
-          <div className="truncate text-[10.5px] text-mute">{KIND_LABEL.branch}</div>
+          <div className="truncate text-[12.5px] font-semibold leading-tight">{data.name || kindLabel(t, 'branch')}</div>
+          <div className="truncate text-[10.5px] text-mute">{kindLabel(t, 'branch')}</div>
         </div>
         <StatusIcon tone={data.run} />
-        <button type="button" className="btn btn-ghost btn-icon btn-sm nodrag" onClick={() => data.onRemove?.()} aria-label="Remove step">
+        <button type="button" className="btn btn-ghost btn-icon btn-sm nodrag" onClick={() => data.onRemove?.()} aria-label={t('builder.removeStep')}>
           <Icon name="x" size={13} />
         </button>
       </div>
       <div className="mt-1.5 space-y-0.5 font-mono text-[10.5px]">
-        <div className="truncate"><span className="text-faint">if </span>{data.left || '…'}</div>
+        <div className="truncate"><span className="text-faint">{t('builder.if')} </span>{data.left || '…'}</div>
         <div className="truncate"><span className="text-faint">{data.op} </span>{data.right || '…'}</div>
       </div>
       <div className="mt-1.5 flex justify-between text-[9.5px] font-semibold">
-        <span className="text-ok">YES</span>
-        <span className="text-no">NO</span>
+        <span className="text-ok">{t('builder.yes')}</span>
+        <span className="text-no">{t('builder.no')}</span>
       </div>
       <Port type="source" position={Position.Right} id="yes" style={{ right: -7, top: 58 }} />
       <Port type="source" position={Position.Right} id="no" style={{ right: -7, top: 84 }} />
@@ -244,6 +245,7 @@ function ConditionCard({ data, selected }: NodeProps<Node<Data>>) {
 }
 
 function SimpleCard({ data, selected, kind, icon }: NodeProps<Node<Data>> & { kind: string; icon: 'filter' | 'refresh' | 'clock' }) {
+  const { t } = useI18n()
   const tone = kind === 'loop' ? 'ok' : kind === 'filter' ? 'warn' : 'mute'
   const preview = kind === 'loop' ? data.items : kind === 'filter' ? `${data.left} ${data.op} ${data.right}` : `${data.forMs} ms`
   return (
@@ -254,15 +256,15 @@ function SimpleCard({ data, selected, kind, icon }: NodeProps<Node<Data>> & { ki
         <span className="grid h-5 w-5 shrink-0 place-items-center rounded-[6px] bg-fill text-[10.5px] font-semibold text-mute">·</span>
         <span className={`grid h-6 w-6 place-items-center rounded-lg ${tone === 'ok' ? 'bg-ok-soft text-ok' : tone === 'warn' ? 'bg-warn-soft text-warn' : 'bg-fill text-mute'}`}><Icon name={icon} size={13} /></span>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[12.5px] font-semibold leading-tight">{data.name || KIND_LABEL[kind]}</div>
-          <div className="truncate text-[10.5px] text-mute">{KIND_LABEL[kind]}</div>
+          <div className="truncate text-[12.5px] font-semibold leading-tight">{data.name || kindLabel(t, kind)}</div>
+          <div className="truncate text-[10.5px] text-mute">{kindLabel(t, kind)}</div>
         </div>
         <StatusIcon tone={data.run} />
-        <button type="button" className="btn btn-ghost btn-icon btn-sm nodrag" onClick={() => data.onRemove?.()} aria-label="Remove step">
+        <button type="button" className="btn btn-ghost btn-icon btn-sm nodrag" onClick={() => data.onRemove?.()} aria-label={t('builder.removeStep')}>
           <Icon name="x" size={13} />
         </button>
       </div>
-      <div className="mt-1 truncate font-mono text-[10.5px] text-faint">{preview || 'Not configured'}</div>
+      <div className="mt-1 truncate font-mono text-[10.5px] text-faint">{preview || t('common.notConfigured')}</div>
     </div>
   )
 }
@@ -291,16 +293,17 @@ function FieldEditor({
   onChange: (value: string) => void
   onFocus: () => void
 }) {
+  const { t } = useI18n()
   return (
     <div className="rounded-xl border border-line p-3">
       <div className="flex items-center gap-1.5">
         <span className="label flex-1">{field.label}</span>
-        {field.required ? <span className="pill !py-0 !px-1.5 !text-[9.5px] !text-warn">required</span> : null}
+        {field.required ? <span className="pill !py-0 !px-1.5 !text-[9.5px] !text-warn">{t('builder.required')}</span> : null}
         <span className="pill !py-0 !px-1.5 !text-[9.5px] font-mono">{field.type}</span>
       </div>
       {field.type === 'select' && field.choices ? (
         <select className="select mt-1.5 w-full" value={value} onChange={(event) => onChange(event.target.value)} onFocus={onFocus}>
-          <option value="">Default</option>
+          <option value="">{t('common.default')}</option>
           {Object.entries(field.choices).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
       ) : (
@@ -332,7 +335,8 @@ function BuilderInner({
   apps: AppCatalogueEntry[]
   connections: ConnectionResource[]
 }) {
-  const [name, setName] = useState(workflow?.name ?? 'Untitled workflow')
+  const { t, plural, maybe } = useI18n()
+  const [name, setName] = useState(workflow?.name ?? t('workflows.untitled'))
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(initialNodes(workflow))
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initialEdges(workflow))
   const [selected, setSelected] = useState('trigger')
@@ -362,6 +366,7 @@ function BuilderInner({
   const [saved, setSaved] = useState(false)
   const [running, setRunning] = useState(false)
   const [message, setMessage] = useState('')
+  const [messageAlert, setMessageAlert] = useState(false)
   const [runStatus, setRunStatus] = useState<Record<string, RunTone>>({})
   const [tab, setTab] = useState<'configure' | 'data' | 'output'>('configure')
   const [mappingTarget, setMappingTarget] = useState<string | null>(null)
@@ -386,13 +391,13 @@ function BuilderInner({
         ...node,
         data: {
           ...node.data,
-          name: node.data.name || (node.type === 'trigger' ? 'Trigger' : `Step ${index + 1}`),
+          name: node.data.name || (node.type === 'trigger' ? kindLabel(t, 'trigger') : t('builder.stepN', { n: index + 1 })),
           onPatch: (data: Partial<Data>) => patch(node.id, data),
           onRemove: () => removeNode(node.id),
           run: runStatus[node.id],
         },
       })),
-    [nodes, patch, removeNode, runStatus],
+    [nodes, patch, removeNode, runStatus, t],
   )
 
   const onConnect = useCallback((connection: Connection) => {
@@ -405,30 +410,30 @@ function BuilderInner({
     const trigger = nodes.find((node) => node.type === 'trigger')
     const appById = (id: string) => apps.find((app) => app.id === id)
     if (!trigger || !trigger.data.appId || !trigger.data.key) {
-      found.push({ id: 'trigger', text: 'Choose the service and trigger that starts this workflow.' })
+      found.push({ id: 'trigger', text: t('builder.issue.triggerMissing') })
     } else if (appById(trigger.data.appId)?.auth.type !== 'none' && !trigger.data.credentialId) {
-      found.push({ id: 'trigger', text: 'The trigger needs a connected account.' })
+      found.push({ id: 'trigger', text: t('builder.issue.triggerConnection') })
     }
     for (const node of nodes.filter((item) => item.type !== 'trigger')) {
       if (node.type === 'action' && (!node.data.appId || !node.data.key)) {
-        found.push({ id: node.id, text: 'Choose a service and action for this step.' })
+        found.push({ id: node.id, text: t('builder.issue.actionMissing') })
       } else if (node.type === 'action' && appById(node.data.appId)?.auth.type !== 'none' && !node.data.credentialId) {
-        found.push({ id: node.id, text: 'This action needs a connected account.' })
+        found.push({ id: node.id, text: t('builder.issue.actionConnection') })
       }
       if (node.type === 'branch') {
         const outgoing = edges.filter((edge) => edge.source === node.id)
-        if (!outgoing.some((edge) => edge.sourceHandle === 'yes')) found.push({ id: node.id, text: 'Connect the YES port of this condition.' })
-        if (!outgoing.some((edge) => edge.sourceHandle === 'no')) found.push({ id: node.id, text: 'Connect the NO port of this condition.' })
+        if (!outgoing.some((edge) => edge.sourceHandle === 'yes')) found.push({ id: node.id, text: t('builder.issue.yesPort') })
+        if (!outgoing.some((edge) => edge.sourceHandle === 'no')) found.push({ id: node.id, text: t('builder.issue.noPort') })
       }
       if (!edges.some((edge) => edge.target === node.id)) {
-        found.push({ id: node.id, text: 'This step is not connected to the trigger.' })
+        found.push({ id: node.id, text: t('builder.issue.unlinked') })
       }
     }
     if (nodes.filter((node) => node.type !== 'trigger').length === 0) {
-      found.push({ id: 'trigger', text: 'Add at least one step before enabling the workflow.' })
+      found.push({ id: 'trigger', text: t('builder.issue.noSteps') })
     }
     return found
-  }, [nodes, edges, apps])
+  }, [nodes, edges, apps, t])
 
   function addNode(kind: 'action' | 'branch' | 'filter' | 'loop' | 'delay') {
     const last = nodes[nodes.length - 1]
@@ -514,6 +519,7 @@ function BuilderInner({
 
   async function persist(): Promise<boolean> {
     setMessage('')
+    setMessageAlert(false)
     try {
       await saveWorkflow(workflowId, { name, definition: definition() })
       setDirty(false)
@@ -521,6 +527,7 @@ function BuilderInner({
       return true
     } catch (error) {
       setMessage((error as Error).message)
+      setMessageAlert(true)
       return false
     }
   }
@@ -528,7 +535,8 @@ function BuilderInner({
   async function enable() {
     if (issues.length > 0) {
       setIssuesOpen(true)
-      setMessage('Fix the highlighted issues before enabling.')
+      setMessage(t('builder.fixIssues'))
+      setMessageAlert(true)
       return
     }
     if (!(await persist())) return
@@ -539,10 +547,11 @@ function BuilderInner({
         credentials: 'include',
       })
       if (!response.ok) throw new Error(await response.text())
-      setMessage('Workflow enabled')
+      setMessage(t('builder.enabled'))
       window.setTimeout(() => { window.location.href = '/workflows' }, 500)
     } catch (error) {
       setMessage((error as Error).message)
+      setMessageAlert(true)
       setRunning(false)
     }
   }
@@ -551,7 +560,7 @@ function BuilderInner({
     if (!(await persist())) return
     setRunning(true)
     setRunStatus({ trigger: 'run' })
-    setMessage('Starting run…')
+    setMessage(t('builder.startingRun'))
     try {
       const result = await runWorkflow(workflowId)
       let detail: RunDetail | null = null
@@ -565,9 +574,12 @@ function BuilderInner({
         next[step.nodeId] = step.status === 'succeeded' ? 'ok' : 'failed' ? 'bad' : 'run'
       }
       setRunStatus(next)
-      setMessage(`Run ${detail?.status ?? 'unknown'}`)
+      const finalStatus = detail?.status
+      setMessage(t('builder.runResult', { status: finalStatus ? maybe(`status.run.${finalStatus}`, finalStatus) : t('builder.runUnknown') }))
+      setMessageAlert(finalStatus === 'failed')
     } catch (error) {
       setMessage((error as Error).message)
+      setMessageAlert(true)
     } finally {
       setRunning(false)
     }
@@ -587,45 +599,45 @@ function BuilderInner({
 
   return (
     <div className="flex h-full flex-col bg-win">
-      <Topbar title="Builder" subtitle="Drag nodes. Pull a port to another node to link them.">
-        <a href="/workflows" className="btn btn-ghost btn-icon btn-sm" aria-label="Back to workflows">
+      <Topbar title={t('nav.builder')} subtitle={t('builder.subtitle')}>
+        <a href="/workflows" className="btn btn-ghost btn-icon btn-sm" aria-label={t('builder.backToWorkflows')}>
           <Icon name="arrow-left" size={17} />
         </a>
         <input
           value={name}
           onChange={(event) => { setName(event.target.value); setDirty(true) }}
           className="w-full max-w-[260px] rounded-lg border border-transparent bg-transparent px-2 py-1 text-[13.5px] font-semibold hover:border-line focus:border-line"
-          aria-label="Workflow name"
+          aria-label={t('builder.workflowName')}
         />
         <span className="hidden items-center gap-1.5 text-[11px] text-mute xl:inline-flex">
           <span className={`h-1.5 w-1.5 rounded-full ${dirty ? 'bg-warn' : 'bg-ok'}`} />
-          {dirty ? 'Unsaved' : 'Saved'}
+          {dirty ? t('builder.unsaved') : t('builder.saved')}
         </span>
         <button
           type="button"
           className={`pill ${issues.length ? 'pill-warn' : 'pill-ok'}`}
           onClick={() => setIssuesOpen((value) => !value)}
-          aria-label={issues.length ? `${issues.length} issues` : 'Workflow is valid'}
+          aria-label={issues.length ? plural('builder.issueCount', issues.length) : t('builder.workflowValid')}
         >
           <Icon name={issues.length ? 'alert' : 'check'} size={13} />
-          {issues.length ? `${issues.length} issues` : 'Valid'}
+          {issues.length ? plural('builder.issueCount', issues.length) : t('builder.valid')}
         </button>
         <button type="button" className="btn btn-sm" disabled={running} onClick={run}>
           <Icon name={running ? 'pause' : 'play'} size={14} />
-          <span className="hidden md:inline">{running ? 'Running…' : 'Test run'}</span>
+          <span className="hidden md:inline">{running ? t('builder.running') : t('builder.testRun')}</span>
         </button>
         <button type="button" className="btn btn-accent btn-sm" onClick={persist}>
           <Icon name="check" size={14} />
-          Save
+          {t('builder.save')}
         </button>
         {issuesOpen ? (
           <div className="absolute right-3 top-[52px] z-50 w-[min(380px,calc(100vw-24px))] card p-2 rise" role="dialog">
             <div className="flex items-center gap-2 px-2 py-1.5">
-              <span className="flex-1 text-[12px] font-semibold">{issues.length ? `${issues.length} issues` : 'Workflow is valid'}</span>
-              <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => setIssuesOpen(false)} aria-label="Close"><Icon name="x" size={14} /></button>
+              <span className="flex-1 text-[12px] font-semibold">{issues.length ? plural('builder.issueCount', issues.length) : t('builder.workflowValid')}</span>
+              <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => setIssuesOpen(false)} aria-label={t('common.close')}><Icon name="x" size={14} /></button>
             </div>
             <div className="scroll max-h-[50vh] space-y-0.5 overflow-auto">
-              {issues.length === 0 ? <div className="px-2 py-4 text-[12px] text-mute">Everything is connected.</div> : null}
+              {issues.length === 0 ? <div className="px-2 py-4 text-[12px] text-mute">{t('builder.allConnected')}</div> : null}
               {issues.map((issue, index) => (
                 <button
                   key={`${issue.id}-${index}`}
@@ -643,11 +655,11 @@ function BuilderInner({
       </Topbar>
 
       <div className="flex min-h-0 flex-1">
-        <aside className="hidden w-[240px] shrink-0 flex-col border-r border-line bg-card lg:flex" aria-label="Steps">
+        <aside className="hidden w-[240px] shrink-0 flex-col border-r border-line bg-card lg:flex" aria-label={t('builder.steps')}>
           <div className="flex items-center gap-2 px-3 pb-2 pt-3">
-            <h2 className="flex-1 text-[12px] font-semibold">Steps</h2>
+            <h2 className="flex-1 text-[12px] font-semibold">{t('builder.steps')}</h2>
             <span className="num text-[11px] text-faint">{nodes.length}</span>
-            <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => setPaletteOpen(true)} aria-label="Add step"><Icon name="plus" size={15} /></button>
+            <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => setPaletteOpen(true)} aria-label={t('builder.addStep')}><Icon name="plus" size={15} /></button>
           </div>
           <div className="scroll flex-1 space-y-0.5 overflow-auto px-2 pb-3">
             {nodes.map((node, index) => (
@@ -660,16 +672,16 @@ function BuilderInner({
               >
                 <span className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] text-[10px] font-semibold ${selected === node.id ? 'bg-accent text-on-accent' : 'bg-fill text-mute'}`}>{index + 1}</span>
                 <ServiceMark id={node.data.appId} size={14} />
-                <span className={`flex-1 truncate text-[12px] ${issues.some((issue) => issue.id === node.id) ? 'text-warn' : ''}`}>{node.data.name || KIND_LABEL[node.type ?? '']}</span>
+                <span className={`flex-1 truncate text-[12px] ${issues.some((issue) => issue.id === node.id) ? 'text-warn' : ''}`}>{node.data.name || kindLabel(t, node.type)}</span>
               </button>
             ))}
             <button type="button" onClick={() => setPaletteOpen(true)} className="ml-1.5 mt-1 flex w-[calc(100%-12px)] items-center gap-2 rounded-lg border border-dashed border-line px-2 py-[7px] text-left text-[12px] text-faint hover:border-accent hover:text-accent">
               <span className="grid h-[18px] w-[18px] place-items-center rounded-[5px] text-[10px]">+</span>
-              Add step
+              {t('builder.addStep')}
             </button>
           </div>
           <div className="border-t border-line p-2.5">
-            <p className="text-[10.5px] leading-relaxed text-faint">Select a step to configure it. Drag from a port to connect steps.</p>
+            <p className="text-[10.5px] leading-relaxed text-faint">{t('builder.stepsHint')}</p>
           </div>
         </aside>
 
@@ -690,23 +702,23 @@ function BuilderInner({
             </ReactFlow>
 
             <div className="card absolute left-3 top-3 z-20 flex items-center gap-0.5 p-1" role="toolbar">
-              <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => setPaletteOpen((value) => !value)} aria-label="Add step"><Icon name="plus" size={15} /></button>
+              <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => setPaletteOpen((value) => !value)} aria-label={t('builder.addStep')}><Icon name="plus" size={15} /></button>
               <span className="mx-0.5 h-4 w-px bg-line" />
-              <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => flow.zoomOut()} aria-label="Zoom out"><Icon name="zoom-out" size={15} /></button>
-              <button type="button" className="btn btn-ghost btn-sm num !px-1.5 text-[11px]" onClick={() => flow.setViewport({ x: 0, y: 0, zoom: 1 })} aria-label="Reset zoom">100%</button>
-              <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => flow.zoomIn()} aria-label="Zoom in"><Icon name="zoom-in" size={15} /></button>
-              <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => flow.fitView()} aria-label="Fit view"><Icon name="fit" size={15} /></button>
+              <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => flow.zoomOut()} aria-label={t('builder.zoomOut')}><Icon name="zoom-out" size={15} /></button>
+              <button type="button" className="btn btn-ghost btn-sm num !px-1.5 text-[11px]" onClick={() => flow.setViewport({ x: 0, y: 0, zoom: 1 })} aria-label={t('builder.resetZoom')}>100%</button>
+              <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => flow.zoomIn()} aria-label={t('builder.zoomIn')}><Icon name="zoom-in" size={15} /></button>
+              <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => flow.fitView()} aria-label={t('builder.fitView')}><Icon name="fit" size={15} /></button>
             </div>
 
             {paletteOpen ? (
               <div className="card absolute left-3 top-[64px] z-30 w-[220px] space-y-1.5 p-2 rise" style={{ boxShadow: 'var(--shadow-pop)' }}>
-                <div className="px-1 pb-1 text-[11px] font-semibold text-mute">Add a step</div>
+                <div className="px-1 pb-1 text-[11px] font-semibold text-mute">{t('builder.addAStep')}</div>
                 {([
-                  ['action', 'Action', 'bolt'],
-                  ['branch', 'If / branch', 'split'],
-                  ['filter', 'Filter', 'filter'],
-                  ['loop', 'Loop', 'refresh'],
-                  ['delay', 'Delay', 'clock'],
+                  ['action', t('builder.kind.action'), 'bolt'],
+                  ['branch', t('builder.palette.branch'), 'split'],
+                  ['filter', t('builder.kind.filter'), 'filter'],
+                  ['loop', t('builder.kind.loop'), 'refresh'],
+                  ['delay', t('builder.kind.delay'), 'clock'],
                 ] as const).map(([kind, label, icon]) => (
                   <button key={kind} type="button" onClick={() => addNode(kind)} className="flex w-full items-center gap-2 rounded-lg border border-line bg-fill px-2.5 py-2 text-left text-[12.5px] hover:border-accent hover:text-accent">
                     <Icon name={icon} size={15} />
@@ -719,10 +731,10 @@ function BuilderInner({
             {message ? (
               <div className="card absolute bottom-3 left-1/2 z-30 flex w-[min(660px,calc(100%-24px))] -translate-x-1/2 items-center gap-2.5 p-2.5 rise" style={{ boxShadow: 'var(--shadow-pop)' }} role="status">
                 <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-                  <Icon name={message.startsWith('Run failed') ? 'alert' : 'play'} size={14} />
+                  <Icon name={messageAlert ? 'alert' : 'play'} size={14} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[12px] font-semibold">Test run</div>
+                  <div className="text-[12px] font-semibold">{t('builder.testRun')}</div>
                   <div className="truncate text-[11px] text-mute">{message}</div>
                 </div>
                 <div className="hidden items-center gap-1 sm:flex" aria-hidden="true">
@@ -735,9 +747,9 @@ function BuilderInner({
           </div>
         </section>
 
-        <aside className={`hidden shrink-0 flex-col overflow-hidden border-l border-line bg-card md:flex ${configureOpen ? 'w-[340px]' : 'w-11'}`} aria-label="Configure">
+        <aside className={`hidden shrink-0 flex-col overflow-hidden border-l border-line bg-card md:flex ${configureOpen ? 'w-[340px]' : 'w-11'}`} aria-label={t('builder.configurePanel')}>
           <div className={`${configureOpen ? 'hidden' : 'flex'} configure-rail justify-center py-2`}>
-            <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => persistConfigure(true)} aria-expanded={false} aria-label="Expand configuration panel">
+            <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => persistConfigure(true)} aria-expanded={false} aria-label={t('builder.expandPanel')}>
               <Icon name="chevron-left" size={16} />
             </button>
           </div>
@@ -745,14 +757,14 @@ function BuilderInner({
           !selectedNode ? (
             <div className="configure-body flex min-h-0 flex-1 flex-col">
               <div className="flex justify-end px-2 pt-2">
-                <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => persistConfigure(false)} aria-expanded={true} aria-label="Collapse configuration panel">
+                <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => persistConfigure(false)} aria-expanded={true} aria-label={t('builder.collapsePanel')}>
                   <Icon name="chevron-right" size={16} />
                 </button>
               </div>
               <div className="inspector-empty flex-1">
                 <div>
                   <span className="mx-auto grid h-11 w-11 place-items-center rounded-xl text-mute" style={{ background: 'var(--fill)' }}><Icon name="list" size={20} /></span>
-                  <p className="mx-auto mt-3 max-w-[24ch] text-[12.5px] text-mute">Select a step to configure it.</p>
+                  <p className="mx-auto mt-3 max-w-[24ch] text-[12.5px] text-mute">{t('builder.selectStep')}</p>
                 </div>
               </div>
             </div>
@@ -762,12 +774,12 @@ function BuilderInner({
                 <div className="flex items-start gap-2.5">
                   <ServiceMark id={selectedNode.data.appId} size={32} />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[13.5px] font-semibold">{selectedNode.data.name || KIND_LABEL[selectedNode.type ?? '']}</div>
-                    <div className="truncate text-[11px] text-mute">{KIND_LABEL[selectedNode.type ?? '']} · {selectedApp?.name ?? selectedNode.data.appId ?? 'No service'}</div>
+                    <div className="truncate text-[13.5px] font-semibold">{selectedNode.data.name || kindLabel(t, selectedNode.type)}</div>
+                    <div className="truncate text-[11px] text-mute">{kindLabel(t, selectedNode.type)} · {selectedApp?.name ?? (selectedNode.data.appId || t('common.noService'))}</div>
                   </div>
                   <div className="flex shrink-0 gap-0.5">
-                    <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => persistConfigure(false)} aria-expanded={true} aria-label="Collapse configuration panel"><Icon name="chevron-right" size={15} /></button>
-                    <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => setSelected('')} aria-label="Close panel"><Icon name="x" size={15} /></button>
+                    <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => persistConfigure(false)} aria-expanded={true} aria-label={t('builder.collapsePanel')}><Icon name="chevron-right" size={15} /></button>
+                    <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => setSelected('')} aria-label={t('builder.closePanel')}><Icon name="x" size={15} /></button>
                   </div>
                 </div>
                 <div className="seg mt-3 flex w-full" role="tablist">
@@ -783,12 +795,12 @@ function BuilderInner({
                           setTab(value)
                           return
                         }
-                        if (dirty && !window.confirm('This workflow has unsaved changes. Open service configuration anyway?')) return
+                        if (dirty && !window.confirm(t('builder.confirmLeave'))) return
                         const appId = selectedNode.data.appId
                         window.location.href = appId ? `/services?app=${encodeURIComponent(appId)}` : '/services'
                       }}
                     >
-                      {value === 'configure' ? 'Configure' : value === 'data' ? `Data · ${upstream.length}` : 'Output'}
+                      {value === 'configure' ? t('builder.tab.configure') : value === 'data' ? t('builder.tab.data', { n: upstream.length }) : t('builder.tab.output')}
                     </button>
                   ))}
                 </div>
@@ -797,38 +809,38 @@ function BuilderInner({
               {tab === 'configure' ? (
                 <div className="scroll flex-1 space-y-4 overflow-auto px-4 py-4" role="tabpanel">
                   <label className="block">
-                    <span className="label">Name</span>
+                    <span className="label">{t('builder.name')}</span>
                     <input className="input mt-1" value={selectedNode.data.name} maxLength={60} onChange={(event) => patch(selectedNode.id, { name: event.target.value })} />
                   </label>
 
                   {(selectedNode.type === 'trigger' || selectedNode.type === 'action') ? (
                     <>
                       <label className="block">
-                        <span className="label">Service</span>
+                        <span className="label">{t('builder.service')}</span>
                         <select className="select mt-1" value={selectedNode.data.appId} onChange={(event) => { patch(selectedNode.id, { appId: event.target.value, key: '', credentialId: '', inputs: {} }); setMappingTarget(null) }}>
-                          <option value="">Choose a service</option>
+                          <option value="">{t('builder.chooseService')}</option>
                           {apps.filter((app) => Object.keys(selectedNode.type === 'trigger' ? app.triggers : app.actions).length > 0).map((app) => <option key={app.id} value={app.id}>{app.name}</option>)}
                         </select>
                       </label>
                       <label className="block">
-                        <span className="label">{selectedNode.type === 'trigger' ? 'Trigger' : 'Action'}</span>
+                        <span className="label">{kindLabel(t, selectedNode.type)}</span>
                         <select className="select mt-1" value={selectedNode.data.key} onChange={(event) => { patch(selectedNode.id, { key: event.target.value, inputs: {} }); setMappingTarget(null) }}>
-                          <option value="">Choose one</option>
+                          <option value="">{t('builder.chooseOne')}</option>
                           {Object.entries(selectedNode.type === 'trigger' ? selectedApp?.triggers ?? {} : selectedApp?.actions ?? {}).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                         </select>
                       </label>
                       {selectedApp && selectedApp.auth.type !== 'none' ? (
                         <label className="block">
-                          <span className="label">Connection</span>
+                          <span className="label">{t('builder.connection')}</span>
                           <select className="select mt-1" value={selectedNode.data.credentialId} onChange={(event) => patch(selectedNode.id, { credentialId: event.target.value })}>
-                            <option value="">None</option>
+                            <option value="">{t('common.none')}</option>
                             {activeConnections.filter((item) => item.appId === selectedNode.data.appId).map((item) => <option key={item.id} value={item.id}>{item.account ?? item.appName}</option>)}
                           </select>
                         </label>
                       ) : null}
                       {selectedNode.type === 'trigger' ? (
                         <label className="block">
-                          <span className="label">Poll interval (seconds)</span>
+                          <span className="label">{t('builder.pollInterval')}</span>
                           <input className="input mt-1" type="number" min={15} value={selectedNode.data.inputs.intervalSec ?? '60'} onChange={(event) => patch(selectedNode.id, { inputs: { ...selectedNode.data.inputs, intervalSec: event.target.value } })} />
                         </label>
                       ) : null}
@@ -846,34 +858,34 @@ function BuilderInner({
 
                   {(selectedNode.type === 'branch' || selectedNode.type === 'filter') ? (
                     <div className="space-y-3 rounded-xl p-3" style={{ background: 'var(--fill)' }}>
-                      <div className="text-[12px] font-semibold">Condition</div>
+                      <div className="text-[12px] font-semibold">{t('builder.condition')}</div>
                       <label className="block">
-                        <span className="label">Left value</span>
+                        <span className="label">{t('builder.leftValue')}</span>
                         <input className="input mt-1 font-mono text-[12px]" value={selectedNode.data.left} onChange={(event) => patch(selectedNode.id, { left: event.target.value })} placeholder="{{ trigger.statusContent }}" />
                       </label>
                       <label className="block">
-                        <span className="label">Operator</span>
+                        <span className="label">{t('builder.operator')}</span>
                         <select className="select mt-1" value={selectedNode.data.op} onChange={(event) => patch(selectedNode.id, { op: event.target.value as Condition['op'] })}>
                           {OPS.map((op) => <option key={op} value={op}>{op}</option>)}
                         </select>
                       </label>
                       <label className="block">
-                        <span className="label">Right value</span>
+                        <span className="label">{t('builder.rightValue')}</span>
                         <input className="input mt-1 font-mono text-[12px]" value={selectedNode.data.right} onChange={(event) => patch(selectedNode.id, { right: event.target.value })} />
                       </label>
                     </div>
                   ) : null}
 
                   {selectedNode.type === 'loop' ? (
-                    <label className="block"><span className="label">Items expression</span><input className="input mt-1 font-mono text-[12px]" value={selectedNode.data.items} onChange={(event) => patch(selectedNode.id, { items: event.target.value })} /></label>
+                    <label className="block"><span className="label">{t('builder.itemsExpression')}</span><input className="input mt-1 font-mono text-[12px]" value={selectedNode.data.items} onChange={(event) => patch(selectedNode.id, { items: event.target.value })} /></label>
                   ) : null}
                   {selectedNode.type === 'delay' ? (
-                    <label className="block"><span className="label">Delay (ms)</span><input className="input mt-1" type="number" min={0} value={selectedNode.data.forMs} onChange={(event) => patch(selectedNode.id, { forMs: event.target.value })} /></label>
+                    <label className="block"><span className="label">{t('builder.delayMs')}</span><input className="input mt-1" type="number" min={0} value={selectedNode.data.forMs} onChange={(event) => patch(selectedNode.id, { forMs: event.target.value })} /></label>
                   ) : null}
 
                   {selectedNode.type !== 'trigger' ? (
                     <div className="border-t border-line pt-3">
-                      <button type="button" className="btn btn-sm text-bad" onClick={() => removeNode(selectedNode.id)}><Icon name="trash" size={14} />Delete step</button>
+                      <button type="button" className="btn btn-sm text-bad" onClick={() => removeNode(selectedNode.id)}><Icon name="trash" size={14} />{t('builder.deleteStep')}</button>
                     </div>
                   ) : null}
                 </div>
@@ -881,14 +893,14 @@ function BuilderInner({
 
               {tab === 'data' ? (
                 <div className="scroll flex-1 space-y-4 overflow-auto px-4 py-4" role="tabpanel">
-                  <p className="text-[11.5px] leading-relaxed text-mute">Map an output from an earlier step into this step. Select an input field first, then click a value below.</p>
+                  <p className="text-[11.5px] leading-relaxed text-mute">{t('builder.mappingHelp')}</p>
                   {mappingTarget ? (
                     <div className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[11.5px]" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-                      <span className="flex-1">Mapping into <strong>{mappingTarget}</strong></span>
-                      <button type="button" className="underline" onClick={() => setMappingTarget(null)}>Cancel</button>
+                      <span className="flex-1">{t('builder.mappingInto')} <strong>{mappingTarget}</strong></span>
+                      <button type="button" className="underline" onClick={() => setMappingTarget(null)}>{t('common.cancel')}</button>
                     </div>
                   ) : null}
-                  {upstream.length === 0 ? <p className="rounded-lg border border-dashed border-line p-3 text-[11.5px] text-mute">No earlier steps to map from.</p> : null}
+                  {upstream.length === 0 ? <p className="rounded-lg border border-dashed border-line p-3 text-[11.5px] text-mute">{t('builder.noUpstream')}</p> : null}
                   {upstream.map((node) => {
                     const app = apps.find((item) => item.id === node.data.appId)
                     const outputs = node.type === 'trigger' ? app?.triggerOutputs[node.data.key] ?? [] : app?.actionOutputs[node.data.key] ?? []
@@ -897,9 +909,9 @@ function BuilderInner({
                         <div className="flex items-center gap-2 px-2 py-1.5" style={{ background: 'var(--fill)' }}>
                           <span className="grid h-[17px] w-[17px] place-items-center rounded-[5px] bg-card text-[9.5px] font-semibold">{stepOf(node.id)}</span>
                           <ServiceMark id={node.data.appId} size={13} />
-                          <span className="flex-1 truncate text-[11.5px] font-semibold">{node.data.name || KIND_LABEL[node.type ?? '']}</span>
+                          <span className="flex-1 truncate text-[11.5px] font-semibold">{node.data.name || kindLabel(t, node.type)}</span>
                         </div>
-                        {outputs.length === 0 ? <div className="border-t border-line px-2 py-2 text-[11px] text-faint">No declared outputs</div> : null}
+                        {outputs.length === 0 ? <div className="border-t border-line px-2 py-2 text-[11px] text-faint">{t('builder.noDeclaredOutputs')}</div> : null}
                         {outputs.map((output) => (
                           <button
                             key={output.key}
@@ -920,9 +932,9 @@ function BuilderInner({
 
               {tab === 'output' ? (
                 <div className="scroll flex-1 space-y-2 overflow-auto px-4 py-4" role="tabpanel">
-                  <h3 className="text-[12px] font-semibold">Outputs</h3>
-                  <p className="text-[11px] leading-relaxed text-mute">Reference these in later steps.</p>
-                  {selectedOutputs.length === 0 ? <p className="rounded-lg border border-dashed border-line p-3 text-[11.5px] text-mute">This step does not declare outputs.</p> : null}
+                  <h3 className="text-[12px] font-semibold">{t('builder.outputs')}</h3>
+                  <p className="text-[11px] leading-relaxed text-mute">{t('builder.outputsHint')}</p>
+                  {selectedOutputs.length === 0 ? <p className="rounded-lg border border-dashed border-line p-3 text-[11.5px] text-mute">{t('builder.noOutputs')}</p> : null}
                   {selectedOutputs.map((output) => (
                     <div key={output.key} className="rounded-lg border border-line px-2.5 py-2">
                       <div className="flex items-center gap-1.5">
@@ -942,15 +954,21 @@ function BuilderInner({
   )
 }
 
-export function BuilderRoute(props: {
+export function BuilderRoute({
+  locale,
+  ...props
+}: {
+  locale: Locale
   workflowId: string
   workflow: WorkflowResource | null
   apps: AppCatalogueEntry[]
   connections: ConnectionResource[]
 }) {
   return (
-    <ReactFlowProvider>
-      <BuilderInner {...props} />
-    </ReactFlowProvider>
+    <I18nProvider locale={locale}>
+      <ReactFlowProvider>
+        <BuilderInner {...props} />
+      </ReactFlowProvider>
+    </I18nProvider>
   )
 }

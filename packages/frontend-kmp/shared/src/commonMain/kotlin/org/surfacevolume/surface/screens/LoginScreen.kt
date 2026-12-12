@@ -67,6 +67,13 @@ import org.surfacevolume.surface.components.LabeledDivider
 import org.surfacevolume.surface.components.TextField
 import org.surfacevolume.surface.components.TextLink
 import org.surfacevolume.surface.components.TopRule
+import org.surfacevolume.surface.components.LanguagePicker
+import org.surfacevolume.surface.i18n.Language
+import org.surfacevolume.surface.i18n.LocalLanguage
+import org.surfacevolume.surface.i18n.S
+import org.surfacevolume.surface.i18n.messageIn
+import org.surfacevolume.surface.i18n.t
+import org.surfacevolume.surface.i18n.translate
 
 @Composable
 fun LoginScreen(
@@ -75,8 +82,10 @@ fun LoginScreen(
     onCreateAccount: () -> Unit = {},
     onForgotPassword: () -> Unit = {},
     onSso: () -> Unit = {},
+    onLanguageChange: (Language) -> Unit = {},
 ) {
     val colors = LocalAppColors.current
+    val language = LocalLanguage.current
     val config = LocalApiConfig.current
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -101,12 +110,12 @@ fun LoginScreen(
             onSuccess = { onSignIn(it) },
             onFailure = {
                 linkPending = AuthSession.pendingOidcLinkToken != null
-                error = it.message ?: "Sign in failed"
+                error = it.messageIn(language, S.LoginFailed)
             },
         )
     }
 
-    DisposableEffect(config, scope, onSignIn) {
+    DisposableEffect(config, scope, onSignIn, language) {
         AuthSession.oidcCallbackListener = { code, state ->
             scope.launch { exchangeOidcCode(code, state) }
         }
@@ -125,7 +134,7 @@ fun LoginScreen(
         if (busy) return
         error = null
         if (email.isBlank() || password.isEmpty()) {
-            error = AuthStrings.errorRequired
+            error = translate(language, S.LoginRequired)
             return
         }
         focusManager.clearFocus()
@@ -135,7 +144,7 @@ fun LoginScreen(
             busy = false
             result.fold(
                 onSuccess = { onSignIn(it) },
-                onFailure = { error = it.message ?: "Sign in failed" },
+                onFailure = { error = it.messageIn(language, S.LoginFailed) },
             )
         }
     }
@@ -150,14 +159,14 @@ fun LoginScreen(
             if (available != null) providers = available
             if (available.isNullOrEmpty()) {
                 ssoBusy = false
-                error = AuthStrings.ssoUnavailable
+                error = translate(language, S.LoginSsoUnavailable)
                 return@launch
             }
             val result = AuthApi.oidcAuthorize(config, available.singleOrNull()?.id)
             ssoBusy = false
             result.fold(
                 onSuccess = { openExternalUrl(it) },
-                onFailure = { error = it.message ?: AuthStrings.ssoUnavailable },
+                onFailure = { error = it.messageIn(language, S.LoginSsoUnavailable) },
             )
         }
     }
@@ -192,14 +201,14 @@ fun LoginScreen(
                     contentSpacing = 16.dp,
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        FieldLabel(AuthStrings.email)
+                        FieldLabel(t(S.AuthEmailAddress))
                         TextField(
                             value = email,
                             onValueChange = {
                                 email = it
                                 error = null
                             },
-                            placeholder = AuthStrings.emailPlaceholder,
+                            placeholder = t(S.AuthEmailPlaceholder),
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Email,
                                 imeAction = ImeAction.Next,
@@ -208,7 +217,7 @@ fun LoginScreen(
                                 onNext = { passwordFocus.requestFocus() },
                             ),
                             modifier = Modifier.fillMaxWidth(),
-                            label = AuthStrings.email,
+                            label = t(S.AuthEmailAddress),
                             contentType = ContentType.EmailAddress,
                         )
                     }
@@ -219,15 +228,19 @@ fun LoginScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            FieldLabel(AuthStrings.password)
+                            FieldLabel(t(S.AuthPassword))
                             TextLink(
-                                text = if (showingPassword) AuthStrings.hidePassword else AuthStrings.showPassword,
+                                text = if (showingPassword) t(S.AuthHidePassword) else t(S.AuthShowPassword),
                                 onClick = { showingPassword = !showingPassword },
                                 color = colors.mute,
                                 hoverColor = colors.ink,
                                 fontSize = 10.sp,
                                 modifier = Modifier.semantics {
-                                    stateDescription = if (showingPassword) "Password shown" else "Password hidden"
+                                    stateDescription = if (showingPassword) {
+                                        translate(language, S.AuthPasswordShown)
+                                    } else {
+                                        translate(language, S.AuthPasswordHidden)
+                                    }
                                 },
                             )
                         }
@@ -237,7 +250,7 @@ fun LoginScreen(
                                 password = it
                                 error = null
                             },
-                            placeholder = AuthStrings.passwordPlaceholder,
+                            placeholder = t(S.AuthPasswordPlaceholder),
                             visualTransformation = if (showingPassword) {
                                 VisualTransformation.None
                             } else {
@@ -251,7 +264,7 @@ fun LoginScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .focusRequester(passwordFocus),
-                            label = AuthStrings.password,
+                            label = t(S.AuthPassword),
                             contentType = ContentType.Password,
                         )
                     }
@@ -271,7 +284,7 @@ fun LoginScreen(
 
                     Box(modifier = Modifier.fillMaxWidth()) {
                         TextLink(
-                            text = AuthStrings.forgot,
+                            text = t(S.LoginForgot),
                             onClick = onForgotPassword,
                             fontSize = 11.sp,
                             hoverColor = colors.accent,
@@ -280,18 +293,18 @@ fun LoginScreen(
                     }
 
                     Button(
-                        text = if (busy) AuthStrings.signingIn else AuthStrings.signIn,
+                        text = if (busy) t(S.LoginSubmitting) else t(S.LoginSubmit),
                         onClick = { submit() },
                         variant = ButtonVariant.Accent,
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth(),
                     )
 
-                    LabeledDivider(label = "or")
+                    LabeledDivider(label = t(S.CommonOr))
 
                     if (linkPending) {
                         Text(
-                            text = AuthStrings.linkRequired,
+                            text = t(S.AuthLinkRequired),
                             color = colors.accent,
                             fontSize = 11.sp,
                             lineHeight = 18.sp,
@@ -303,15 +316,15 @@ fun LoginScreen(
 
                     Button(
                         text = providers.singleOrNull()?.name
-                            ?.let { "Continue with $it" }
-                            ?: AuthStrings.sso,
+                            ?.let { translate(language, S.LoginContinueWith, it) }
+                            ?: t(S.LoginSso),
                         onClick = { startSso() },
                         variant = ButtonVariant.Quiet,
                         enabled = !ssoBusy && !callbackBusy,
                         modifier = Modifier.fillMaxWidth(),
                     )
 
-                    HintText(AuthStrings.ssoHint)
+                    HintText(t(S.LoginSsoHint))
 
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -319,10 +332,10 @@ fun LoginScreen(
                     ) {
                         TopRule()
                         Spacer(modifier = Modifier.height(16.dp))
-                        Eyebrow("New to area?")
+                        Eyebrow(t(S.LoginNewHere))
                         Spacer(modifier = Modifier.height(4.dp))
                         Button(
-                            text = "${AuthStrings.noAccount} ${AuthStrings.createAccount}",
+                            text = "${t(S.LoginNoAccount)} ${t(S.LoginCreateOne)}",
                             onClick = onCreateAccount,
                             small = true,
                             fontSize = 11.sp,
@@ -335,8 +348,10 @@ fun LoginScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    LanguagePicker(onChange = onLanguageChange)
+                    Spacer(modifier = Modifier.height(12.dp))
                     HintText(
-                        text = AuthStrings.secure,
+                        text = t(S.LoginSecure),
                         fontSize = 10.5.sp,
                         lineHeight = 17.sp,
                     )
@@ -357,40 +372,18 @@ private fun SignInHeader() {
         Brand()
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = AuthStrings.title,
+            text = t(S.LoginTitle),
             fontSize = 16.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.semantics { heading() },
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = AuthStrings.lead,
+            text = t(S.LoginLead),
             color = colors.mute,
             fontSize = 12.sp,
             lineHeight = 19.sp,
             textAlign = TextAlign.Center,
         )
     }
-}
-
-private object AuthStrings {
-    const val title = "Sign in"
-    const val lead = "Your workflows kept running while you were away."
-    const val email = "Email address"
-    const val emailPlaceholder = "you@school.edu"
-    const val password = "Password"
-    const val passwordPlaceholder = "Your password"
-    const val showPassword = "Show password"
-    const val hidePassword = "Hide password"
-    const val signIn = "Sign in"
-    const val signingIn = "Signing in…"
-    const val forgot = "Forgot your password?"
-    const val sso = "Continue with SSO"
-    const val ssoHint = "OpenID Connect · single sign-on"
-    const val ssoUnavailable = "Single sign-on is not available."
-    const val linkRequired = "Sign in with your local account to link your external identity"
-    const val secure = "Sessions expire after 30 days. We never store service passwords."
-    const val noAccount = "No account yet?"
-    const val createAccount = "Create one"
-    const val errorRequired = "Enter your email address and password."
 }

@@ -44,12 +44,15 @@ import org.surfacevolume.surface.components.Switch
 import org.surfacevolume.surface.components.TextField
 import org.surfacevolume.surface.components.TextLink
 import org.surfacevolume.surface.components.TopRule
+import org.surfacevolume.surface.i18n.S
+import org.surfacevolume.surface.i18n.t
+import org.surfacevolume.surface.i18n.tPlural
 
-internal enum class WorkflowFilter(val label: String) {
-    All("All"),
-    On("On"),
-    Off("Off"),
-    Attention("Attention"),
+internal enum class WorkflowFilter(val label: S) {
+    All(S.FilterAll),
+    On(S.FilterOn),
+    Off(S.FilterOff),
+    Attention(S.FilterAttention),
 }
 
 @Composable
@@ -127,7 +130,7 @@ private fun Greeting(
     val colors = LocalAppColors.current
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(
-            text = "Good morning, $name.",
+            text = t(S.WorkflowsGreeting, name),
             color = colors.ink,
             fontSize = 26.sp,
             fontWeight = FontWeight.SemiBold,
@@ -135,7 +138,7 @@ private fun Greeting(
             modifier = Modifier.semantics { heading() },
         )
         Text(
-            text = "${workflows.size} workflows",
+            text = tPlural(S.SubtitleWorkflowsOne, S.SubtitleWorkflowsOther, workflows.size),
             color = colors.mute,
             fontSize = 13.5.sp,
         )
@@ -151,7 +154,8 @@ private fun SearchField(
     TextField(
         value = query,
         onValueChange = onQueryChange,
-        placeholder = "Search workflows",
+        placeholder = t(S.WorkflowsSearch),
+        label = t(S.WorkflowsSearch),
         modifier = modifier,
     )
 }
@@ -161,14 +165,14 @@ private fun SuccessCard(modifier: Modifier = Modifier, fillHeight: Boolean = fal
     val colors = LocalAppColors.current
     Card(modifier = modifier, contentPadding = 16.dp, contentSpacing = 12.dp) {
         SectionHeader(
-            title = "Success rate",
-            caption = "Last 14 days",
-            trailing = { TextLink(text = "View runs", onClick = {}, fontSize = 12.sp) },
+            title = t(S.WorkflowsSuccessRate),
+            caption = t(S.WorkflowsLast14Days),
+            trailing = { TextLink(text = t(S.WorkflowsViewRuns), onClick = {}, fontSize = 12.sp) },
         )
         Stat(
             value = "0",
             unit = "%",
-            label = "Runs succeeded",
+            label = t(S.WorkflowsRunsSucceeded),
             delta = null,
             deltaTone = PillTone.Ok,
         )
@@ -177,13 +181,13 @@ private fun SuccessCard(modifier: Modifier = Modifier, fillHeight: Boolean = fal
                 values = emptyList(),
                 modifier = Modifier.weight(1f),
                 height = null,
-                contentDescription = "Success rate per day, last 14 days",
+                contentDescription = t(S.WorkflowsChartDescription),
             )
         } else {
             BarChart(
                 values = emptyList(),
                 height = 88.dp,
-                contentDescription = "Success rate per day, last 14 days",
+                contentDescription = t(S.WorkflowsChartDescription),
             )
         }
         TopRule()
@@ -192,8 +196,8 @@ private fun SuccessCard(modifier: Modifier = Modifier, fillHeight: Boolean = fal
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            CountLabel(value = "0", label = "runs this week", color = colors.ink)
-            CountLabel(value = "0", label = "failed", color = colors.bad)
+            CountLabel(value = "0", label = t(S.WorkflowsRunsThisWeek), color = colors.ink)
+            CountLabel(value = "0", label = t(S.WorkflowsFailed), color = colors.bad)
             Spacer(modifier = Modifier.weight(1f))
             Text(text = "", color = colors.faint, fontSize = 11.sp)
         }
@@ -214,8 +218,8 @@ private fun ActivityCard(runs: List<Run>, modifier: Modifier = Modifier) {
     val colors = LocalAppColors.current
     Card(modifier = modifier, contentPadding = 16.dp, contentSpacing = 6.dp) {
         SectionHeader(
-            title = "Activity",
-            trailing = { TextLink(text = "View all", onClick = {}, fontSize = 12.sp) },
+            title = t(S.WorkflowsActivity),
+            trailing = { TextLink(text = t(S.WorkflowsViewAll), onClick = {}, fontSize = 12.sp) },
         )
         Column {
             runs.take(5).forEach { run ->
@@ -286,7 +290,7 @@ private fun WorkflowListCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = "Your workflows",
+                        text = t(S.WorkflowsYours),
                         color = colors.ink,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -296,13 +300,13 @@ private fun WorkflowListCard(
                 BoxWithConstraints {
                     if (maxWidth >= 430.dp) {
                         Segmented(
-                            options = WorkflowFilter.entries.map { it to it.label },
+                            options = WorkflowFilter.entries.map { it to t(it.label) },
                             selected = filter,
                             onSelect = onFilterChange,
                         )
                     }
                 }
-                Button(text = "New", onClick = onCreate, small = true, variant = ButtonVariant.Accent)
+                Button(text = t(S.WorkflowsNew), onClick = onCreate, small = true, variant = ButtonVariant.Accent)
             }
             TopRule()
             if (visible.isEmpty()) {
@@ -311,9 +315,15 @@ private fun WorkflowListCard(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text(text = "Nothing matches", color = colors.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    val noWorkflows = workflows.isEmpty()
                     Text(
-                        text = "Try another search or filter.",
+                        text = if (noWorkflows) t(S.WorkflowsEmpty) else t(S.WorkflowsNothingMatches),
+                        color = colors.ink,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = if (noWorkflows) t(S.WorkflowsEmptyHint) else t(S.WorkflowsTryAnother),
                         color = colors.mute,
                         fontSize = 12.sp,
                     )
@@ -339,8 +349,11 @@ private fun WorkflowRow(
     onRun: () -> Unit,
 ) {
     val colors = LocalAppColors.current
+    val stepsLabel = tPlural(S.WorkflowsStepOne, S.WorkflowsStepOther, workflow.steps)
+    val servicesLabel = tPlural(S.WorkflowsServiceOne, S.WorkflowsServiceOther, workflow.services.size)
+    val neverRun = t(S.WorkflowsNeverRun)
+    val lastFailed = t(S.WorkflowsLastFailed)
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        // Phones drop the secondary columns
         val compact = maxWidth < 560.dp
         ListRow(
             modifier = Modifier.padding(horizontal = 4.dp),
@@ -368,7 +381,7 @@ private fun WorkflowRow(
                     )
                     if (workflow.status != WorkflowStatus.Active) {
                         Pill(
-                            text = workflow.status.label,
+                            text = t(workflow.status.label),
                             tone = workflow.status.tone,
                             icon = workflow.status.icon,
                         )
@@ -377,12 +390,12 @@ private fun WorkflowRow(
                 Text(
                     text = buildString {
                         append(workflow.trigger)
-                        append(if (workflow.steps == 1) " · 1 step" else " · ${workflow.steps} steps")
+                        append(" · $stepsLabel")
                         if (compact) {
-                            append(" · ${workflow.lastRun ?: "Never run"}")
-                            if (workflow.lastRun != null && !workflow.lastRunOk) append(" · failed")
+                            append(" · ${workflow.lastRun ?: neverRun}")
+                            if (workflow.lastRun != null && !workflow.lastRunOk) append(" · $lastFailed")
                         } else {
-                            append(" · ${workflow.services.size} services")
+                            append(" · $servicesLabel")
                         }
                     },
                     color = colors.mute,
@@ -395,16 +408,16 @@ private fun WorkflowRow(
                 if (!compact) {
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
-                            text = workflow.lastRun ?: "Never run",
+                            text = workflow.lastRun ?: neverRun,
                             color = if (workflow.lastRun == null) colors.faint else colors.ink,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                         )
                         Text(
                             text = when {
-                                workflow.lastRun == null -> "Draft"
-                                workflow.lastRunOk -> "Succeeded"
-                                else -> "Failed"
+                                workflow.lastRun == null -> t(S.StatusDraft)
+                                workflow.lastRunOk -> t(S.StatusSucceeded)
+                                else -> t(S.StatusFailed)
                             },
                             color = if (workflow.lastRun != null && !workflow.lastRunOk) colors.bad else colors.mute,
                             fontSize = 10.sp,
@@ -412,7 +425,7 @@ private fun WorkflowRow(
                     }
                     IconButton(
                         icon = AppIcon.Play,
-                        label = "Run ${workflow.name}",
+                        label = t(S.WorkflowsRun, workflow.name),
                         onClick = onRun,
                     )
                 }
@@ -420,9 +433,9 @@ private fun WorkflowRow(
                     checked = workflow.enabled,
                     onCheckedChange = onToggle,
                     label = if (workflow.enabled) {
-                        "Disable ${workflow.name}"
+                        t(S.WorkflowsDisable, workflow.name)
                     } else {
-                        "Enable ${workflow.name}"
+                        t(S.WorkflowsEnable, workflow.name)
                     },
                 )
             },
@@ -436,12 +449,12 @@ private fun TemplatesSection(onUse: (Template) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                text = "Start from a template",
+                text = t(S.WorkflowsTemplatesTitle),
                 color = colors.ink,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
             )
-            Text(text = "Copy one and adjust the steps", color = colors.mute, fontSize = 12.sp)
+            Text(text = t(S.WorkflowsTemplatesHint), color = colors.mute, fontSize = 12.sp)
         }
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             if (maxWidth >= 720.dp) {
@@ -491,7 +504,7 @@ private fun TemplateCard(
             lineHeight = 16.sp,
         )
         Button(
-            text = "Use template",
+            text = t(S.TemplatesUse),
             onClick = { onUse(template) },
             variant = ButtonVariant.Quiet,
             small = true,

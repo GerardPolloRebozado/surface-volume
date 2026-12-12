@@ -1,19 +1,19 @@
 import type { WorkflowRun } from '@/data/contract'
+import { DEFAULT_LOCALE, intlLocale, type Locale } from '@/i18n/locales'
+import type { Translate } from '@/i18n'
 
-const LOCALE = 'en-GB'
-
-export function relativeTime(iso: string, now: Date = new Date()): string {
+export function relativeTime(t: Translate, iso: string, now: Date = new Date()): string {
   const minutes = Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000))
-  if (minutes < 1) return 'just now'
-  if (minutes < 60) return `${minutes} min ago`
+  if (minutes < 1) return t('time.justNow')
+  if (minutes < 60) return t('time.minutesAgo', { n: minutes })
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours} h ago`
+  if (hours < 24) return t('time.hoursAgo', { n: hours })
   const days = Math.floor(hours / 24)
-  return days === 1 ? 'yesterday' : `${days} days ago`
+  return days === 1 ? t('time.yesterday') : t('time.daysAgo', { n: days })
 }
 
-export function runTime(run: WorkflowRun): string {
-  return relativeTime(run.finishedAt ?? run.queuedAt)
+export function runTime(t: Translate, run: WorkflowRun): string {
+  return relativeTime(t, run.finishedAt ?? run.queuedAt)
 }
 
 export function runDuration(run: WorkflowRun): number | null {
@@ -21,15 +21,18 @@ export function runDuration(run: WorkflowRun): number | null {
   return new Date(run.finishedAt).getTime() - new Date(run.startedAt).getTime()
 }
 
-export function duration(ms: number): string {
-  if (ms < 1000) return `${ms} ms`
-  return `${(ms / 1000).toFixed(1)} s`
+export function duration(ms: number, locale: Locale = DEFAULT_LOCALE): string {
+  if (ms < 1000) return `${number(ms, 0, locale)} ms`
+  return `${number(ms / 1000, 1, locale)} s`
 }
 
-export function longDate(date: Date): string {
-  return new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' }).format(date)
+export function longDate(date: Date, locale: Locale = DEFAULT_LOCALE): string {
+  return new Intl.DateTimeFormat(intlLocale(locale), { weekday: 'long', day: 'numeric', month: 'long' }).format(date)
 }
 
-export function number(value: number, digits = 0): string {
-  return new Intl.NumberFormat(LOCALE, { maximumFractionDigits: digits }).format(value)
+export function number(value: number, digits = 0, locale: Locale = DEFAULT_LOCALE): string {
+  return new Intl.NumberFormat(intlLocale(locale), {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value)
 }

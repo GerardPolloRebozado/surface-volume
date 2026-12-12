@@ -63,6 +63,14 @@ handled in the dashboard shell so tabs share one state.
    shape is part of the contract.
 5. Run `./gradlew :core:jvmTest` and `:androidApp:assembleDebug`.
 
+## Languages
+
+English and French, in `shared/.../surface/i18n/`. Keys are the `S` enum, with
+`EnStrings` / `FrStrings` maps. `App.kt` provides `LocalLanguage` from the stored
+choice or the system locale. Composables call `t(S.Key)`; API code throws
+`LocalizedException(S.Key)`. `StringsTest` fails when a language misses a key.
+Full guide: [`docs/i18n.md`](../../docs/i18n.md).
+
 ## Catalogue-driven UI
 
 `ServicesPage` renders `app.auth.fields`. `BuilderScreen` reads `app.actions` and

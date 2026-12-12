@@ -37,6 +37,10 @@ import org.surfacevolume.surface.components.FieldLabel
 import org.surfacevolume.surface.components.SectionHeader
 import org.surfacevolume.surface.components.TextField
 import org.surfacevolume.surface.components.TextLink
+import org.surfacevolume.surface.i18n.LocalLanguage
+import org.surfacevolume.surface.i18n.S
+import org.surfacevolume.surface.i18n.messageIn
+import org.surfacevolume.surface.i18n.t
 import org.surfacevolume.surface.normalizeServerAddress
 
 private sealed interface ConnectionCheck {
@@ -53,6 +57,7 @@ fun ServerAddressDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = LocalAppColors.current
+    val language = LocalLanguage.current
     val scope = rememberCoroutineScope()
     var input by remember { mutableStateOf(currentBaseUrl) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -61,13 +66,13 @@ fun ServerAddressDialog(
     fun save() {
         editor.save(input).fold(
             onSuccess = { onDismiss() },
-            onFailure = { error = it.message },
+            onFailure = { error = it.messageIn(language, S.ServerAddressInvalid) },
         )
     }
 
     fun testConnection() {
         val url = normalizeServerAddress(input).getOrElse {
-            error = it.message
+            error = it.messageIn(language, S.ServerAddressInvalid)
             return
         }
         error = null
@@ -75,7 +80,7 @@ fun ServerAddressDialog(
         scope.launch {
             check = MobileApi.health(ApiConfig(url)).fold(
                 onSuccess = { ConnectionCheck.Reachable(url) },
-                onFailure = { ConnectionCheck.Failed(it.message ?: "The server could not be reached") },
+                onFailure = { ConnectionCheck.Failed(it.messageIn(language, S.CommonNetworkError)) },
             )
         }
     }
@@ -87,11 +92,11 @@ fun ServerAddressDialog(
             contentSpacing = 12.dp,
         ) {
             SectionHeader(
-                title = "Server address",
-                caption = "The API this app talks to. Saved on this device.",
+                title = t(S.ServerAddressTitle),
+                caption = t(S.ServerAddressCaption),
             )
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                FieldLabel("Address")
+                FieldLabel(t(S.ServerAddressField))
                 TextField(
                     value = input,
                     onValueChange = {
@@ -101,7 +106,7 @@ fun ServerAddressDialog(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = "http://192.168.1.10:8080",
-                    label = "Server address",
+                    label = t(S.ServerAddressTitle),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Uri,
                         imeAction = ImeAction.Done,
@@ -111,29 +116,28 @@ fun ServerAddressDialog(
                 error?.let { Text(text = it, color = colors.bad, fontSize = 12.sp) }
             }
             Text(
-                text = "Emulator: http://10.0.2.2:8080. Phone: your computer's LAN address, " +
-                    "for example http://192.168.1.10:8080. Default: ${editor.defaultBaseUrl}",
+                text = t(S.ServerAddressHelp, editor.defaultBaseUrl),
                 color = colors.mute,
                 fontSize = 11.5.sp,
                 lineHeight = 17.sp,
             )
             when (val state = check) {
-                ConnectionCheck.Running -> Text(text = "Checking…", color = colors.mute, fontSize = 12.sp)
+                ConnectionCheck.Running -> Text(text = t(S.ServerAddressChecking), color = colors.mute, fontSize = 12.sp)
                 is ConnectionCheck.Reachable -> Banner(
                     tone = BannerTone.Ok,
-                    title = "Server reachable",
+                    title = t(S.ServerAddressReachable),
                     body = state.url,
                 )
                 is ConnectionCheck.Failed -> Banner(
                     tone = BannerTone.Bad,
-                    title = "Server not reachable",
+                    title = t(S.ServerAddressUnreachable),
                     body = state.message,
                 )
                 null -> Unit
             }
             if (signsOut) {
                 Text(
-                    text = "Saving a different address signs you out.",
+                    text = t(S.ServerAddressSignsOut),
                     color = colors.warn,
                     fontSize = 11.5.sp,
                 )
@@ -145,7 +149,7 @@ fun ServerAddressDialog(
             ) {
                 if (currentBaseUrl != editor.defaultBaseUrl) {
                     Button(
-                        text = "Use default",
+                        text = t(S.ServerAddressUseDefault),
                         onClick = {
                             editor.reset()
                             onDismiss()
@@ -155,14 +159,14 @@ fun ServerAddressDialog(
                     )
                 }
                 Button(
-                    text = "Test connection",
+                    text = t(S.ServerAddressTest),
                     onClick = ::testConnection,
                     variant = ButtonVariant.Quiet,
                     small = true,
                     enabled = check != ConnectionCheck.Running,
                 )
                 Button(
-                    text = "Save",
+                    text = t(S.ServerAddressSave),
                     onClick = ::save,
                     variant = ButtonVariant.Accent,
                     small = true,
@@ -185,12 +189,12 @@ fun ServerAddressLink(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "Server: ${config.baseUrl}",
+            text = t(S.ServerAddressCurrent, config.baseUrl),
             color = colors.mute,
             fontSize = 10.5.sp,
         )
         if (editor != null) {
-            TextLink(text = "Change", onClick = { open = true }, fontSize = 10.5.sp)
+            TextLink(text = t(S.ServerAddressChange), onClick = { open = true }, fontSize = 10.5.sp)
         }
     }
 
