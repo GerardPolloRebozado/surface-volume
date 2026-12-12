@@ -39,6 +39,9 @@ const MVP_ROUTES: ReadonlyArray<readonly [HttpMethod, string]> = [
   ['get', '/workflows/{id}/runs'],
   ['get', '/health'],
   ['get', '/health/ready'],
+  ['get', '/gdpr/export'],
+  ['post', '/gdpr/erasure'],
+  ['post', '/gdpr/retention'],
 ];
 
 describe('served OpenAPI document', () => {

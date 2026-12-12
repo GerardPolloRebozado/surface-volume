@@ -103,7 +103,7 @@ in [area-additional_features.pdf](area-additional_features.pdf).
 | ENG-TEMPLATES | PARTIAL (DB + empty UI) | [templates table](../docs/persistence.md#L153), [TemplatesPage.kt:19](../packages/frontend-kmp/shared/src/commonMain/kotlin/org/surfacevolume/surface/screens/dashboard/TemplatesPage.kt#L19) | Mobile tab is literally "No templates available yet"; no web page, export/import API or format doc |
 | SEC-AUTH | PARTIAL | [auth.controller.ts](../packages/backend-nestjs/src/auth/auth.controller.ts), [token.service.ts](../packages/backend-nestjs/src/auth/token.service.ts), [oidc.config.loader.ts](../packages/backend-nestjs/src/auth/oidc/oidc.config.loader.ts) | OIDC redirect allow list and single-use/replayed-state rejection are implemented (7 Dec). Inbound rate limiting (`LoginAttempt` unused), evidence note and second-factor recovery cleanup remain open |
 | SEC-CRYPTO | IMPLEMENTED in code / PARTIAL evidence | [connection-cipher.ts:3](../packages/backend-nestjs/src/connections/connection-cipher.ts#L3), [connection-crypto.service.ts:6](../packages/backend-nestjs/src/connections/connection-crypto.service.ts#L6), [connection-cipher.spec.ts:8](../packages/backend-nestjs/src/connections/connection-cipher.spec.ts#L8) | AES-256-GCM, env key + version, tamper test. No SEC-CRYPTO evidence note; log check does not exercise a credential round trip |
-| SEC-GDPR | PARTIAL (schema + documented procedure only) | [persistence.md:177](persistence.md#L177), [data_requests](../packages/backend-nestjs/prisma/schema.prisma) | No export/erasure endpoint or web action; no evidence note |
+| SEC-GDPR | IMPLEMENTED | [gdpr.service.ts](../packages/backend-nestjs/src/gdpr/gdpr.service.ts), [gdpr.controller.ts](../packages/backend-nestjs/src/gdpr/gdpr.controller.ts), Settings → Your data, [data inventory](security/gdpr-data-inventory.md), [evidence](evidence/SEC-GDPR.md) | Export strips credentials; erasure destroys connection blobs and de-identifies retained proof rows; 90-day run retention enforced and manually replayable. Provider-side revoke and mobile settings are documented limits |
 | SEC-SSRF | see §3.1 | — | — |
 | SEC-THREAT | ABSENT | [security/ssrf.md](security/ssrf.md) is the nearest document | No threat model, attack chain or detection indicators |
 | SYS-BACKUP | ABSENT | [persistence.md:220](persistence.md#L220) mentions `pg_dump` | No backup schedule, restore script or evidence |
@@ -112,9 +112,10 @@ in [area-additional_features.pdf](area-additional_features.pdf).
 | SYS-RELEASE | IMPLEMENTED (7 Dec) | [magic_action.yml](../.github/workflows/magic_action.yml), [deploy.yml](../.github/workflows/deploy.yml), [deploy/gcp/](../deploy/gcp/), [ADR 0017](adr/0017-release-and-local-cluster.md), [SYS-RELEASE.md](evidence/SYS-RELEASE.md) | GHCR publish, tag release with changelog and APK, `/health` commit, Cloud Run rollback. The paid stack exists only while `DEPLOY=true`. Grafana on GCP exists only while `OBSERVABILITY=true` as well |
 | SYS-SECRETS | see §3.1 | — | — |
 
-Evidence notes required by [PLAN.md:222](organization/PLAN.md): **6 of 24**
+Evidence notes required by [PLAN.md:222](organization/PLAN.md): **7 of 24**
 exist: [ENG-EXT.md](evidence/ENG-EXT.md), [SYS-SECRETS.md](evidence/SYS-SECRETS.md),
-[ENG-ADR.md](evidence/ENG-ADR.md), [SYS-RELEASE.md](evidence/SYS-RELEASE.md),
+[ENG-ADR.md](evidence/ENG-ADR.md), [SEC-GDPR.md](evidence/SEC-GDPR.md),
+[SYS-RELEASE.md](evidence/SYS-RELEASE.md),
 [SYS-K8S.md](evidence/SYS-K8S.md), and [ssrf.md](security/ssrf.md), which follows
 the [PDF evidence template](area-security_evidence.pdf) but lives under
 `docs/security/`.
