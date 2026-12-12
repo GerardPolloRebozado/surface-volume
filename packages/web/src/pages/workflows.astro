@@ -1,4 +1,5 @@
 ---
+import { translator } from '../i18n'
 import App from '../layouts/App.astro'
 import { WorkflowsRoute } from '../routes/Workflows'
 import { ACCESS_COOKIE, BACKEND_URL } from '../lib/auth'
@@ -6,7 +7,9 @@ import { fetchWorkflows } from '../lib/workflows'
 
 const token = Astro.cookies.get(ACCESS_COOKIE)?.value ?? ''
 const workflows = await fetchWorkflows(token, BACKEND_URL).catch(() => [])
+const locale = Astro.locals.locale
+const t = translator(locale)
 ---
-<App title="Workflows · area" active="workflows">
-  <WorkflowsRoute client:load workflows={workflows} />
+<App title={t('page.title', { page: t('nav.workflows') })} active="workflows">
+  <WorkflowsRoute client:load locale={locale} workflows={workflows} />
 </App>

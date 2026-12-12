@@ -4,12 +4,17 @@ import { ACCESS_COOKIE } from './lib/auth'
 import { isPublicPath } from './lib/public-path'
 import { normalizedRoute, withWebRequestSpan } from './lib/telemetry'
 import type { AuthUser } from './lib/session'
+import { LOCALE_COOKIE, resolveLocale } from './i18n/locales'
 
 export const onRequest = defineMiddleware((context, next) =>
   withWebRequestSpan(
     normalizedRoute(context.request.method, context.url.pathname),
     async () => {
       const { pathname } = context.url
+      context.locals.locale = resolveLocale(
+        context.cookies.get(LOCALE_COOKIE)?.value,
+        context.request.headers.get('accept-language'),
+      )
 
       if (pathname === '/' && context.cookies.get(ACCESS_COOKIE)?.value) {
         return context.redirect('/workflows')

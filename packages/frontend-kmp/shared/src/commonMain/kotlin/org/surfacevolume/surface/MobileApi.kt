@@ -1,5 +1,7 @@
 package org.surfacevolume.surface
 
+import org.surfacevolume.surface.i18n.LocalizedException
+import org.surfacevolume.surface.i18n.S
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -14,6 +16,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.isSuccess
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -192,9 +195,27 @@ object MobileApi {
         try {
             val response = request(config, path, method, body, client)
             if (!response.status.isSuccess()) {
-                throw Exception("Request failed (${response.status.value})")
+                throw LocalizedException(S.CommonRequestFailed, response.status.value)
             }
             return response.body<T>()
+        } finally {
+            client.close()
+        }
+    }
+
+    suspend fun health(config: ApiConfig): Result<Unit> {
+        val client = client()
+        return try {
+            val response = client.request(url(config, "/health")) { method = HttpMethod.Get }
+            if (response.status.isSuccess()) {
+                Result.success(Unit)
+            } else {
+                Result.failure(LocalizedException(S.ServerAddressAnswered, response.status.value))
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
         } finally {
             client.close()
         }
@@ -269,7 +290,7 @@ object MobileApi {
                 }
             }
             if (!response.status.isSuccess()) {
-                throw Exception("Request failed (${response.status.value})")
+                throw LocalizedException(S.CommonRequestFailed, response.status.value)
             }
             return OidcCallbackOutcome.Success(response.body<OidcCallbackResponse>())
         } finally {

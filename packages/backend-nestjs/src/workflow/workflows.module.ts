@@ -9,6 +9,7 @@ import { ScheduleService } from '../scheduler/schedule.service';
 import { WorkflowService } from './workflow.service';
 import { RunsService } from './runs.service';
 import { RunContextService } from './run-context';
+import { WebhookSubscriptionsService } from './webhook-subscriptions.service';
 import { ExecutorService } from './executor.service';
 import { RunsController } from './runs.controller';
 import { WorkflowsController } from './workflows.controller';
@@ -29,6 +30,7 @@ import { WorkflowCrudService } from './workflow-crud.service';
     RunsService,
     WorkflowCrudService,
     RunContextService,
+    WebhookSubscriptionsService,
     {
       provide: ExecutorService,
       useFactory: (planEgress: PlanEgressService) =>

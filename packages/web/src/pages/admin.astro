@@ -1,4 +1,5 @@
 ---
+import { translator } from '../i18n'
 import App from '../layouts/App.astro'
 import { AdminRoute } from '../routes/Admin'
 import { ACCESS_COOKIE, BACKEND_URL } from '../lib/auth'
@@ -17,7 +18,9 @@ const [usersPage, apps, audit] = await Promise.all([
   load(fetchAdminAudit(token, BACKEND_URL), []),
 ])
 const currentUserId = Astro.locals.user?.id ?? ''
+const locale = Astro.locals.locale
+const t = translator(locale)
 ---
-<App title="Admin · area" active="admin">
-  <AdminRoute client:load initialUsers={usersPage} apps={apps} audit={audit} currentUserId={currentUserId} loadError={loadError} />
+<App title={t('page.title', { page: t('nav.admin') })} active="admin">
+  <AdminRoute client:load locale={locale} initialUsers={usersPage} apps={apps} audit={audit} currentUserId={currentUserId} loadError={loadError} />
 </App>

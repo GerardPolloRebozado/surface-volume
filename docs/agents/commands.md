@@ -140,7 +140,8 @@ Run from `packages/frontend-kmp/`:
 | `./gradlew :desktopApp:run` | Desktop app |
 | `./gradlew :webApp:wasmJsBrowserRun` | Web target, if configured |
 
-Android base URL precedence:
+The server address saved in the app (sign-in screen → Change, or Settings → Server
+address) wins at runtime. Default Android base URL precedence at build time:
 
 1. `-Psurface.api.baseUrl=...`
 2. `SURFACE_VOLUME_API_BASE_URL` env var
@@ -152,7 +153,8 @@ Android base URL precedence:
 | Command | Stack |
 |---|---|
 | `docker compose -f deploy/datastores/docker-compose.yml up -d` | Postgres + Redis |
-| `docker compose -f deploy/app/docker-compose.yml up -d --scale runner=3` | API, web, runners |
+| `docker compose -f deploy/app/docker-compose.yml up -d --scale runner=3` | API, web, runners, one-shot APK build |
+| `docker compose -f deploy/app/docker-compose.yml run --rm --build mobile` | APK only → `dist/android/client.apk`, served at `http://localhost:4321/client.apk` |
 | `docker compose -f deploy/observability/docker-compose.yml up -d` | OTel collector, Prometheus, Tempo, Loki, Grafana |
 
 `deploy/app` expects an external network `surface-net`; the datastores stack creates
@@ -220,6 +222,7 @@ helpers, not stack variables, and are deliberately absent from `.env.example`.
 | `BACKEND_URL` | `http://localhost:8080` | SSR → API |
 | `PUBLIC_BACKEND_URL` | `http://localhost:8080` | Browser → API |
 | `HOST` / `PORT` | `0.0.0.0` / `4321` | Standalone server |
+| `CLIENT_APK_PATH` | `/apk/client.apk` | APK served at `/client.apk` |
 
 ## Secret checks
 

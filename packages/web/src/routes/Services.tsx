@@ -2,33 +2,46 @@ import { useEffect, useState } from 'react'
 
 import { Topbar } from '@/components/Topbar'
 import { Icon } from '@/components/Icon'
+import { I18nProvider } from '@/components/I18nProvider'
 import { ListRow } from '@/components/ListRow'
 import { Page } from '@/components/Page'
 import { Pill } from '@/components/Pill'
 import { ServiceMark } from '@/components/ServiceMark'
 import type { AppCatalogueEntry, ConnectionResource, CustomConnectorResource } from '@/data/contract'
+import { useI18n, type Locale, type MessageKey } from '@/i18n'
 import { connectApp, createCustomConnector, deleteConnection, deleteCustomConnector, disconnect, testConnection } from '@/lib/services'
 
 type Tone = 'ok' | 'bad' | 'warn'
 
-function status(status: ConnectionResource['status']): { label: string; tone: Tone } {
-  if (status === 'active') return { label: 'Connected', tone: 'ok' }
-  if (status === 'revoked') return { label: 'Disconnected', tone: 'warn' }
-  if (status === 'error' || status === 'expired') return { label: 'Needs reconnecting', tone: 'bad' }
-  return { label: status, tone: 'warn' }
+function status(status: ConnectionResource['status']): { label: MessageKey | null; tone: Tone } {
+  if (status === 'active') return { label: 'services.status.active', tone: 'ok' }
+  if (status === 'revoked') return { label: 'services.status.revoked', tone: 'warn' }
+  if (status === 'error' || status === 'expired') return { label: 'services.status.broken', tone: 'bad' }
+  return { label: null, tone: 'warn' }
 }
 
-export function ServicesRoute({
-  apps,
-  connections,
-  customConnectors = [],
-  initialApp = null,
-}: {
+interface ServicesProps {
   apps: AppCatalogueEntry[]
   connections: ConnectionResource[]
   customConnectors?: CustomConnectorResource[]
   initialApp?: string | null
-}) {
+}
+
+export function ServicesRoute({ locale, ...props }: ServicesProps & { locale: Locale }) {
+  return (
+    <I18nProvider locale={locale}>
+      <Services {...props} />
+    </I18nProvider>
+  )
+}
+
+function Services({
+  apps,
+  connections,
+  customConnectors = [],
+  initialApp = null,
+}: ServicesProps) {
+  const { t, plural } = useI18n()
   const [open, setOpen] = useState<string | null>(() => {
     const app = apps.find((item) => item.id === initialApp)
     return app && (app.auth.fields?.length ?? 0) > 0 ? app.id : null
@@ -71,7 +84,7 @@ export function ServicesRoute({
     setError('')
     try {
       const result = await testConnection(id)
-      if (!result.ok) setError(result.message ?? 'The provider rejected the token')
+      if (!result.ok) setError(result.message ?? t('services.providerRejected'))
       window.location.reload()
     } catch (err) {
       setError((err as Error).message)
@@ -92,9 +105,7 @@ export function ServicesRoute({
   }
 
   async function forget(id: string, name: string) {
-    const confirmed = window.confirm(
-      `Delete the saved ${name} credentials? Workflows that use them will stop.`,
-    )
+    const confirmed = window.confirm(t('services.confirmDelete', { name }))
     if (!confirmed) return
     setBusy(true)
     setError('')
@@ -137,14 +148,14 @@ export function ServicesRoute({
 
   return (
     <div className="flex h-full flex-col">
-      <Topbar title="Services" subtitle="Connections and permissions" />
+      <Topbar title={t('nav.services')} subtitle={t('services.subtitle')} />
 
       <div className="scroll flex-1 overflow-auto">
         <Page>
           {connections.length > 0 ? (
             <div className="card p-0">
               <div className="border-b border-line px-4 py-3 text-[13px] font-semibold">
-                Your connections · {connected} of {connections.length} active
+                {t('services.yourConnections', { active: connected, total: connections.length })}
               </div>
               {connections.map((item, index) => {
                 const current = status(item.status)
@@ -155,19 +166,19 @@ export function ServicesRoute({
                       content={
                         <>
                           <div className="text-[13px] font-medium">{item.appName}</div>
-                          <div className="text-[11.5px] text-mute">{item.account ?? 'No account label'}</div>
+                          <div className="text-[11.5px] text-mute">{item.account ?? t('services.noAccountLabel')}</div>
                         </>
                       }
                       trailing={
                         <>
-                          <Pill tone={current.tone}>{current.label}</Pill>
+                          <Pill tone={current.tone}>{current.label ? t(current.label) : item.status}</Pill>
                           <button
                             type="button"
                             className="btn btn-quiet btn-sm"
                             disabled={busy}
                             onClick={() => check(item.id)}
                           >
-                            Test
+                            {t('services.test')}
                           </button>
                           <button
                             type="button"
@@ -175,7 +186,7 @@ export function ServicesRoute({
                             disabled={busy}
                             onClick={() => remove(item.id)}
                           >
-                            Disconnect
+                            {t('services.disconnect')}
                           </button>
                           <button
                             type="button"
@@ -183,7 +194,7 @@ export function ServicesRoute({
                             disabled={busy}
                             onClick={() => forget(item.id, item.appName)}
                           >
-                            Delete
+                            {t('common.delete')}
                           </button>
                         </>
                       }
@@ -197,15 +208,15 @@ export function ServicesRoute({
               <span className="grid mx-auto h-10 w-10 place-items-center rounded-xl bg-fill text-mute">
                 <Icon name="bolt" size={18} />
               </span>
-              <div className="mt-3 text-[13px] font-semibold">No connections yet</div>
+              <div className="mt-3 text-[13px] font-semibold">{t('services.emptyTitle')}</div>
               <div className="mt-1 text-[12px] text-mute">
-                Connect a service below to use it in a workflow.
+                {t('services.emptyBody')}
               </div>
             </div>
           )}
 
           <div className="mt-5 text-[11px] font-semibold uppercase tracking-[.09em] text-faint">
-            Available services
+            {t('services.available')}
           </div>
           <div className="mt-2 card p-0">
             {apps.map((app, index) => {
@@ -223,7 +234,7 @@ export function ServicesRoute({
                       <>
                         <div className="text-[13px] font-medium">{app.name}</div>
                         <div className="text-[11.5px] text-mute">
-                          {Object.keys(app.triggers).length} triggers · {Object.keys(app.actions).length} actions
+                          {plural('services.triggerCount', Object.keys(app.triggers).length)} · {plural('services.actionCount', Object.keys(app.actions).length)}
                         </div>
                       </>
                     }
@@ -238,10 +249,10 @@ export function ServicesRoute({
                             setError('')
                           }}
                         >
-                          {isOpen ? 'Close' : 'Connect'}
+                          {isOpen ? t('common.close') : t('services.connect')}
                         </button>
                       ) : (
-                        <Pill>OAuth only</Pill>
+                        <Pill>{t('services.oauthOnly')}</Pill>
                       )
                     }
                   />
@@ -269,7 +280,7 @@ export function ServicesRoute({
                         disabled={busy}
                         onClick={() => save(app.id)}
                       >
-                        {busy ? 'Connecting…' : `Connect ${app.name}`}
+                        {busy ? t('services.connecting') : t('services.connectApp', { name: app.name })}
                       </button>
                     </div>
                   ) : null}
@@ -279,11 +290,11 @@ export function ServicesRoute({
           </div>
 
           <div className="mt-5 text-[11px] font-semibold uppercase tracking-[.09em] text-faint">
-            Custom connectors
+            {t('services.custom')}
           </div>
           <div className="card p-0">
             {customConnectors.length === 0 ? (
-              <div className="px-4 py-4 text-[12px] text-mute">No custom connectors yet.</div>
+              <div className="px-4 py-4 text-[12px] text-mute">{t('services.customEmpty')}</div>
             ) : (
               customConnectors.map((connector, index) => (
                 <div key={connector.id} className={index > 0 ? 'border-t border-line' : ''}>
@@ -293,7 +304,7 @@ export function ServicesRoute({
                       <>
                         <div className="text-[13px] font-medium">{connector.name}</div>
                         <div className="text-[11.5px] text-mute">
-                          {Object.keys(connector.spec.actions).length} actions · {Object.keys(connector.spec.triggers).length} triggers
+                          {plural('services.actionCount', Object.keys(connector.spec.actions).length)} · {plural('services.triggerCount', Object.keys(connector.spec.triggers).length)}
                         </div>
                       </>
                     }
@@ -304,7 +315,7 @@ export function ServicesRoute({
                         disabled={customBusy}
                         onClick={() => removeCustom(connector.id)}
                       >
-                        Delete
+                        {t('common.delete')}
                       </button>
                     }
                   />
@@ -319,14 +330,14 @@ export function ServicesRoute({
               className="btn btn-sm btn-accent"
               onClick={() => setCustomOpen((value) => !value)}
             >
-              {customOpen ? 'Close' : 'New custom connector'}
+              {customOpen ? t('common.close') : t('services.customNew')}
             </button>
           </div>
 
           {customOpen ? (
             <div className="mt-3 card p-5">
               <label className="mb-3 block">
-                <span className="label">Slug</span>
+                <span className="label">{t('services.customSlug')}</span>
                 <input
                   className="input mt-1"
                   value={customSlug}
@@ -337,12 +348,12 @@ export function ServicesRoute({
               <div className="mb-3 flex items-center gap-3">
                 <ServiceMark color={customColor} icon={customIcon} size={36} />
                 <div>
-                  <div className="text-[13px] font-medium">{customSlug.trim() || 'Custom connector'}</div>
+                  <div className="text-[13px] font-medium">{customSlug.trim() || t('services.customDefaultName')}</div>
                   <div className="text-[11.5px] text-mute">{customColor} · {customIcon}</div>
                 </div>
               </div>
               <div className="mb-3">
-                <span className="label">Colour</span>
+                <span className="label">{t('services.customColour')}</span>
                 <div className="mt-2 flex flex-wrap gap-3">
                   {colorChoices.map((value) => (
                     <button
@@ -357,7 +368,7 @@ export function ServicesRoute({
                 </div>
               </div>
               <div className="mb-3">
-                <span className="label">Icon</span>
+                <span className="label">{t('services.customIcon')}</span>
                 <div className="mt-2 grid grid-cols-8 gap-2">
                   {iconChoices.map((name) => (
                     <button
@@ -373,7 +384,7 @@ export function ServicesRoute({
                 </div>
               </div>
               <label className="mb-3 block">
-                <span className="label">Spec (JSON)</span>
+                <span className="label">{t('services.customSpec')}</span>
                 <textarea
                   className="input mt-1"
                   rows={12}
@@ -388,7 +399,7 @@ export function ServicesRoute({
                 disabled={customBusy}
                 onClick={() => createCustom()}
               >
-                {customBusy ? 'Saving…' : 'Save connector'}
+                {customBusy ? t('services.customSaving') : t('services.customSave')}
               </button>
             </div>
           ) : null}

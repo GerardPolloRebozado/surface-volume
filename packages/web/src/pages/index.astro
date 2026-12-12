@@ -1,11 +1,16 @@
 ---
 import Base from '../layouts/Base.astro'
+import { LanguageSelect } from '../components/LanguageSelect'
+import { translator } from '../i18n'
+
+const locale = Astro.locals.locale
+const t = translator(locale)
 
 const steps = [
-  { n: '1', tone: 'bg-accent text-white', bg: 'rgba(27,111,196,0.18)', label: 'Node 1 · trigger', title: 'A visitor arrives', body: 'Language, time of day, dark mode — all known without asking.' },
-  { n: '2', tone: 'bg-card border-2 border-accent text-accent', bg: 'rgba(23,118,74,0.18)', label: 'Node 2 · problem', title: 'Six minutes of pretending to be a robot', body: 'Open mail, download, rename, upload, paste, message. Collapse into one node.' },
-  { n: '3', tone: 'bg-card border-2 border-accent text-accent', bg: 'rgba(138,90,0,0.18)', label: 'Node 3 · action', title: 'Connect. Draw. Point. Run.', body: 'Grant access in plain words. Drag a line. Click a value. Watch it go.' },
-  { n: '4', tone: 'bg-card border-2 border-accent text-accent', bg: 'rgba(187,29,40,0.18)', label: 'Node 4 · failure', title: 'Notion token expired', body: 'The workflow is untouched. Reconnect and retry — the steps that already succeeded are not repeated.' },
+  { n: '1', tone: 'bg-accent text-white', bg: 'rgba(27,111,196,0.18)', label: t('landing.step1.label'), title: t('landing.step1.title'), body: t('landing.step1.body') },
+  { n: '2', tone: 'bg-card border-2 border-accent text-accent', bg: 'rgba(23,118,74,0.18)', label: t('landing.step2.label'), title: t('landing.step2.title'), body: t('landing.step2.body') },
+  { n: '3', tone: 'bg-card border-2 border-accent text-accent', bg: 'rgba(138,90,0,0.18)', label: t('landing.step3.label'), title: t('landing.step3.title'), body: t('landing.step3.body') },
+  { n: '4', tone: 'bg-card border-2 border-accent text-accent', bg: 'rgba(187,29,40,0.18)', label: t('landing.step4.label'), title: t('landing.step4.title'), body: t('landing.step4.body') },
 ]
 ---
 <Base>
@@ -13,8 +18,9 @@ const steps = [
     <div class="mx-auto flex h-14 max-w-[900px] items-center justify-between px-6">
       <span class="text-[20px] font-black tracking-tighter">area<span class="text-accent">.</span></span>
       <div class="flex items-center gap-2">
-        <a href="/signin" class="btn btn-ghost btn-sm">Sign in</a>
-        <a href="/workflows" class="btn btn-accent btn-sm">Open the app</a>
+        <LanguageSelect client:load locale={locale} />
+        <a href="/signin" class="btn btn-ghost btn-sm">{t('nav.signin')}</a>
+        <a href="/workflows" class="btn btn-accent btn-sm">{t('landing.openApp')}</a>
       </div>
     </div>
   </header>
@@ -31,8 +37,8 @@ const steps = [
     <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
       <div class="max-w-[520px] text-center">
         <div class="card space-y-4 bg-card/95 p-8 backdrop-blur">
-          <h1 class="text-[64px] font-black leading-[0.9] tracking-tighter text-ink">Chaos in.<br />Clarity out.</h1>
-          <p class="text-[16px] text-mute">The product's own auto-arrange, demonstrated on the page itself.</p>
+          <h1 class="text-[64px] font-black leading-[0.9] tracking-tighter text-ink">{t('landing.heroTitleLine1')}<br />{t('landing.heroTitleLine2')}</h1>
+          <p class="text-[16px] text-mute">{t('landing.heroSubtitle')}</p>
         </div>
       </div>
     </div>
@@ -54,29 +60,29 @@ const steps = [
       <div class="relative pl-16">
         <div class="absolute left-0 top-2 grid h-12 w-12 place-items-center rounded-full bg-ok font-bold text-white">✓</div>
         <div class="card space-y-4 p-6" style="background:rgba(23,118,74,0.18)">
-          <span class="text-[11px] font-bold uppercase tracking-[0.3em] text-ok">Node 5 · done</span>
-          <h2 class="text-[28px] font-black tracking-tight">Ready to tidy up?</h2>
+          <span class="text-[11px] font-bold uppercase tracking-[0.3em] text-ok">{t('landing.step5.label')}</span>
+          <h2 class="text-[28px] font-black tracking-tight">{t('landing.step5.title')}</h2>
           <div class="flex items-center gap-3">
-            <a href="/builder/new" class="btn btn-accent">Try the editor</a>
-            <a href="/register" class="btn btn-quiet">Create an account</a>
+            <a href="/builder/new" class="btn btn-accent">{t('landing.tryEditor')}</a>
+            <a href="/register" class="btn btn-quiet">{t('landing.createAccount')}</a>
           </div>
         </div>
       </div>
     </div>
 
     <div class="card mt-16 p-6">
-      <h3 class="mb-2 font-semibold">Run log</h3>
+      <h3 class="mb-2 font-semibold">{t('landing.runLog')}</h3>
       <div class="space-y-1 font-mono text-[12px] text-mute">
-        <div>trigger: visitor arrived</div>
-        <div>condition: over 500 → true</div>
-        <div>action: saved to Drive</div>
-        <div class="text-bad">step 3: Notion token expired</div>
-        <div class="text-ok">retry: succeeded</div>
+        <div>{t('landing.log.trigger')}</div>
+        <div>{t('landing.log.condition')}</div>
+        <div>{t('landing.log.action')}</div>
+        <div class="text-bad">{t('landing.log.failure')}</div>
+        <div class="text-ok">{t('landing.log.retry')}</div>
       </div>
     </div>
   </main>
 
   <footer class="mt-12 border-t border-line">
-    <div class="mx-auto max-w-[900px] px-6 py-8 text-[12px] text-faint">Built at Epitech. No cookies. No tracking. Just a workflow.</div>
+    <div class="mx-auto max-w-[900px] px-6 py-8 text-[12px] text-faint">{t('landing.footer')}</div>
   </footer>
 </Base>

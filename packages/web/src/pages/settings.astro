@@ -1,9 +1,12 @@
 ---
+import { translator } from '../i18n'
 import App from '../layouts/App.astro'
 import { SettingsRoute } from '../routes/Settings'
 
 const user = Astro.locals.user!
+const locale = Astro.locals.locale
+const t = translator(locale)
 ---
-<App title="Settings · area" active="settings">
-  <SettingsRoute client:load user={user} />
+<App title={t('page.title', { page: t('nav.settings') })} active="settings">
+  <SettingsRoute client:load locale={locale} user={user} />
 </App>
