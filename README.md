@@ -191,8 +191,86 @@ cd packages/frontend-kmp
 ./gradlew :androidApp:installDebug
 ```
 
+The server address is set inside the app, not only at build time: on the sign-in
+screen tap **Change** next to "Server: …" (or **Settings → Server address** once
+signed in). It is saved on the device and survives restarts. Use
+`http://10.0.2.2:8080` from the Android emulator, or `http://<LAN IP of the
+machine running the API>:8080` from a phone on the same network. The build-time
+`SURFACE_VOLUME_API_BASE_URL` only sets the default.
+
 Both UIs read the same API shape from `packages/contract` (types derived from the
 backend's graph) and the same demo JSON from `packages/contract/fixtures`.
+
+---
+
+## Android app (APK)
+
+The app stack builds an installable debug APK in a one-shot `mobile` container and
+the web serves it. Run from the repo root after the setup in §1:
+
+```bash
+# Whole stack, including the APK build
+docker compose -f deploy/app/docker-compose.yml up -d --build
+
+# APK only (rebuild after changing the app)
+docker compose -f deploy/app/docker-compose.yml run --rm --build mobile
+
+# Without Docker (JDK 17 + Android SDK)
+cd packages/frontend-kmp && ./gradlew :androidApp:assembleDebug
+```
+
+| What | Where |
+|---|---|
+| API | http://localhost:8080 (health: http://localhost:8080/health) |
+| Web | http://localhost:4321 |
+| APK download | http://localhost:4321/client.apk (also linked from http://localhost:4321/android) |
+| APK on the host (Compose) | `dist/android/client.apk` |
+| APK on the host (Gradle) | `packages/frontend-kmp/androidApp/build/outputs/apk/debug/androidApp-debug.apk` |
+
+The `mobile` image is built for `linux/amd64` because the Android build tools
+(`aapt2`) ship for x86_64 Linux only; on Apple Silicon Docker runs it under
+emulation. The container copies the APK and exits, so `docker compose ps` shows it as
+exited (code 0). Until the APK exists, `/client.apk` returns `404`.
+
+Measured on an Apple Silicon Mac (Docker with 8 CPUs, 3.8 GiB RAM): about 4.5 minutes
+with a warm Gradle cache. The first build also downloads Gradle, the dependencies and
+the Android SDK packages, so expect roughly twice that. The Gradle cache is a BuildKit
+cache mount, so later builds reuse it. The image caps Gradle at 2.5 GiB and two
+workers (`GRADLE_JVMARGS`, `GRADLE_MAX_WORKERS` build args), so Docker needs about
+4 GB of memory. With less, the build stops with `cannot allocate memory`.
+
+Install and point the app at your server:
+
+```bash
+adb install -r dist/android/client.apk
+```
+
+On Android 17 and later the app asks at startup to connect to nearby devices
+(`ACCESS_LOCAL_NETWORK`). Allow it: without it Android blocks connections to
+addresses on the device's own network, including `10.0.2.2` on the emulator and your
+computer's LAN address on a phone. If you denied it, enable it in the app's
+Android settings (Permissions → Nearby devices).
+
+On first launch, tap **Change** next to "Server: …" on the sign-in screen (later:
+**Settings → Server address**). The address is saved on the device.
+
+Each machine signs debug builds with its own key, so an APK built by Compose cannot
+replace one built by Gradle on your machine (or the other way round). Uninstall
+first: `adb uninstall org.surfacevolume.surface`.
+
+| Device | Server address |
+|---|---|
+| Android emulator | `http://10.0.2.2:8080` (the default baked into the APK) |
+| Phone on the same network | `http://<LAN IP of the machine running Compose>:8080` |
+
+To bake a different default address into the APK, set it for the build command
+(users can still change it in the app). The root `.env` is not read for build
+arguments when the compose file lives in `deploy/app/`:
+
+```bash
+SURFACE_VOLUME_API_BASE_URL=http://192.168.1.10:8080 \
+  docker compose -f deploy/app/docker-compose.yml run --rm --build mobile
+```
 
 ---
 
@@ -474,6 +552,7 @@ Private packages need `docker login ghcr.io` with a GitHub token that can read p
 | `docker compose -f deploy/datastores/docker-compose.yml up -d` | root | Start Postgres + Redis for the app stack |
 | `docker compose -f deploy/observability/docker-compose.yml up -d` | root | Start Collector, Tempo, Prometheus, Loki and Grafana |
 | `docker compose -f deploy/app/docker-compose.yml up -d --scale runner=3` | root | Start the web app, backend and three runners |
+| `docker compose -f deploy/app/docker-compose.yml run --rm --build mobile` | root | Build the Android APK into `dist/android/client.apk` (served at http://localhost:4321/client.apk) |
 
 ---
 

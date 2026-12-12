@@ -1,7 +1,13 @@
 ---
 import App from '../layouts/App.astro'
 import { AndroidRoute } from '../routes/Android'
+import { CLIENT_APK_URL, findClientApk } from '../lib/android'
+
+const apk = await findClientApk()
 ---
 <App title="Android client · area" active="android">
-  <AndroidRoute client:load />
+  <AndroidRoute
+    client:load
+    apk={apk ? { url: CLIENT_APK_URL, sizeBytes: apk.sizeBytes, builtAt: apk.builtAt } : null}
+  />
 </App>

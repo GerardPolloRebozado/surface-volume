@@ -2,6 +2,7 @@ name: surface-app
 
 # One backend, N runners. Scale with:
 #   docker compose -f deploy/app/docker-compose.yml up -d --scale runner=3
+# `mobile` builds the Android APK once into dist/android/client.apk, served by web at /client.apk.
 services:
   backend:
     build:
@@ -43,6 +44,7 @@ services:
       HOST: 0.0.0.0
       PORT: 4321
       BACKEND_URL: http://backend:8080
+      CLIENT_APK_PATH: /apk/client.apk
       OTEL_SERVICE_NAME: web
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
@@ -55,8 +57,21 @@ services:
       OTEL_METRIC_EXPORT_TIMEOUT: 10000
     ports:
       - "${WEB_HOST_PORT:-4321}:4321"
+    volumes:
+      - ../../dist/android:/apk:ro
     networks:
       - surface-net
+
+  mobile:
+    build:
+      context: ../..
+      dockerfile: packages/frontend-kmp/Dockerfile
+      args:
+        SURFACE_VOLUME_API_BASE_URL: ${SURFACE_VOLUME_API_BASE_URL:-http://10.0.2.2:8080}
+    platform: linux/amd64
+    restart: "no"
+    volumes:
+      - ../../dist/android:/apk
 
   runner:
     build:

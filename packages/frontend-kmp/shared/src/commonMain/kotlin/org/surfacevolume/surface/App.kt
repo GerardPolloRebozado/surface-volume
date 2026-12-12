@@ -18,7 +18,34 @@ fun App(config: ApiConfig) {
     val systemDark = isSystemInDarkTheme()
     var darkTheme by remember { mutableStateOf(systemDark) }
 
-    CompositionLocalProvider(LocalApiConfig provides config) {
+    val serverAddressStore = remember(config.baseUrl) {
+        ServerAddressStore(platformSettingsStorage(), config.baseUrl)
+    }
+    var activeConfig by remember(serverAddressStore) {
+        mutableStateOf(ApiConfig(serverAddressStore.current()))
+    }
+    val serverAddressEditor = remember(serverAddressStore) {
+        fun applyServerAddress() {
+            val next = serverAddressStore.current()
+            if (next == activeConfig.baseUrl) return
+            AuthSession.clear()
+            signedInEmail = null
+            activeConfig = ApiConfig(next)
+        }
+        ServerAddressEditor(
+            defaultBaseUrl = serverAddressStore.defaultBaseUrl,
+            save = { input -> serverAddressStore.save(input).onSuccess { applyServerAddress() } },
+            reset = {
+                serverAddressStore.reset()
+                applyServerAddress()
+            },
+        )
+    }
+
+    CompositionLocalProvider(
+        LocalApiConfig provides activeConfig,
+        LocalServerAddressEditor provides serverAddressEditor,
+    ) {
         AppTheme(darkTheme = darkTheme) {
             val email = signedInEmail
             if (email == null) {
