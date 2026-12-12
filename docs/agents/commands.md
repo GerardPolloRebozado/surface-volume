@@ -259,14 +259,14 @@ revert that line, it is not a real dependency.
 ## Release images
 
 `.github/workflows/magic_action.yml` generates clients, then builds the three
-images. Pull requests do not push. Push to `dev` / `main`, a GitHub Release, or
-`workflow_dispatch` publishes to GHCR:
+images. Pull requests do not push. Push to `dev` or `main`, or
+`workflow_dispatch`, publishes to GHCR. `dev` is pre-production. `main` is production.
 
 - `dev` → Docker tags `dev` and the short SHA; git tag `dev` is moved
 - `main` → Docker tags `production`, `latest`, and the short SHA; git tag
-  `production` is moved
-- a published GitHub Release → the release tag, plus `production` and `latest`
-- `workflow_dispatch` with an optional `version` → that tag and the short SHA
+  `production` is moved; the GitHub Release named `production` is updated
+  (changelog since the previous production tag, debug APK)
+- `workflow_dispatch` with an optional extra tag → that tag and the short SHA
 
 Images are `ghcr.io/<owner>/<repo>/{backend,web,runner}`. Authentication is
 `GITHUB_TOKEN`. The web build uses `packages/api-client-ts` from the OpenAPI job
@@ -277,8 +277,32 @@ Run published images locally (does not rebuild):
 ```bash
 docker network create surface-net
 docker compose -f deploy/datastores/docker-compose.yml up -d
-GHCR_TAG=v0.0.1-test docker compose \
+GHCR_TAG=dev docker compose \
   -f deploy/app/docker-compose.yml \
   -f deploy/app/docker-compose.ghcr.yml \
   up -d --no-build
 ```
+
+`GET /health` reports `commit` and `version`. The web equivalent is `GET /api/health`.
+
+## Google Cloud (`DEPLOY`)
+
+`deploy/gcp/` applies only when GitHub variable `DEPLOY` is `true`. `false` destroys Cloud Run, Cloud SQL, Memorystore, the VPC connector, and the observability VM. State stays in `gs://light-scarab-516215-q1-tfstate`.
+
+`OBSERVABILITY=true` adds the Grafana VM, and only while `DEPLOY` is also `true`. The admin password is Secret Manager secret `surface-grafana-admin`.
+
+```bash
+gh workflow run deploy.yml -f image_tag=production
+gh workflow run deploy.yml
+```
+
+The second command uses the variable as it is now. A failed post-deploy check rolls Cloud Run traffic back to the previous revisions. See `docs/evidence/SYS-RELEASE.md`.
+
+## Local Kubernetes
+
+```bash
+IMAGE_TAG=production sh k8s/up.sh
+sh k8s/break-redis.sh
+```
+
+Ingress: http://localhost:8090. API node port: http://localhost:8080/health. See `docs/evidence/SYS-K8S.md`.

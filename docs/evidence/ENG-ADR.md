@@ -85,7 +85,7 @@ this team, this deadline or this subject:
   another; deleting a user would require a second, explicitly tested cleanup
   path before any document service shipped.
 - **Kubernetes (0018):** manifests under `k8s/`, secrets from cluster objects and
-  several API replicas behind one entry point — the SYS-K8S work, not the
+  one API replica and two runner replicas behind one entry point — the SYS-K8S work, not the
   deployment we have today.
 
 ## Reproduction

@@ -31,6 +31,10 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 ENV PORT=8080
+ARG GIT_SHA=unknown
+ARG GIT_VERSION=unknown
+ENV GIT_SHA=$GIT_SHA
+ENV GIT_VERSION=$GIT_VERSION
 
 RUN npm install -g pnpm@12
 

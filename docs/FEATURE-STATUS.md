@@ -107,14 +107,15 @@ in [area-additional_features.pdf](area-additional_features.pdf).
 | SEC-SSRF | see §3.1 | — | — |
 | SEC-THREAT | ABSENT | [security/ssrf.md](security/ssrf.md) is the nearest document | No threat model, attack chain or detection indicators |
 | SYS-BACKUP | ABSENT | [persistence.md:220](persistence.md#L220) mentions `pg_dump` | No backup schedule, restore script or evidence |
-| SYS-K8S | ABSENT | [ADR 0018](../docs/adr/0018-compose-deployment.md) records the shipped Compose path; [ADR 0005](../docs/adr/0005-azure-terraform.md) is superseded | No `k8s/` directory, manifests or Terraform files |
+| SYS-K8S | IMPLEMENTED (8 Dec) | [k8s/](../k8s/), [ADR 0017](adr/0017-release-and-local-cluster.md), [SYS-K8S.md](evidence/SYS-K8S.md) | Local kind cluster, Ingress, one API replica, two runner replicas, ConfigMap and Secret. Compose path in [ADR 0018](adr/0018-compose-deployment.md); not GKE |
 | SYS-OBS | PARTIAL | [metrics.ts:8](../packages/backend-nestjs/src/telemetry/metrics.ts#L8), [runs.controller.ts](../packages/backend-nestjs/src/workflow/runs.controller.ts), [three dashboards](../observability/grafana/dashboards/), [alert rules](../observability/grafana/provisioning/alerting/rules.yml), [Runs.tsx:33](../packages/web/src/routes/Runs.tsx#L33) | Traces/metrics/logs, dashboards and persisted run records exist. No documented HTTP metrics endpoint on the API; mobile stats card is partly hardcoded ([WorkflowsPage.kt:159](../packages/frontend-kmp/shared/src/commonMain/kotlin/org/surfacevolume/surface/screens/dashboard/WorkflowsPage.kt#L159)); no evidence note |
-| SYS-RELEASE | ABSENT | Issue [#133](https://github.com/GerardPolloRebozado/surface-volume/issues/133) | No image publish, version-tag release, rollback, changelog or README badge |
+| SYS-RELEASE | IMPLEMENTED (7 Dec) | [magic_action.yml](../.github/workflows/magic_action.yml), [deploy.yml](../.github/workflows/deploy.yml), [deploy/gcp/](../deploy/gcp/), [ADR 0017](adr/0017-release-and-local-cluster.md), [SYS-RELEASE.md](evidence/SYS-RELEASE.md) | GHCR publish, tag release with changelog and APK, `/health` commit, Cloud Run rollback. The paid stack exists only while `DEPLOY=true`. Grafana on GCP exists only while `OBSERVABILITY=true` as well |
 | SYS-SECRETS | see §3.1 | — | — |
 
-Evidence notes required by [PLAN.md:222](organization/PLAN.md): **4 of 24** now
+Evidence notes required by [PLAN.md:222](organization/PLAN.md): **6 of 24**
 exist: [ENG-EXT.md](evidence/ENG-EXT.md), [SYS-SECRETS.md](evidence/SYS-SECRETS.md),
-[ENG-ADR.md](evidence/ENG-ADR.md) and [ssrf.md](security/ssrf.md), which follows
+[ENG-ADR.md](evidence/ENG-ADR.md), [SYS-RELEASE.md](evidence/SYS-RELEASE.md),
+[SYS-K8S.md](evidence/SYS-K8S.md), and [ssrf.md](security/ssrf.md), which follows
 the [PDF evidence template](area-security_evidence.pdf) but lives under
 `docs/security/`.
 

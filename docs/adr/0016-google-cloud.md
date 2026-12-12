@@ -11,7 +11,7 @@ ADR 0005 chose Azure because a small Terraform setup could host the API, Postgre
 
 Google Cloud gives a new account a **$300 Welcome credit for 90 days** ([Free Trial](https://cloud.google.com/free)). That is the grant this decision relies on. It is larger than the $100 in ADR 0005, which is why we move. Google Skills credits and any GitHub Student Developer Pack offer are lab or partner credits; they are not this $300, and they are not part of the budget below. If the Welcome credit was already spent on a personal account, this budget does not apply.
 
-Local development stays Docker Compose. Kubernetes stays out.
+Local development stays Docker Compose. The hosted stack is not a Kubernetes cluster. A local cluster for the defense is [ADR 0017](0017-release-and-local-cluster.md).
 
 ## Decision
 
@@ -19,7 +19,7 @@ Publish container images to **GitHub Container Registry**. Host the running stac
 
 What exists now:
 
-- **GHCR** receives `backend`, `web`, and `runner` from [`.github/workflows/magic_action.yml`](../../.github/workflows/magic_action.yml). The OpenAPI job in that workflow generates the clients; the image job reuses that artifact. A merge to `dev` tags `dev`. A merge to `main` tags `production` and `latest`. A GitHub Release also tags the version name. The matching git tags `dev` and `production` are moved to that commit. Authentication is `GITHUB_TOKEN` (`packages: write`).
+- **GHCR** receives `backend`, `web`, and `runner` from [`.github/workflows/magic_action.yml`](../../.github/workflows/magic_action.yml). The OpenAPI job in that workflow generates the clients; the image job reuses that artifact. A merge to `dev` tags `dev` (pre-production). A merge to `main` tags `production` and `latest` and updates the GitHub Release named `production`. The matching git tags `dev` and `production` are moved to that commit. Authentication is `GITHUB_TOKEN` (`packages: write`).
 
 What replaces the Azure resources when we deploy, still not built:
 
@@ -27,7 +27,7 @@ What replaces the Azure resources when we deploy, still not built:
 - **Cloud Run** for one runner, CPU always allocated, minimum instances 1. The worker has to stay up to consume BullMQ. It cannot scale to zero.
 - **Cloud SQL for PostgreSQL**, `db-f1-micro`, single zone, 10 GiB SSD. Same Postgres as ADR 0003. Shared-core instances have no SLA; that is acceptable for the defense.
 - **Memorystore for Redis**, Basic, 1 GiB, only once the hosted runner exists. ADR 0005 deferred Redis. The runner now needs it, and this line is most of the bill.
-- Terraform can still describe this later. This record does not add the Terraform yet.
+- Terraform in `deploy/gcp/` creates that stack only when `enabled=true`. GitHub variable `DEPLOY` sets that flag. `enabled=false` destroys Cloud Run, Cloud SQL, Memorystore, the VPC connector and the observability VM. The state bucket is not part of that destroy. Grafana is a separate variable, `OBSERVABILITY`, and is created only when that variable and `DEPLOY` are both true. See [ADR 0017](0017-release-and-local-cluster.md).
 
 ### Alternatives rejected
 

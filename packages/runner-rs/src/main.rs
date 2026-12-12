@@ -56,6 +56,16 @@ fn worker_concurrency() -> usize {
     parse_concurrency(env::var("RUNNER_CONCURRENCY").ok().as_deref())
 }
 
+fn release_stamp(sha: Option<&str>, version: Option<&str>) -> (String, String) {
+    fn clean(value: Option<&str>) -> String {
+        match value.map(str::trim).filter(|item| !item.is_empty()) {
+            Some(item) => item.to_string(),
+            None => "unknown".to_string(),
+        }
+    }
+    (clean(sha), clean(version))
+}
+
 fn to_worker_error(error: anyhow::Error) -> BullmqError {
     BullmqError::InvalidConfig(error.to_string())
 }
@@ -189,6 +199,10 @@ async fn process_job(job: Job, api: Arc<InternalApi>) -> Result<Value, BullmqErr
 
 async fn work() -> anyhow::Result<()> {
     let _telemetry = telemetry::init()?;
+    let sha = env::var("GIT_SHA").ok();
+    let version = env::var("GIT_VERSION").ok();
+    let (commit, release) = release_stamp(sha.as_deref(), version.as_deref());
+    tracing::info!(commit, version = release, "runner release");
     let api = Arc::new(InternalApi::from_env()?);
 
     let heartbeat = tokio::spawn(async {
@@ -224,6 +238,22 @@ async fn work() -> anyhow::Result<()> {
 #[cfg(test)]
 mod config_tests {
     use super::*;
+
+    #[test]
+    fn release_stamp_uses_the_image_identity() {
+        assert_eq!(
+            release_stamp(Some("abc1234"), Some("v1.2.3")),
+            ("abc1234".to_string(), "v1.2.3".to_string())
+        );
+    }
+
+    #[test]
+    fn release_stamp_is_unknown_when_blank() {
+        assert_eq!(
+            release_stamp(Some("  "), None),
+            ("unknown".to_string(), "unknown".to_string())
+        );
+    }
 
     #[test]
     fn concurrency_defaults_when_unset() {
