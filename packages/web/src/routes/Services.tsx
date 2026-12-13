@@ -9,9 +9,15 @@ import { Pill } from '@/components/Pill'
 import { ServiceMark } from '@/components/ServiceMark'
 import type { AppCatalogueEntry, ConnectionResource, CustomConnectorResource } from '@/data/contract'
 import { useI18n, type Locale, type MessageKey } from '@/i18n'
-import { connectApp, createCustomConnector, deleteConnection, deleteCustomConnector, disconnect, testConnection } from '@/lib/services'
+import { connectApp, createCustomConnector, deleteConnection, deleteCustomConnector, disconnect, startOAuth, testConnection } from '@/lib/services'
 
 type Tone = 'ok' | 'bad' | 'warn'
+
+function oauthErrorKey(reason: string): MessageKey {
+  if (reason === 'denied') return 'services.oauthError.denied'
+  if (reason === 'expired') return 'services.oauthError.expired'
+  return 'services.oauthError.exchange_failed'
+}
 
 function status(status: ConnectionResource['status']): { label: MessageKey | null; tone: Tone } {
   if (status === 'active') return { label: 'services.status.active', tone: 'ok' }
@@ -25,6 +31,8 @@ interface ServicesProps {
   connections: ConnectionResource[]
   customConnectors?: CustomConnectorResource[]
   initialApp?: string | null
+  oauthConnectedAppId?: string | null
+  oauthError?: string | null
 }
 
 export function ServicesRoute({ locale, ...props }: ServicesProps & { locale: Locale }) {
@@ -40,6 +48,8 @@ function Services({
   connections,
   customConnectors = [],
   initialApp = null,
+  oauthConnectedAppId = null,
+  oauthError = null,
 }: ServicesProps) {
   const { t, plural } = useI18n()
   const [open, setOpen] = useState<string | null>(() => {
@@ -66,6 +76,17 @@ function Services({
     if (!initialApp) return
     document.getElementById(`service-${initialApp}`)?.scrollIntoView({ block: 'center' })
   }, [initialApp])
+
+  async function beginOAuth(appId: string) {
+    setBusy(true)
+    setError('')
+    try {
+      window.location.assign(await startOAuth(appId))
+    } catch (err) {
+      setError((err as Error).message)
+      setBusy(false)
+    }
+  }
 
   async function save(appId: string) {
     setBusy(true)
@@ -152,6 +173,18 @@ function Services({
 
       <div className="scroll flex-1 overflow-auto">
         <Page>
+          {oauthConnectedAppId ? (
+            <p role="status" className="card mb-4 px-4 py-3 text-[13px]">
+              {t('services.oauthConnected', {
+                name: apps.find((app) => app.id === oauthConnectedAppId)?.name ?? oauthConnectedAppId,
+              })}
+            </p>
+          ) : null}
+          {oauthError ? (
+            <div className="err mb-4" role="alert">
+              {t(oauthErrorKey(oauthError))}
+            </div>
+          ) : null}
           {connections.length > 0 ? (
             <div className="card p-0">
               <div className="border-b border-line px-4 py-3 text-[13px] font-semibold">
@@ -239,21 +272,37 @@ function Services({
                       </>
                     }
                     trailing={
-                      fields.length > 0 ? (
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-accent"
-                          onClick={() => {
-                            setOpen(isOpen ? null : app.id)
-                            setValues({})
-                            setError('')
-                          }}
-                        >
-                          {isOpen ? t('common.close') : t('services.connect')}
-                        </button>
-                      ) : (
-                        <Pill>{t('services.oauthOnly')}</Pill>
-                      )
+                      <span className="flex items-center gap-2">
+                        {app.auth.type === 'oauth2' ? (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-accent"
+                            disabled={busy}
+                            onClick={() => beginOAuth(app.id)}
+                          >
+                            {t('services.connect')}
+                          </button>
+                        ) : null}
+                        {fields.length > 0 ? (
+                          <button
+                            type="button"
+                            className={app.auth.type === 'oauth2' ? 'btn btn-sm btn-ghost' : 'btn btn-sm btn-accent'}
+                            onClick={() => {
+                              setOpen(isOpen ? null : app.id)
+                              setValues({})
+                              setError('')
+                            }}
+                          >
+                            {isOpen
+                              ? t('common.close')
+                              : app.auth.type === 'oauth2'
+                                ? t('services.pasteToken')
+                                : t('services.connect')}
+                          </button>
+                        ) : app.auth.type === 'oauth2' ? null : (
+                          <Pill>{t('services.oauthOnly')}</Pill>
+                        )}
+                      </span>
                     }
                   />
                   {isOpen ? (

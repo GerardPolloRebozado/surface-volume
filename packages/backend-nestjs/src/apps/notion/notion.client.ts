@@ -1,4 +1,4 @@
-import { ActionError } from '../../workflow';
+import { ActionError, type VerifiedCredential } from '../../workflow';
 import type { RunContext } from '../../workflow';
 
 export const NOTION_API = 'https://api.notion.com/v1';
@@ -50,6 +50,34 @@ interface ListResponse<T> {
   results: T[];
   has_more?: boolean;
   next_cursor?: string | null;
+}
+
+interface NotionMe {
+  id?: unknown;
+  name?: unknown;
+  bot?: { workspace_name?: unknown };
+}
+
+export async function verifyNotion(
+  credentials: Record<string, unknown>,
+): Promise<VerifiedCredential> {
+  const token = credentials.accessToken;
+  if (typeof token !== 'string' || token.length === 0) {
+    throw new ActionError('Missing Notion access token', 'auth_expired');
+  }
+  const me = await notionFetch<NotionMe>(token, 'GET', '/users/me');
+  if (typeof me.id !== 'string' || me.id.length === 0) {
+    throw new ActionError('Notion missed the account id', 'fatal');
+  }
+  const workspace = me.bot?.workspace_name;
+  const name = me.name;
+  const displayName =
+    typeof workspace === 'string' && workspace.length > 0
+      ? workspace
+      : typeof name === 'string' && name.length > 0
+        ? name
+        : 'Notion';
+  return { externalAccountId: me.id, displayName };
 }
 
 /** Reads the OAuth access token from the run context, or fails as auth_expired. */

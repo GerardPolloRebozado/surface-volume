@@ -42,6 +42,7 @@ internal fun ServicesPage(
     connections: List<ServiceConnection>,
     error: String?,
     onConnect: (String, Map<String, String>) -> Unit,
+    onStartOAuth: (String) -> Unit,
     onDisconnect: (String) -> Unit,
     onTest: (String) -> Unit,
 ) {
@@ -171,18 +172,35 @@ internal fun ServicesPage(
                         )
                     },
                     trailing = {
-                        if (fields.isEmpty()) {
-                            Pill(text = t(S.ServicesOauthOnly))
-                        } else {
-                            Button(
-                                text = if (open == app.id) t(S.CommonClose) else t(S.ServicesConnect),
-                                onClick = {
-                                    open = if (open == app.id) null else app.id
-                                    values.clear()
-                                },
-                                variant = ButtonVariant.Accent,
-                                small = true,
-                            )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (app.auth.type == "oauth2") {
+                                Button(
+                                    text = t(S.ServicesConnect),
+                                    onClick = { onStartOAuth(app.id) },
+                                    variant = ButtonVariant.Accent,
+                                    small = true,
+                                )
+                            }
+                            if (fields.isNotEmpty()) {
+                                Button(
+                                    text = if (open == app.id) {
+                                        t(S.CommonClose)
+                                    } else if (app.auth.type == "oauth2") {
+                                        t(S.ServicesPasteToken)
+                                    } else {
+                                        t(S.ServicesConnect)
+                                    },
+                                    onClick = {
+                                        open = if (open == app.id) null else app.id
+                                        values.clear()
+                                    },
+                                    variant = if (app.auth.type == "oauth2") ButtonVariant.Ghost else ButtonVariant.Accent,
+                                    small = true,
+                                    modifier = if (app.auth.type == "oauth2") Modifier.padding(start = 8.dp) else Modifier,
+                                )
+                            } else if (app.auth.type != "oauth2") {
+                                Pill(text = t(S.ServicesOauthOnly))
+                            }
                         }
                     },
                 )

@@ -194,7 +194,10 @@ helpers, not stack variables, and are deliberately absent from `.env.example`.
 | `CONNECTION_KEY_VERSION` | `1` | Stored with each encrypted blob |
 | `APP_URL` | `http://localhost:8080` | Verification link base |
 | `SMTP_URL` | unset | If unset, mail is logged, links included |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | placeholders | Refresh Gmail tokens |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | placeholders | Gmail, Drive and Calendar connect and refresh. Redirect URI: `${APP_URL}/connections/oauth/callback` |
+| `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | placeholders | Spotify connect and refresh |
+| `TWITCH_CLIENT_ID` / `TWITCH_CLIENT_SECRET` | placeholders | Twitch connect, validate and refresh |
+| `NOTION_CLIENT_ID` / `NOTION_CLIENT_SECRET` | placeholders | Notion connect. Tokens do not expire |
 | `DISABLE_CRONS` | `0` | `1` disables `ScheduleModule` |
 | `ALLOW_PRIVATE_EGRESS` | `0` | `1` allows `http` and private base URLs; local only |
 | `POLL_CLAIM_CRON` | `*/15 * * * *` | Scheduler tick for due polling triggers |

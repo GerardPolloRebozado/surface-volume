@@ -27,6 +27,9 @@ import org.surfacevolume.core.WorkflowListItem
 import org.surfacevolume.core.WorkflowRun
 
 @Serializable
+data class OAuthAuthorizeResponse(val url: String)
+
+@Serializable
 data class ApiWorkflowInfo(
     val id: String,
     val name: String,
@@ -241,6 +244,14 @@ object MobileApi {
 
     suspend fun disconnect(config: ApiConfig, id: String) {
         call<Unit>(config, "/connections/$id", HttpMethod.Delete)
+    }
+
+    suspend fun startOAuth(config: ApiConfig, appId: String): String {
+        val response = call<OAuthAuthorizeResponse>(
+            config,
+            "/connections/oauth/authorize?appId=${appId.encodeURLParameter()}&client=mobile",
+        )
+        return response.url
     }
 
     suspend fun createWorkflow(config: ApiConfig, name: String): ApiWorkflowInfo =

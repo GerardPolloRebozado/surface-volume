@@ -13,6 +13,7 @@ export const spotifyApp: AppDefinition = {
   name: 'Spotify',
   auth: {
     type: 'oauth2',
+    provider: 'spotify',
     authorizeUrl: 'https://accounts.spotify.com/authorize',
     tokenUrl: 'https://accounts.spotify.com/api/token',
     scopes: [...SPOTIFY_ACCOUNT_SCOPES],
