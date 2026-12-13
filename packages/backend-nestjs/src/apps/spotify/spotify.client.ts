@@ -12,6 +12,7 @@ const TOKEN_URL = 'https://accounts.spotify.com/api/token';
 export const SPOTIFY_ACCOUNT_SCOPES = [
   'user-follow-read',
   'user-library-read',
+  'user-library-modify',
   'playlist-modify-public',
   'playlist-modify-private',
 ] as const;
