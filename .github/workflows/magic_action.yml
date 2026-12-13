@@ -4,20 +4,28 @@ on:
   pull_request:
   push:
     branches: [dev, main]
-  release:
-    types: [published]
   schedule:
     - cron: '0 6 * * 1'
   workflow_dispatch:
     inputs:
       version:
-        description: Extra image tag (for example v0.0.1-test)
+        description: Extra image tag. Channels are only dev and production.
         required: false
         type: string
+      gcp_deploy:
+        description: Apply or destroy GCP from this branch. Uses repo vars DEPLOY and OBSERVABILITY.
+        required: false
+        type: boolean
+        default: false
+      image_tag:
+        description: GHCR tag for GCP (dev, production, or a short SHA).
+        required: false
+        type: string
+        default: production
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !inputs.gcp_deploy }}
 
 permissions:
   contents: write
@@ -29,8 +37,28 @@ env:
   OTEL_SDK_DISABLED: "true"
 
 jobs:
+  gcp:
+    name: GCP apply or destroy
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.gcp_deploy }}
+    uses: ./.github/workflows/deploy.yml
+    with:
+      image_tag: ${{ inputs.image_tag }}
+    secrets: inherit
+
+  web-paths:
+    name: Web - public paths
+    if: ${{ !inputs.gcp_deploy }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --experimental-strip-types --test packages/web/src/lib/public-path.spec.ts
+
   backend:
     name: Backend - lint, test, build
+    if: ${{ !inputs.gcp_deploy }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -62,6 +90,7 @@ jobs:
 
   openapi:
     name: Backend - served OpenAPI + client generation
+    if: ${{ !inputs.gcp_deploy }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -166,11 +195,13 @@ jobs:
         include:
           - name: backend
             file: packages/backend-nestjs/Dockerfile
+            build_args: ""
           - name: web
             file: packages/web/Dockerfile
             build_args: PUBLIC_BACKEND_URL=http://localhost:8080
           - name: runner
             file: packages/runner-rs/Dockerfile
+            build_args: ""
     steps:
       - uses: actions/checkout@v6
 
@@ -187,6 +218,17 @@ jobs:
           fi
           test -d packages/api-client-ts
 
+      - id: rev
+        run: |
+          set -eu
+          short="${GITHUB_SHA::7}"
+          echo "sha=${short}" >> "$GITHUB_OUTPUT"
+          if [ -n "${{ inputs.version }}" ]; then
+            echo "version=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: docker/login-action@v3
         if: env.PUSH_IMAGES == 'true'
         with:
@@ -202,11 +244,10 @@ jobs:
             latest=false
           tags: |
             type=raw,value=dev,enable=${{ github.ref == 'refs/heads/dev' }}
-            type=raw,value=production,enable=${{ github.ref == 'refs/heads/main' || github.event_name == 'release' }}
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' || github.event_name == 'release' }}
+            type=raw,value=production,enable=${{ github.ref == 'refs/heads/main' }}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
             type=raw,value=pr-${{ github.event.pull_request.number }},enable=${{ github.event_name == 'pull_request' }}
             type=sha,format=short
-            type=ref,event=tag
             type=raw,value=${{ inputs.version }},enable=${{ github.event_name == 'workflow_dispatch' && inputs.version != '' }}
 
       - uses: docker/setup-qemu-action@v3
@@ -221,14 +262,17 @@ jobs:
           push: ${{ env.PUSH_IMAGES == 'true' }}
           load: ${{ env.PUSH_IMAGES != 'true' }}
           platforms: ${{ env.PUSH_IMAGES == 'true' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
-          build-args: ${{ matrix.build_args }}
+          build-args: |
+            GIT_SHA=${{ steps.rev.outputs.sha }}
+            GIT_VERSION=${{ steps.rev.outputs.version }}
+            ${{ matrix.build_args }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
   git-channel-tag:
     name: Move channel git tag
     needs: images
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -237,16 +281,12 @@ jobs:
 
       - name: Move channel git tag
         run: |
-          if [ "${GITHUB_REF}" = "refs/heads/dev" ]; then
-            tag=dev
-          else
-            tag=production
-          fi
-          git tag -f "$tag" "$GITHUB_SHA"
-          git push -f origin "refs/tags/$tag"
+          git tag -f dev "$GITHUB_SHA"
+          git push -f origin refs/tags/dev
 
   kotlin:
     name: Kotlin client - lint, test, build
+    if: ${{ !inputs.gcp_deploy }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -277,6 +317,56 @@ jobs:
           path: packages/frontend-kmp/androidApp/build/outputs/apk/debug/*.apk
           retention-days: 7
 
+  github-release:
+    name: Production release
+    needs: [images, kotlin]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Changelog, production tag, release notes
+        run: |
+          set -eu
+          git fetch origin tag production || true
+          prev=$(git rev-parse production^{commit} 2>/dev/null || true)
+          short="${GITHUB_SHA::7}"
+          owner=$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
+          {
+            echo "## Images"
+            echo
+            for name in backend web runner; do
+              echo "- \`ghcr.io/${owner}/${name}:production\`"
+              echo "- \`ghcr.io/${owner}/${name}:${short}\`"
+            done
+            echo
+            echo "## Changes"
+            echo
+            if [ -n "$prev" ] && [ "$prev" != "$GITHUB_SHA" ]; then
+              git log --pretty=format:'- %s' "${prev}..HEAD"
+            else
+              git log --pretty=format:'- %s' -n 50 HEAD
+            fi
+            echo
+          } > release-notes.md
+          git tag -f production "$GITHUB_SHA"
+          git push -f origin refs/tags/production
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-debug-apk
+          path: apk
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: production
+          name: production
+          body_path: release-notes.md
+          files: apk/**/*.apk
+          fail_on_unmatched_files: true
+
   dependency-review:
     name: Dependency review
     runs-on: ubuntu-latest
@@ -290,6 +380,7 @@ jobs:
 
   audit:
     name: Dependency audit
+    if: ${{ !inputs.gcp_deploy }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6

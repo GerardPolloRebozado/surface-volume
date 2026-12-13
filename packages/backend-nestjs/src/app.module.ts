@@ -29,6 +29,7 @@ import { TelemetryModule } from './telemetry/telemetry.module';
 import { HealthModule } from './health/health.module';
 import { AdminModule } from './admin/admin.module';
 import { AiModule } from './ai/ai.module';
+import { GdprModule } from './gdpr/gdpr.module';
 
 const crons =
   process.env.DISABLE_CRONS === '1' ? [] : [ScheduleModule.forRoot()];
@@ -83,6 +84,7 @@ const crons =
     HealthModule,
     AdminModule,
     AiModule,
+    GdprModule,
   ],
   controllers: [AppController, PingController],
   providers: [AppService],

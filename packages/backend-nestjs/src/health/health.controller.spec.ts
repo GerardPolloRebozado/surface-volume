@@ -1,9 +1,43 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import { HealthCheckService } from '@nestjs/terminus';
-import { HealthController } from './health.controller';
+import { HealthController, livenessBody } from './health.controller';
 
 describe('HealthController', () => {
+  const previousSha = process.env.GIT_SHA;
+  const previousVersion = process.env.GIT_VERSION;
+
+  afterEach(() => {
+    if (previousSha === undefined) delete process.env.GIT_SHA;
+    else process.env.GIT_SHA = previousSha;
+    if (previousVersion === undefined) delete process.env.GIT_VERSION;
+    else process.env.GIT_VERSION = previousVersion;
+  });
+
+  it('reports the image commit and version', () => {
+    process.env.GIT_SHA = 'abc1234';
+    process.env.GIT_VERSION = 'v1.2.3';
+
+    expect(livenessBody()).toEqual({
+      status: 'ok',
+      commit: 'abc1234',
+      version: 'v1.2.3',
+    });
+  });
+
+  it('reports unknown when the process was not stamped', () => {
+    process.env.GIT_SHA = '   ';
+    delete process.env.GIT_VERSION;
+
+    expect(livenessBody()).toEqual({
+      status: 'ok',
+      commit: 'unknown',
+      version: 'unknown',
+    });
+  });
+
   it('reports liveness without touching dependencies', () => {
+    process.env.GIT_SHA = 'abc1234';
+    process.env.GIT_VERSION = 'dev';
     const controller = new HealthController(
       { check: jest.fn() } as unknown as HealthCheckService,
       { pingCheck: jest.fn() } as never,
@@ -12,7 +46,11 @@ describe('HealthController', () => {
       { pingCheck: jest.fn() } as never,
     );
 
-    expect(controller.liveness()).toEqual({ status: 'ok' });
+    expect(controller.liveness()).toEqual({
+      status: 'ok',
+      commit: 'abc1234',
+      version: 'dev',
+    });
   });
 
   it('checks database, redis, hook runner and auth providers separately', async () => {
