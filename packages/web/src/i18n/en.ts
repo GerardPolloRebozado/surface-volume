@@ -252,6 +252,10 @@ export const en = {
   'builder.outputs': 'Outputs',
   'builder.outputsHint': 'Reference these in later steps.',
   'builder.noOutputs': 'This step does not declare outputs.',
+  'builder.previewRequest': 'Preview request',
+  'builder.previewHelp': 'Shows exactly what would be sent to the model. Nothing is sent and no quota is used.',
+  'builder.previewTitle': 'Request that would be sent',
+  'builder.previewFailed': 'This step cannot form a request yet',
 
   'runs.subtitle': 'What happened, step by step',
   'runs.thisWeek': 'runs this week',

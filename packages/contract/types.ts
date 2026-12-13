@@ -121,6 +121,8 @@ export interface AppCatalogueEntry {
   actionFields: Record<string, CatalogueField[]>
   triggerOutputs: Record<string, CatalogueField[]>
   actionOutputs: Record<string, CatalogueField[]>
+  actionInstanceOutputs?: Record<string, string>
+  actionPreview?: Record<string, boolean>
 }
 
 export type StepStatus =

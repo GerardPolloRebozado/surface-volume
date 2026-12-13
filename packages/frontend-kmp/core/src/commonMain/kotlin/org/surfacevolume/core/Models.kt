@@ -305,6 +305,8 @@ data class AppCatalogueEntry(
     val actionFields: Map<String, List<CatalogueField>> = emptyMap(),
     val triggerOutputs: Map<String, List<CatalogueField>> = emptyMap(),
     val actionOutputs: Map<String, List<CatalogueField>> = emptyMap(),
+    val actionInstanceOutputs: Map<String, String> = emptyMap(),
+    val actionPreview: Map<String, Boolean> = emptyMap(),
 )
 
 @Serializable
