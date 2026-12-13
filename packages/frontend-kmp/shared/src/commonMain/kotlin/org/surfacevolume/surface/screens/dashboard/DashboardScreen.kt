@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,8 +43,10 @@ import org.surfacevolume.core.ConnectionResource
 import org.surfacevolume.core.WorkflowRun
 import org.surfacevolume.surface.ApiWorkflowListItem
 import org.surfacevolume.surface.AuthSession
+import org.surfacevolume.surface.ConnectionCallback
 import org.surfacevolume.surface.LocalApiConfig
 import org.surfacevolume.surface.MobileApi
+import org.surfacevolume.surface.openExternalUrl
 import kotlinx.coroutines.launch
 import org.surfacevolume.surface.LocalAppColors
 import org.surfacevolume.surface.components.AppBar
@@ -99,7 +102,7 @@ fun DashboardScreen(
     val runItems = remember { mutableStateListOf<WorkflowRun>() }
     var loadError by remember { mutableStateOf<String?>(null) }
 
-    fun refresh() {
+    fun refresh(notice: String? = null) {
         scope.launch {
             try {
                 val loaded = MobileApi.apps(api)
@@ -110,14 +113,36 @@ fun DashboardScreen(
                 workflowItems.addAll(MobileApi.workflows(api))
                 runItems.clear()
                 runItems.addAll(MobileApi.runs(api))
-                loadError = null
+                loadError = notice
             } catch (error: Exception) {
                 loadError = error.messageIn(language, S.CommonLoadFailed)
             }
         }
     }
 
-    LaunchedEffect(Unit) { refresh() }
+    fun oauthNotice(callback: ConnectionCallback): String? {
+        if (callback.status == "ok") return null
+        val key = when (callback.reason) {
+            "denied" -> S.ServicesOauthDenied
+            "expired" -> S.ServicesOauthExpired
+            else -> S.ServicesOauthFailed
+        }
+        return translate(language, key)
+    }
+
+    LaunchedEffect(Unit) {
+        val pending = AuthSession.consumeConnectionCallback()
+        if (pending != null) tab = DashboardTab.Services
+        refresh(pending?.let(::oauthNotice))
+    }
+
+    DisposableEffect(language) {
+        AuthSession.connectionCallbackListener = { callback ->
+            tab = DashboardTab.Services
+            refresh(oauthNotice(callback))
+        }
+        onDispose { AuthSession.connectionCallbackListener = null }
+    }
 
     val workflows = workflowItems.toList().toRows(apps, language)
     val runs = runItems.toList().toRows(
@@ -225,6 +250,15 @@ fun DashboardScreen(
                             try {
                                 MobileApi.connect(api, appId, credentials)
                                 refresh()
+                            } catch (error: Exception) {
+                                loadError = error.messageIn(language, S.CommonLoadFailed)
+                            }
+                        }
+                    },
+                    onStartOAuth = { appId ->
+                        scope.launch {
+                            try {
+                                openExternalUrl(MobileApi.startOAuth(api, appId))
                             } catch (error: Exception) {
                                 loadError = error.messageIn(language, S.CommonLoadFailed)
                             }

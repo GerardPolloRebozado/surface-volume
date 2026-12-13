@@ -52,14 +52,22 @@ Rules:
 | App | Type | What the user pastes | Identity |
 |---|---|---|---|
 | Mastodon | `api_key` | instance URL + access token | `verify` calls `/api/v1/accounts/verify_credentials` |
-| Gmail | `oauth2` | nothing on `dev` (no OAuth route, no fields) | none, so a random UUID is possible |
+| Gmail, Drive, Calendar, Spotify, Twitch, Notion | `oauth2` | Connect starts the provider. A pasted access token (and refresh token, when the app asks for one) still works | `verify` returns a stable account id |
 | HTTP | `none` | nothing | n/a |
 
-If an app declares `oauth2`, there is no authorize/callback route: the builder and
-Services can only render the declared `fields` (a paste form) or show that OAuth is
-required. Neither completes an OAuth exchange. Do not describe that as OAuth. A real
-flow needs an authorize redirect, a state row (`OAuthState`), a callback route and
-a refresh path; none exist yet.
+`GET /connections/oauth/authorize?appId=&client=web|mobile` creates an `OAuthState`
+row (`purpose=connect`, 10 minutes, PKCE verifier encrypted when the app sets
+`pkce`). The browser goes to the provider. `GET /connections/oauth/callback`
+deletes that row, exchanges the code, and stores `{ accessToken, refreshToken? }`
+the same way a paste does. A second grant for the same account updates the row.
+The redirect back to the web app or `surfacevolume://connections/callback` carries
+only a status. The provider `client_secret` stays on the server. Login OIDC tokens
+never enter `connections`.
+
+The redirect URI registered with each provider is
+`${APP_URL}/connections/oauth/callback`. Google also needs `access_type=offline`
+and `prompt=consent`, which the connect service adds, so a refresh token is issued.
+Notion uses `owner=user` and HTTP Basic at its token endpoint.
 
 ## The `auth_expired` path
 

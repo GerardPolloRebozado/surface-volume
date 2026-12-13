@@ -44,10 +44,17 @@ class MainActivity : ComponentActivity() {
     private fun handleOidcIntent(intent: Intent) {
         val data = intent.data ?: return
         val expected = Uri.parse(OIDC_REDIRECT_URI)
-        if (data.scheme != expected.scheme || data.host != expected.host || data.path != expected.path) return
-        val code = data.getQueryParameter("code") ?: return
-        val state = data.getQueryParameter("state") ?: return
-        AuthSession.receiveOidcCallback(code, state)
+        if (data.scheme == expected.scheme && data.host == expected.host && data.path == expected.path) {
+            val code = data.getQueryParameter("code") ?: return
+            val state = data.getQueryParameter("state") ?: return
+            AuthSession.receiveOidcCallback(code, state)
+            return
+        }
+        if (data.scheme == "surfacevolume" && data.host == "connections" && data.path == "/callback") {
+            val app = data.getQueryParameter("app") ?: return
+            val status = data.getQueryParameter("status") ?: return
+            AuthSession.receiveConnectionCallback(app, status, data.getQueryParameter("reason"))
+        }
     }
 }
 

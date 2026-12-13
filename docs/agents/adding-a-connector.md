@@ -38,14 +38,18 @@ That is the whole catalogue change. `GET /apps` serialises it for both UIs.
 | `none` | Public API | No connection needed |
 | `api_key` | Token pasted by the user | `fields[]`, secrets marked `secret: true` |
 | `basic` | Username/password | Reserved |
-| `oauth2` | Real OAuth | `authorizeUrl`, `tokenUrl`, `scopes`, optional `pkce`, optional `refresh` |
+| `oauth2` | Real OAuth | `provider`, `authorizeUrl`, `tokenUrl`, `scopes`, optional `pkce`, optional `refresh` |
 | `custom` | Anything else | `fields[]` plus a `test(ctx)` |
 
-Today the working path for a third-party service is `api_key` with a pasted
-permanent token and a per-connection base URL, like Mastodon. There is no OAuth
-callback route yet: an app declared `oauth2` is catalogue metadata and a token
-paste form, not a working authorization flow. Do not claim OAuth works unless you
-also build the route, the state row and the token exchange.
+`GET /connections/oauth/authorize` and `GET /connections/oauth/callback` complete
+the code exchange for every app whose `auth.provider` is `google`, `spotify`,
+`twitch` or `notion`. The stored credential is `{ accessToken, refreshToken? }`,
+which is what actions and triggers already read. A pasted token still works when
+the app declares `fields`. A new `oauth2` app must set `provider` and `verify`,
+and its client id and secret must be in the environment. Do not put the client
+secret or the resulting tokens in a log, a job, or the browser redirect.
+
+Mastodon stays `api_key`: a pasted token and a per-connection base URL.
 
 Every field is an `InputField` (`src/workflow/fields.types.ts`): `key`, `label`,
 `type`, `required`, `secret`, `helpText`, `default`, `list`, `choices`. Only
@@ -189,4 +193,4 @@ pnpm --filter backend-nestjs exec jest src/apps/<id>
 | `403` → `auth_expired` | A rate limit disables the user's triggers |
 | Token in a query string | Token lands in logs, traces and provider access logs |
 | Raw `subject` with non-ASCII in a mail header | Invalid header or mojibake |
-| Declaring `oauth2` without a route | UI says "OAuth only" but nothing can authorize |
+| Declaring `oauth2` without `provider` or `verify` | Authorize fails, or a second connect creates another row |

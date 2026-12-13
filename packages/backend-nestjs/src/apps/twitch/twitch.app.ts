@@ -12,6 +12,7 @@ export const twitchApp: AppDefinition = {
   name: 'Twitch',
   auth: {
     type: 'oauth2',
+    provider: 'twitch',
     authorizeUrl: 'https://id.twitch.tv/oauth2/authorize',
     tokenUrl: 'https://id.twitch.tv/oauth2/token',
     scopes: [...TWITCH_ACCOUNT_SCOPES],

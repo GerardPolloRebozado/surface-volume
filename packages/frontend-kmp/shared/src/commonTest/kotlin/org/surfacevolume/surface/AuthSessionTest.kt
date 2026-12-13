@@ -10,7 +10,9 @@ class AuthSessionTest {
     fun reset() {
         AuthSession.clear()
         AuthSession.oidcCallbackListener = null
+        AuthSession.connectionCallbackListener = null
         AuthSession.consumeOidcCallback()
+        AuthSession.consumeConnectionCallback()
     }
 
     @Test
@@ -48,6 +50,7 @@ class AuthSessionTest {
         AuthSession.storeProfile("name", "mail", "active")
         AuthSession.storePendingOidcLinkToken("link")
         AuthSession.receiveOidcCallback("code", "state")
+        AuthSession.receiveConnectionCallback("gmail", "error", "denied")
 
         AuthSession.clear()
 
@@ -58,5 +61,14 @@ class AuthSessionTest {
         assertNull(AuthSession.status)
         assertNull(AuthSession.pendingOidcLinkToken)
         assertNull(AuthSession.consumeOidcCallback())
+        assertNull(AuthSession.consumeConnectionCallback())
+    }
+
+    @Test
+    fun connectionCallbackIsStoredUntilConsumed() {
+        AuthSession.receiveConnectionCallback("gmail", "ok", null)
+
+        assertEquals(ConnectionCallback("gmail", "ok", null), AuthSession.consumeConnectionCallback())
+        assertNull(AuthSession.consumeConnectionCallback())
     }
 }
