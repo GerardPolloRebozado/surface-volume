@@ -95,7 +95,7 @@ in [area-additional_features.pdf](area-additional_features.pdf).
 |---|---|---|---|
 | AI-GUARD | ABSENT | [ai_invocations schema](../packages/backend-nestjs/prisma/schema.prisma#L769) | No corpus, node, guard command or evidence |
 | AI-MULTIMODAL | ABSENT | [files schema](../docs/persistence.md#L165) | Metadata only; no node, limits or retention code |
-| AI-NODE | ABSENT | [workflow.types.ts:34](../packages/backend-nestjs/src/workflow/workflow.types.ts#L34) | Node-type whitelist has no AI node; no provider abstraction, dry run or quota |
+| AI-NODE | IMPLEMENTED | [apps/ai](../packages/backend-nestjs/src/apps/ai/), [ADR 0019](adr/0019-ai-node.md), [evidence](evidence/AI-NODE.md) | Web builder only; mobile lists the actions but does not render their fields |
 | AI-EVAL | ABSENT | [eval tables](../docs/persistence.md#L164) | No dataset, metric command or dated measurements |
 | AI-REVIEW | ABSENT | [review_tasks schema](../docs/persistence.md#L163) | No review node, suspension, web/mobile review UI |
 | ENG-ADMIN | PARTIAL | [admin controller](../packages/backend-nestjs/src/admin/admin.controller.ts), [access policy](../packages/backend-nestjs/src/admin/access-policy.ts), [admin page](../packages/web/src/pages/admin.astro), [ADR 0016](adr/0016-administration-area.md) | Role guard, suspension, app and connection disable, audited inspection and audit read exist. Live evidence still to record in [ENG-ADMIN](evidence/ENG-ADMIN.md) |

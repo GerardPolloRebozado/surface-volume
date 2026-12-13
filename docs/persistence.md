@@ -184,6 +184,9 @@ RETURNING id;   -- no row returned => already seen, do not start a run
 |---|---|
 | `prompts`, `prompt_versions` | AI-PROMPT: immutable prompt versions (DB trigger refuses `UPDATE`). AI nodes in a workflow definition pin a `prompt_version_id`, and `active_version_id` is the default for new nodes. |
 | `ai_invocations` | AI-NODE / AI-GUARD: model, tokens, latency, redacted request/response, tool calls, injection-guard verdict, attached to the `run_step`. |
+| `ai_response_cache` | AI-NODE: a model answer reused for an identical request, keyed by `(user_id, cache_key)` where `cache_key` is the sha256 of the canonical request (provider, model, prompts, schema, `max_tokens`). `expires_at` = write time + `AI_CACHE_TTL_SEC`. Never holds the API key. |
+
+AI-NODE writes one `ai_invocations` row per outbound model call, failures included, and counts today's rows per user (via `run_steps → workflow_runs.user_id`, indexed on `created_at`) to enforce `AI_DAILY_CALLS_PER_USER` / `AI_DAILY_TOKENS_PER_USER`. Cache hits and dry runs write nothing. Two identical cache misses at the same moment both call the model, and the quota can be exceeded by the number of AI steps running at that moment. See [ADR 0019](adr/0019-ai-node.md).
 | `review_tasks` | AI-REVIEW: a node's proposed output waits for a human to approve, edit or reject it. The run is `waiting` meanwhile. Expired tasks are swept. |
 | `eval_datasets`, `eval_cases`, `eval_runs`, `eval_results` | AI-EVAL: run a prompt version against a dataset and compare scores between versions. |
 | `files` | AI-MULTIMODAL, `file` input fields and exports: metadata only (`storage_key`, mime, size, sha256). The bytes live in object storage. |
@@ -228,6 +231,7 @@ Erasure is not a bare `DELETE`. It runs in this order:
 | `mfa_recovery_codes` | 5 minutes | deleted by `delete_expired_mfa_recovery_codes()` (called by a trigger on insert) |
 | `sessions` | until `expires_at` / revoked + 30 days | deleted |
 | `login_attempts` | 30 days | deleted |
+| `ai_response_cache` | until `expires_at` | ignored on read; deleted with the user |
 | `audit_logs`, `consents` | 1 year / legal requirement | archived, then deleted by a DB-owner job |
 
 ## What Prisma does not express (manual migration SQL)
