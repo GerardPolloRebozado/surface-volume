@@ -31,7 +31,7 @@ import type {
   WorkflowResource,
 } from '@/data/contract'
 import { isMessageKey, useI18n, type Locale, type Translate } from '@/i18n'
-import { fetchRunById, runWorkflow, saveWorkflow } from '@/lib/workflows'
+import { fetchRunById, previewAction, runWorkflow, saveWorkflow } from '@/lib/workflows'
 import { PUBLIC_BACKEND_URL } from '@/lib/api-client'
 
 type RunTone = 'ok' | 'bad' | 'run'
@@ -282,6 +282,39 @@ const nodeTypes = {
   delay: DelayCard,
 }
 
+const INSTANCE_TYPES: Record<string, CatalogueField['type']> = { string: 'string', number: 'number', boolean: 'boolean', list: 'json' }
+
+function instanceOutputs(raw: string | undefined): CatalogueField[] {
+  const text = (raw ?? '').trim()
+  if (!text || text.includes('{{')) return []
+  let items: unknown[] = []
+  if (text.startsWith('[')) {
+    try {
+      const parsed: unknown = JSON.parse(text)
+      if (Array.isArray(parsed)) items = parsed
+    } catch {
+      return []
+    }
+  } else {
+    items = text.split(',').map((item) => item.trim()).filter(Boolean)
+  }
+  return items.flatMap((item): CatalogueField[] => {
+    const field = typeof item === 'string' ? { key: item } : (item as { key?: unknown; type?: unknown; description?: unknown })
+    if (!field || typeof field.key !== 'string' || !field.key) return []
+    const type = typeof field.type === 'string' ? INSTANCE_TYPES[field.type] ?? 'string' : 'string'
+    const label = typeof field.description === 'string' && field.description ? field.description : field.key
+    return [{ key: field.key, label, type }]
+  })
+}
+
+function outputsOf(app: AppCatalogueEntry | undefined, node: FlowNode | undefined): CatalogueField[] {
+  if (!app || !node) return []
+  if (node.type === 'trigger') return app.triggerOutputs[node.data.key] ?? []
+  const fixed = app.actionOutputs[node.data.key] ?? []
+  const from = app.actionInstanceOutputs?.[node.data.key]
+  return from ? [...instanceOutputs(node.data.inputs[from]), ...fixed] : fixed
+}
+
 function FieldEditor({
   field,
   value,
@@ -306,6 +339,26 @@ function FieldEditor({
           <option value="">{t('common.default')}</option>
           {Object.entries(field.choices).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
+      ) : field.type === 'boolean' ? (
+        <label className="mt-1.5 flex items-center gap-2 text-[12px]">
+          <input
+            type="checkbox"
+            checked={value === '' ? field.default === true : value === 'true'}
+            onChange={(event) => onChange(event.target.checked ? 'true' : 'false')}
+            onFocus={onFocus}
+          />
+          <span>{field.label}</span>
+        </label>
+      ) : field.type === 'text' || field.type === 'json' ? (
+        <textarea
+          className="input mt-1.5 w-full font-mono text-[12px]"
+          rows={field.type === 'json' ? 4 : 3}
+          aria-label={field.label}
+          value={value}
+          placeholder={typeof field.default === 'string' ? field.default : ''}
+          onChange={(event) => onChange(event.target.value)}
+          onFocus={onFocus}
+        />
       ) : (
         <input
           className="input mt-1.5 w-full font-mono text-[12px]"
@@ -370,6 +423,7 @@ function BuilderInner({
   const [runStatus, setRunStatus] = useState<Record<string, RunTone>>({})
   const [tab, setTab] = useState<'configure' | 'data' | 'output'>('configure')
   const [mappingTarget, setMappingTarget] = useState<string | null>(null)
+  const [preview, setPreview] = useState<{ nodeId: string; text: string; failed: boolean } | null>(null)
   const flow = useReactFlow()
 
   const activeConnections = useMemo(() => connections.filter((item) => item.status === 'active'), [connections])
@@ -454,9 +508,19 @@ function BuilderInner({
   const selectedFields = selectedNode?.type === 'trigger'
     ? selectedApp?.triggerFields[selectedNode.data.key] ?? []
     : selectedApp?.actionFields[selectedNode.data.key] ?? []
-  const selectedOutputs = selectedNode?.type === 'trigger'
-    ? selectedApp?.triggerOutputs[selectedNode.data.key] ?? []
-    : selectedApp?.actionOutputs[selectedNode.data.key] ?? []
+  const selectedOutputs = outputsOf(selectedApp, selectedNode)
+  const canPreview = selectedNode?.type === 'action' && selectedApp?.actionPreview?.[selectedNode.data.key] === true
+
+  async function showPreview() {
+    if (!selectedNode) return
+    setPreview({ nodeId: selectedNode.id, text: '', failed: false })
+    try {
+      const result = await previewAction(selectedNode.data.appId, selectedNode.data.key, selectedNode.data.inputs)
+      setPreview({ nodeId: selectedNode.id, text: JSON.stringify(result.request, null, 2), failed: false })
+    } catch (error) {
+      setPreview({ nodeId: selectedNode.id, text: (error as Error).message, failed: true })
+    }
+  }
 
   const upstream = useMemo(() => {
     if (!selected) return []
@@ -853,6 +917,21 @@ function BuilderInner({
                           onFocus={() => setMappingTarget(field.key)}
                         />
                       ))}
+                      {canPreview ? (
+                        <div className="space-y-2">
+                          <button type="button" className="btn w-full" onClick={showPreview}>{t('builder.previewRequest')}</button>
+                          <span className="hint block">{t('builder.previewHelp')}</span>
+                          {preview && preview.nodeId === selectedNode.id ? (
+                            <div className="rounded-lg border border-line" role="status">
+                              <div className="flex items-center gap-2 px-2 py-1.5" style={{ background: 'var(--fill)' }}>
+                                <span className="flex-1 text-[11.5px] font-semibold">{preview.failed ? t('builder.previewFailed') : t('builder.previewTitle')}</span>
+                                <button type="button" className="text-[11px] underline" onClick={() => setPreview(null)}>{t('common.close')}</button>
+                              </div>
+                              <pre className={`scroll max-h-72 overflow-auto whitespace-pre-wrap break-words px-2 py-2 font-mono text-[11px] ${preview.failed ? 'err' : ''}`}>{preview.text || '…'}</pre>
+                            </div>
+                          ) : null}
+                        </div>
+                      ) : null}
                     </>
                   ) : null}
 
@@ -903,7 +982,7 @@ function BuilderInner({
                   {upstream.length === 0 ? <p className="rounded-lg border border-dashed border-line p-3 text-[11.5px] text-mute">{t('builder.noUpstream')}</p> : null}
                   {upstream.map((node) => {
                     const app = apps.find((item) => item.id === node.data.appId)
-                    const outputs = node.type === 'trigger' ? app?.triggerOutputs[node.data.key] ?? [] : app?.actionOutputs[node.data.key] ?? []
+                    const outputs = outputsOf(app, node)
                     return (
                       <div key={node.id} className="overflow-hidden rounded-lg border border-line">
                         <div className="flex items-center gap-2 px-2 py-1.5" style={{ background: 'var(--fill)' }}>

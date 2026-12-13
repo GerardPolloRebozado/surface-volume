@@ -28,6 +28,7 @@ import { HooksModule } from './hooks/hooks.module';
 import { TelemetryModule } from './telemetry/telemetry.module';
 import { HealthModule } from './health/health.module';
 import { AdminModule } from './admin/admin.module';
+import { AiModule } from './ai/ai.module';
 import { GdprModule } from './gdpr/gdpr.module';
 
 const crons =
@@ -82,6 +83,7 @@ const crons =
     HooksModule,
     HealthModule,
     AdminModule,
+    AiModule,
     GdprModule,
   ],
   controllers: [AppController, PingController],

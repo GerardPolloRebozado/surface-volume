@@ -259,6 +259,10 @@ export const fr: Record<keyof typeof en, string> = {
   'builder.outputs': 'Sorties',
   'builder.outputsHint': 'Référencez-les dans les étapes suivantes.',
   'builder.noOutputs': 'Cette étape ne déclare aucune sortie.',
+  'builder.previewRequest': 'Aperçu de la requête',
+  'builder.previewHelp': 'Montre exactement ce qui serait envoyé au modèle. Rien n’est envoyé et aucun quota n’est utilisé.',
+  'builder.previewTitle': 'Requête qui serait envoyée',
+  'builder.previewFailed': 'Cette étape ne peut pas encore former de requête',
 
   'runs.subtitle': 'Ce qui s’est passé, étape par étape',
   'runs.thisWeek': 'exécutions cette semaine',

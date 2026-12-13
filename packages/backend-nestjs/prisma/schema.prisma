@@ -261,6 +261,7 @@ model User {
   dataRequests     DataRequest[]
   pushDevices      PushDevice[]
   notifications    Notification[]
+  aiResponses      AiResponseCache[]
 
   @@map("users")
 }
@@ -816,6 +817,7 @@ model AiInvocation {
 
   @@index([stepId])
   @@index([promptVersionId])
+  @@index([createdAt])
   @@map("ai_invocations")
 }
 
@@ -1030,4 +1032,28 @@ model Notification {
 
   @@index([userId, workflowId, sentAt])
   @@map("notifications")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// AI node: response cache (AI-NODE); calls are traced in ai_invocations
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// A model answer reused for an identical request (same provider, model, prompt and schema).
+/// Scoped per user; never holds the API key.
+model AiResponseCache {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  /// sha256 of the canonical request.
+  cacheKey     String   @map("cache_key")
+  outputs      Json
+  inputTokens  Int      @map("input_tokens")
+  outputTokens Int      @map("output_tokens")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, cacheKey])
+  @@index([expiresAt])
+  @@map("ai_response_cache")
 }
