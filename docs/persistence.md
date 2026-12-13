@@ -194,7 +194,7 @@ RETURNING id;   -- no row returned => already seen, do not start a run
 |---|---|
 | `audit_logs` | Append-only security trail: logins, connection grant/revoke, admin actions, exports, erasures. A DB trigger refuses `UPDATE`/`DELETE`, except the de-identifying `actor_id → NULL` when a user is erased. |
 | `consents` | Which policy version was accepted, and when. Kept after erasure with `user_id = NULL` and a keyed `subject_hash`, so consent can still be proven. |
-| `data_requests` | GDPR export/erasure requests, and user-requested exports such as run history. An export produces a `files` row and an expiring link. |
+| `data_requests` | GDPR export/erasure requests. `GET /gdpr/export` streams a JSON file to the browser; `POST /gdpr/erasure` writes a `done` erasure request with `user_id = NULL` and a keyed `subject_hash`. |
 | `push_devices`, `notifications` | FCM tokens for Android, and a sent-notification log used to throttle ("at most one per workflow per hour"). |
 | `users.suspension_reason`, `users.suspended_at` | ENG-ADMIN: why and when an administrator suspended the account. Shown to the user at sign-in and emailed; cleared on reactivation. |
 | `users.role`, `users.status` | ENG-ADMIN: `admin` role; `suspended` blocks sign-in, access tokens and refresh, and pauses the user's triggers (`workflow_triggers.paused_by_suspension` remembers which ones, so reactivation resumes only those). |

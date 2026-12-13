@@ -379,3 +379,65 @@ export interface AdminUserPage {
   limit: number
   offset: number
 }
+
+export interface GdprExport {
+  schemaVersion: number
+  exportedAt: string
+  user: {
+    id: string
+    email: string
+    username: string | null
+    displayName: string | null
+    locale: string
+    timezone: string
+    role: string
+    status: string
+    createdAt: string
+  }
+  identities: {
+    provider: string
+    subject: string
+    emailAtLink: string | null
+    linkedAt: string
+  }[]
+  connections: {
+    appId: string
+    displayName: string
+    status: string
+    createdAt: string
+  }[]
+  workflows: {
+    id: string
+    name: string
+    status: string
+    version: number
+    definition: Record<string, unknown>
+  }[]
+  runs: {
+    id: string
+    workflowId: string
+    status: string
+    errorKind: string | null
+    queuedAt: string
+    finishedAt: string | null
+  }[]
+  consents: {
+    kind: string
+    policyVersion: string
+    grantedAt: string
+    withdrawnAt: string | null
+  }[]
+  audit: {
+    action: string
+    targetType: string | null
+    createdAt: string
+  }[]
+}
+
+export interface ErasureResult {
+  status: string
+  subjectHash: string
+  connectionsDeleted: number
+  workflowsDeleted: number
+  runsDeleted: number
+}

@@ -169,6 +169,7 @@ it. Start datastores first.
 | `bash scripts/generate-api-client.sh` | regenerates the Kotlin and TypeScript clients from OpenAPI |
 | `bash scripts/verify-ssrf.sh` | demonstrates a reachable loopback target and the plan guard rejecting the same URL |
 | `bash scripts/check-env-example.sh` | reports any source environment variable missing from the root `.env.example` |
+| `bash scripts/verify-gdpr.sh` | registers a synthetic user, exports and erases it, then checks the database |
 
 There is no `start-everything.sh`; start the stacks with the Compose commands
 above, or run the processes directly as described in the root README.

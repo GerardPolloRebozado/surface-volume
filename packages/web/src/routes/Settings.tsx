@@ -8,6 +8,7 @@ import { ListRow } from '@/components/ListRow'
 import { Page } from '@/components/Page'
 import { Pill } from '@/components/Pill'
 import { useI18n, type Locale } from '@/i18n'
+import { downloadGdprExport, eraseAccount } from '@/lib/gdpr'
 import { loadOidcIdentities, removeOidcIdentity, type OidcIdentity } from '@/lib/oidc'
 import { initials, type AuthUser } from '@/lib/session'
 import { readTheme, writeTheme, type ThemeMode } from '@/lib/theme'
@@ -26,6 +27,8 @@ function Settings({ user }: { user: AuthUser }) {
   const [identities, setIdentities] = useState<OidcIdentity[]>([])
   const [identitiesError, setIdentitiesError] = useState<string | null>(null)
   const [unlinking, setUnlinking] = useState<string | null>(null)
+  const [dataBusy, setDataBusy] = useState(false)
+  const [dataError, setDataError] = useState<string | null>(null)
 
   useEffect(() => {
     writeTheme(mode)
@@ -65,6 +68,31 @@ function Settings({ user }: { user: AuthUser }) {
       )
     } finally {
       setUnlinking(null)
+    }
+  }
+
+  async function exportData() {
+    setDataBusy(true)
+    setDataError(null)
+    try {
+      await downloadGdprExport()
+    } catch (error) {
+      setDataError(error instanceof Error ? error.message : t('settings.exportFailed'))
+    } finally {
+      setDataBusy(false)
+    }
+  }
+
+  async function erase() {
+    if (!window.confirm(t('settings.eraseConfirm'))) return
+    setDataBusy(true)
+    setDataError(null)
+    try {
+      await eraseAccount()
+      window.location.href = '/'
+    } catch (error) {
+      setDataError(error instanceof Error ? error.message : t('settings.eraseFailed'))
+      setDataBusy(false)
     }
   }
 
@@ -173,6 +201,32 @@ function Settings({ user }: { user: AuthUser }) {
                 ))}
               </div>
             ) : null}
+          </div>
+
+          <div className="card p-4">
+            <div className="text-[13px] font-semibold">{t('settings.dataTitle')}</div>
+            <div className="mt-0.5 text-[11.5px] text-mute">{t('settings.dataHint')}</div>
+            {dataError ? (
+              <div role="alert" className="mt-3 text-[12px] text-bad">{dataError}</div>
+            ) : null}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={dataBusy}
+                onClick={() => void exportData()}
+              >
+                {dataBusy ? t('settings.exporting') : t('settings.exportData')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                disabled={dataBusy}
+                onClick={() => void erase()}
+              >
+                {t('settings.eraseData')}
+              </button>
+            </div>
           </div>
 
           <div className="card p-4">
