@@ -19,6 +19,8 @@ export type {
   ErrorKind,
   FilterNode,
   GdprExport,
+  TemplateEntry,
+  TemplateFile,
   Link,
   LoopNode,
   RunDetail,

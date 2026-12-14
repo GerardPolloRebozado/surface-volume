@@ -443,3 +443,24 @@ export interface ErasureResult {
   workflowsDeleted: number
   runsDeleted: number
 }
+
+export interface TemplateFile {
+  format: string
+  version: number
+  exportedAt: string
+  title: string
+  description: string
+  requiredApps: string[]
+  definition: Record<string, unknown>
+  checksum: string
+}
+
+export interface TemplateEntry {
+  id: string
+  slug: string
+  title: string
+  description: string
+  requiredApps: string[]
+  visibility: string
+  useCount: number
+}
