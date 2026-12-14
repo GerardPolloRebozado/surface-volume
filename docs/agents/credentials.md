@@ -35,8 +35,17 @@ blob = iv (12 bytes) || auth tag (16 bytes) || ciphertext
 ```
 
 `CONNECTION_KEY` is 32 random bytes, base64 (`openssl rand -base64 32`). A short,
-missing or non-base64 key throws at use. `CONNECTION_KEY_VERSION` is stored on the row so
-a rotation can re-encrypt old blobs; there is no automatic rotation job yet.
+missing or non-base64 key throws at use. `CONNECTION_KEY_VERSION` is stored on the
+row, and `decrypt(blob, keyVersion)` picks the key by that version. Retired keys go in
+`CONNECTION_KEYS_PREVIOUS` (`1:<key>,2:<key>`) and only decrypt;
+`pnpm --filter backend-nestjs run rotate:key` re-encrypts every `*_enc` column with
+the current key. The rotation procedure is in `docs/security/encryption-at-rest.md`.
+
+A blob that fails the GCM tag check, or whose version has no key, raises
+`CredentialDecryptError`. Callers treat it as a dead credential: a step fails as
+`auth_expired` and the connection is rejected, a poll rejects the connection, and
+`POST /connections/:id/test` returns `ok: false`. The error message is fixed and
+never contains the value.
 
 Rules:
 

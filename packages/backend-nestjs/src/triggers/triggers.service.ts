@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import type { Span } from '@opentelemetry/api';
 import { randomUUID } from 'node:crypto';
 import { findTrigger } from '../apps';
+import { CredentialDecryptError } from '../connections/connection-crypto.service';
+import { ConnectionsService } from '../connections/connections.service';
 import { PlanEgressService } from '../connections/plan-egress';
 import { PrismaService } from '../prisma/prisma.service';
 import { WorkflowQueue } from '../queue/workflow.queue';
@@ -9,6 +11,7 @@ import { withSpan } from '../telemetry/tracing';
 import { nextRunAt } from '../scheduler/next-run';
 import { RunContextService } from '../workflow/run-context';
 import { RunsService } from '../workflow/runs.service';
+import type { RunContext } from '../workflow/context.types';
 import type { PlannerWindow } from '../workflow/planner';
 import type {
   PollingPlan,
@@ -39,6 +42,7 @@ export class TriggersService {
     private readonly runs: RunsService,
     private readonly queue: WorkflowQueue,
     private readonly planEgress: PlanEgressService,
+    private readonly connections: ConnectionsService,
   ) {}
 
   async claim(triggerId: string, dueAt: string): Promise<PollClaim> {
@@ -94,12 +98,8 @@ export class TriggersService {
     }
     const polling = definition as PollingTrigger;
 
-    const context = await this.contexts.build({
-      workflowId: trigger.workflowId,
-      nodeId: 'trigger',
-      connectionId: trigger.connectionId,
-      inputs: trigger.inputs as Record<string, unknown>,
-    });
+    const context = await this.triggerContext(trigger);
+    if (!context) return { reason: 'disabled' };
 
     span.setAttributes({
       'trigger.app_id': trigger.appId,
@@ -174,12 +174,8 @@ export class TriggersService {
         : undefined;
     if (!polling?.map) return { reason: 'not_found' };
 
-    const context = await this.contexts.build({
-      workflowId: trigger.workflowId,
-      nodeId: 'trigger',
-      connectionId: trigger.connectionId,
-      inputs: trigger.inputs as Record<string, unknown>,
-    });
+    const context = await this.triggerContext(trigger);
+    if (!context) return { reason: 'disabled' };
 
     span.setAttributes({
       'trigger.app_id': trigger.appId,
@@ -281,6 +277,35 @@ export class TriggersService {
     await this.queue.enqueuePoll(trigger.id, next);
 
     return { events: inserted, nextRunAt: next.toISOString() };
+  }
+
+  private async triggerContext(trigger: {
+    id: string;
+    workflowId: string;
+    connectionId: string | null;
+    inputs: unknown;
+  }): Promise<RunContext | undefined> {
+    try {
+      return await this.contexts.build({
+        workflowId: trigger.workflowId,
+        nodeId: 'trigger',
+        connectionId: trigger.connectionId,
+        inputs: trigger.inputs as Record<string, unknown>,
+      });
+    } catch (error) {
+      if (!(error instanceof CredentialDecryptError) || !trigger.connectionId) {
+        throw error;
+      }
+      await this.connections.markCredentialRejected(
+        trigger.connectionId,
+        error.message,
+      );
+      await this.prisma.workflowTrigger.update({
+        where: { id: trigger.id },
+        data: { leaseUntil: null, leaseOwner: null },
+      });
+      return undefined;
+    }
   }
 
   private async fail(

@@ -17,6 +17,8 @@ import {
 import { RunContextService } from '../workflow/run-context';
 import { RunsService } from '../workflow/runs.service';
 import { ConnectionsService } from '../connections/connections.service';
+import { CredentialDecryptError } from '../connections/connection-crypto.service';
+import type { RunContext } from '../workflow/context.types';
 import { backendMetrics } from '../telemetry/metrics';
 import { withSpan } from '../telemetry/tracing';
 
@@ -110,14 +112,29 @@ export class StepRunnerService {
     const prepared = await this.prepare(step);
     const node = prepared.node;
     const inputs = this.resolveInputs(prepared);
-    const context = await this.contexts.build({
-      workflowId: step.run.workflowId,
-      nodeId: step.nodeId,
-      runId: step.runId,
-      connectionId:
-        node && 'credentialId' in node ? node.credentialId : undefined,
-      inputs,
-    });
+    let context: RunContext;
+    try {
+      context = await this.contexts.build({
+        workflowId: step.run.workflowId,
+        nodeId: step.nodeId,
+        runId: step.runId,
+        connectionId:
+          node && 'credentialId' in node ? node.credentialId : undefined,
+        inputs,
+      });
+    } catch (error) {
+      if (!(error instanceof CredentialDecryptError)) throw error;
+      return this.finish(
+        prepared,
+        {
+          status: 'failed',
+          outputs: {},
+          errorKind: 'auth_expired',
+          errorMessage: error.message,
+        },
+        attempt,
+      );
+    }
 
     const result: ActionResult =
       node?.type === 'action'
