@@ -17,7 +17,7 @@ describe('apps controller preview', () => {
     const model = new DeterministicModel();
     model.complete = complete;
     setAiRuntime(
-      new AiRuntime(readAiConfig({}), model, {} as never, {} as never),
+      new AiRuntime(readAiConfig({}), () => model, {} as never, {} as never),
     );
   });
 
