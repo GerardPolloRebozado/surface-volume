@@ -8,6 +8,8 @@
   "scripts": {
     "test:core": "cd packages/frontend-kmp && ./gradlew :core:jvmTest",
     "dev:web": "pnpm --filter surface-web run dev",
+    "dev:backend": "pnpm --filter backend-nestjs run start:dev",
+    "dev:android": "cd packages/frontend-kmp && ./gradlew :androidApp:assembleDebug",
     "build:web": "pnpm --filter surface-web run build",
     "build:backend": "pnpm --filter backend-nestjs run build",
     "test:backend": "pnpm --filter backend-nestjs run test",

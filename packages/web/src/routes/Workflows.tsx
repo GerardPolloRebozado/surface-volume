@@ -10,6 +10,7 @@ import { ServiceMark } from '@/components/ServiceMark'
 import type { WorkflowListItem } from '@/data/contract'
 import { useI18n, type Locale } from '@/i18n'
 import { relativeTime } from '@/lib/format'
+import { downloadTemplate } from '@/lib/templates'
 import {
   createWorkflow,
   deleteWorkflow,
@@ -98,6 +99,14 @@ function Workflows({ workflows }: { workflows: WorkflowListItem[] }) {
                       trailing={
                         <>
                           <Pill tone={tone}>{maybe(`status.workflow.${workflow.status}`, workflow.status)}</Pill>
+                          <button
+                            type="button"
+                            className="btn btn-quiet btn-sm"
+                            disabled={busy}
+                            onClick={() => act(() => downloadTemplate(workflow.id), false)}
+                          >
+                            {t('templates.export')}
+                          </button>
                           <button
                             type="button"
                             className="btn btn-quiet btn-sm"

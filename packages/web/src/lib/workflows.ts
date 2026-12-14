@@ -67,6 +67,17 @@ export function saveWorkflow(
   })
 }
 
+export function previewAction(
+  appId: string,
+  actionKey: string,
+  inputs: Record<string, unknown>,
+): Promise<{ request: Record<string, unknown> }> {
+  return request(
+    `/apps/${encodeURIComponent(appId)}/actions/${encodeURIComponent(actionKey)}/preview`,
+    { method: 'POST', body: JSON.stringify({ inputs }) },
+  )
+}
+
 export function enableWorkflow(id: string): Promise<WorkflowResource> {
   return request(`/workflows/${id}/enable`, { method: 'POST' })
 }
