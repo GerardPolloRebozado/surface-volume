@@ -3,7 +3,7 @@ import { readAiConfig } from './ai.config';
 describe('AI configuration', () => {
   it('defaults to the deterministic provider', () => {
     expect(readAiConfig({})).toMatchObject({
-      provider: 'deterministic',
+      mode: 'deterministic',
       timeoutMs: 30_000,
       maxInputChars: 20_000,
       maxOutputTokens: 1024,
@@ -13,10 +13,9 @@ describe('AI configuration', () => {
     });
   });
 
-  it('switches provider by configuration', () => {
-    expect(readAiConfig({ AI_PROVIDER: 'anthropic' }).provider).toBe(
-      'anthropic',
-    );
+  it('switches between offline and live by configuration', () => {
+    expect(readAiConfig({ AI_PROVIDER: 'live' }).mode).toBe('live');
+    expect(readAiConfig({ AI_PROVIDER: 'anthropic' }).mode).toBe('live');
     expect(() => readAiConfig({ AI_PROVIDER: 'other' })).toThrow(/AI_PROVIDER/);
   });
 
