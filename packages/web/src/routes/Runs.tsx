@@ -8,6 +8,9 @@ import { Pill } from '@/components/Pill'
 import { Stat } from '@/components/Stat'
 import { useI18n, type Locale, type MessageKey } from '@/i18n'
 import { duration, number, runDuration, runTime } from '@/lib/format'
+import type { DeadLetterEntry } from '@/data/contract'
+import { replayDeadLetter } from '@/lib/dead-letters'
+import { PUBLIC_BACKEND_URL } from '@/lib/api-client'
 import type { RunListItem } from '@/lib/runs'
 
 type Filter = 'all' | 'failed'
@@ -24,17 +27,55 @@ function runTone(status: RunListItem['status']): { label: MessageKey; tone: 'ok'
   }
 }
 
-export function RunsRoute({ locale, runs }: { locale: Locale; runs: RunListItem[] }) {
+export function RunsRoute({
+  locale,
+  runs,
+  deadLetters = [],
+}: {
+  locale: Locale
+  runs: RunListItem[]
+  deadLetters?: DeadLetterEntry[]
+}) {
   return (
     <I18nProvider locale={locale}>
-      <Runs runs={runs} />
+      <Runs runs={runs} initialDeadLetters={deadLetters} />
     </I18nProvider>
   )
 }
 
-function Runs({ runs }: { runs: RunListItem[] }) {
+function Runs({
+  runs,
+  initialDeadLetters,
+}: {
+  runs: RunListItem[]
+  initialDeadLetters: DeadLetterEntry[]
+}) {
   const { locale, t, plural } = useI18n()
   const [filter, setFilter] = useState<Filter>('all')
+  const [deadLetters, setDeadLetters] = useState<DeadLetterEntry[]>(initialDeadLetters)
+  const [replayingId, setReplayingId] = useState<string | null>(null)
+  const [replayError, setReplayError] = useState<string | null>(null)
+  const [replayedRunId, setReplayedRunId] = useState<string | null>(null)
+
+  async function handleReplay(id: string) {
+    setReplayingId(id)
+    setReplayError(null)
+    try {
+      const result = await replayDeadLetter('', PUBLIC_BACKEND_URL, id)
+      if (!result) {
+        setReplayError(t('runs.deadLetters.replayFailed'))
+        return
+      }
+      setReplayedRunId(result.runId)
+      setDeadLetters((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, status: 'replaying', replayRunId: result.runId } : item)),
+      )
+    } catch {
+      setReplayError(t('runs.deadLetters.replayFailed'))
+    } finally {
+      setReplayingId(null)
+    }
+  }
 
   const visible = useMemo(
     () => (filter === 'failed' ? runs.filter((run) => run.status === 'failed' || run.status === 'cancelled') : runs),
@@ -148,6 +189,72 @@ function Runs({ runs }: { runs: RunListItem[] }) {
                   </div>
                 )
               })
+            )}
+          </div>
+
+          <div className="flex items-center justify-between pt-2">
+            <h2 className="text-[14px] font-semibold">{t('runs.deadLetters.title')}</h2>
+            <span className="text-[12px] text-mute">{deadLetters.length}</span>
+          </div>
+
+          {replayError ? (
+            <div className="err rounded-xl border border-line bg-card p-3 text-[12px]">{replayError}</div>
+          ) : null}
+          {replayedRunId ? (
+            <div className="rounded-xl border border-line bg-card p-3 text-[12px]">
+              {t('runs.deadLetters.replayQueued')}{' '}
+              <a href={`/runs/${replayedRunId}`} className="font-mono underline">
+                {replayedRunId.slice(0, 8)}
+              </a>
+            </div>
+          ) : null}
+
+          <div className="card overflow-hidden p-0">
+            {deadLetters.length === 0 ? (
+              <div className="px-6 py-8 text-center text-[12px] text-mute">
+                {t('runs.deadLetters.empty')}
+              </div>
+            ) : (
+              deadLetters.map((entry, index) => (
+                <div key={entry.id}>
+                  {index > 0 ? <div className="h-px bg-line" /> : null}
+                  <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <a href={`/runs/${entry.runId}`} className="text-[13px] font-medium hover:underline">
+                          {entry.workflowName}
+                        </a>
+                        <span className="font-mono text-[11.5px] text-mute">{entry.nodeId}</span>
+                        <span className="pill pill-bad !py-0 !px-1.5 !text-[9.5px]">
+                          {plural('runs.deadLetters.attempts', entry.attempts)}
+                        </span>
+                        {entry.errorKind ? (
+                          <span className="pill !py-0 !px-1.5 !text-[9.5px]">{entry.errorKind}</span>
+                        ) : null}
+                      </div>
+                      {entry.errorMessage ? (
+                        <div className="err mt-1 text-[11.5px]">{entry.errorMessage}</div>
+                      ) : null}
+                    </div>
+                    {entry.status === 'dead' ? (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-accent"
+                        disabled={replayingId !== null}
+                        onClick={() => handleReplay(entry.id)}
+                      >
+                        {replayingId === entry.id ? t('runs.deadLetters.replaying') : t('runs.deadLetters.replay')}
+                      </button>
+                    ) : (
+                      <a href={entry.replayRunId ? `/runs/${entry.replayRunId}` : `/runs/${entry.runId}`}>
+                        <Pill tone={entry.status === 'replayed' ? 'ok' : 'warn'}>
+                          {t(entry.status === 'replayed' ? 'runs.deadLetters.status.replayed' : 'runs.deadLetters.status.replaying')}
+                        </Pill>
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))
             )}
           </div>
         </Page>

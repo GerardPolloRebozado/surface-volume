@@ -114,6 +114,30 @@ const val OIDC_REDIRECT_URI = "surfacevolume://auth/callback"
 data class OidcProvider(val id: String, val name: String)
 
 @Serializable
+data class DeadLetterEntry(
+    val id: String,
+    val runId: String,
+    val workflowId: String,
+    val workflowName: String,
+    val nodeId: String,
+    val generation: Int = 1,
+    val attempts: Int,
+    val errorKind: String? = null,
+    val errorMessage: String? = null,
+    val status: String,
+    val deadLetteredAt: String,
+    val replayedAt: String? = null,
+    val replayRunId: String? = null,
+)
+
+@Serializable
+data class ReplayDeadLetterResult(
+    val runId: String,
+    val stepId: String,
+    val deadLetterId: String,
+)
+
+@Serializable
 data class OidcProvidersResponse(val providers: List<OidcProvider>)
 
 @Serializable
@@ -235,6 +259,12 @@ object MobileApi {
 
     suspend fun runs(config: ApiConfig): List<WorkflowRun> =
         call(config, "/runs")
+
+    suspend fun deadLetters(config: ApiConfig): List<DeadLetterEntry> =
+        call(config, "/dead-letters")
+
+    suspend fun replayDeadLetter(config: ApiConfig, id: String): ReplayDeadLetterResult =
+        call(config, "/dead-letters/$id/replay", HttpMethod.Post, "{}")
 
     suspend fun connect(config: ApiConfig, appId: String, credentials: Map<String, String>): ConnectionResource =
         call(config, "/connections", HttpMethod.Post, serializerJson.encodeToString(CreateConnectionPayload(appId, credentials)))
