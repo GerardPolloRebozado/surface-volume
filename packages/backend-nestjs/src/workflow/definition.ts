@@ -2,6 +2,7 @@ export class DefinitionError extends Error {}
 
 import { findAction, findApp, findTrigger } from '../apps';
 import type { PlannerWindow } from './planner';
+import { RETRY_LIMITS } from './retry-policy';
 import type { WorkflowNode } from './workflow.types';
 
 export interface ValidatedDefinition extends PlannerWindow {
@@ -15,12 +16,64 @@ export interface ValidatedDefinition extends PlannerWindow {
 }
 
 const NODE_TYPES = new Set(['action', 'filter', 'delay', 'branch', 'loop']);
+const RETRY_STRATEGIES = new Set(['stop', 'continue', 'retry']);
+const RETRY_OPTION_KEYS = new Set([
+  'strategy',
+  'maxRetries',
+  'baseDelayMs',
+  'maxDelayMs',
+  'multiplier',
+]);
 
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new DefinitionError('definition must be an object');
   }
   return value as Record<string, unknown>;
+}
+
+function validateOnError(nodeId: string, value: unknown): void {
+  if (value === undefined) return;
+  const onError = object(value);
+  for (const key of Object.keys(onError)) {
+    if (!RETRY_OPTION_KEYS.has(key)) {
+      throw new DefinitionError(
+        `Node ${nodeId} has an unknown onError option ${key}`,
+      );
+    }
+  }
+  if (!RETRY_STRATEGIES.has(String(onError.strategy))) {
+    throw new DefinitionError(
+      `Node ${nodeId} needs an onError strategy of stop, continue or retry`,
+    );
+  }
+  for (const key of [
+    'maxRetries',
+    'baseDelayMs',
+    'maxDelayMs',
+    'multiplier',
+  ] as const) {
+    const raw = onError[key];
+    if (raw === undefined) continue;
+    if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+      throw new DefinitionError(
+        `Node ${nodeId} onError.${key} must be a number`,
+      );
+    }
+    const { min, max } = RETRY_LIMITS[key];
+    if (raw < min || raw > max) {
+      throw new DefinitionError(
+        `Node ${nodeId} onError.${key} must be between ${min} and ${max}`,
+      );
+    }
+  }
+  const base = onError.baseDelayMs;
+  const cap = onError.maxDelayMs;
+  if (typeof base === 'number' && typeof cap === 'number' && cap < base) {
+    throw new DefinitionError(
+      `Node ${nodeId} onError.maxDelayMs must be at least baseDelayMs`,
+    );
+  }
 }
 
 export function validateDefinition(value: unknown): ValidatedDefinition {
@@ -63,6 +116,7 @@ export function validateDefinition(value: unknown): ValidatedDefinition {
         );
       }
     }
+    validateOnError(node.id, node.onError);
     ids.add(node.id);
     nodes.push(node as unknown as WorkflowNode);
   }
@@ -79,7 +133,7 @@ export function validateDefinition(value: unknown): ValidatedDefinition {
     }
   }
 
-  return {
+  const validated: ValidatedDefinition = {
     trigger: {
       id: trigger.id,
       appId: trigger.appId,
@@ -93,6 +147,86 @@ export function validateDefinition(value: unknown): ValidatedDefinition {
     nodes,
     links: definition.links as ValidatedDefinition['links'],
   };
+  assertDeclaredKeyPaths(validated);
+  return validated;
+}
+
+const keyPathExpression = /\{\{\s*([\w.-]+)\s*\}\}/g;
+
+function collectTemplatePaths(value: unknown, into: string[]): void {
+  if (typeof value === 'string') {
+    for (const match of value.matchAll(keyPathExpression)) into.push(match[1]);
+  } else if (Array.isArray(value)) {
+    for (const item of value) collectTemplatePaths(item, into);
+  } else if (value && typeof value === 'object') {
+    for (const item of Object.values(value)) collectTemplatePaths(item, into);
+  }
+}
+
+function conditionPaths(groups: unknown, into: string[]): void {
+  if (!Array.isArray(groups)) return;
+  for (const group of groups) {
+    if (!Array.isArray(group)) continue;
+    for (const condition of group as Record<string, unknown>[]) {
+      if (typeof condition?.left === 'string') into.push(condition.left);
+      collectTemplatePaths(condition?.right, into);
+    }
+  }
+}
+
+function keyPathsOf(node: WorkflowNode): string[] {
+  const paths: string[] = [];
+  switch (node.type) {
+    case 'action':
+      collectTemplatePaths(node.inputs, paths);
+      break;
+    case 'filter':
+      conditionPaths(node.conditions, paths);
+      break;
+    case 'branch':
+      for (const path of node.paths ?? [])
+        conditionPaths(path.conditions, paths);
+      break;
+    case 'loop':
+      if (typeof node.items === 'string') paths.push(node.items);
+      break;
+  }
+  return paths.map((path) => path.trim().replace(/^\{\{\s*|\s*\}\}$/g, ''));
+}
+
+function publishedKeys(node: WorkflowNode): string[] | undefined {
+  if (node.type !== 'action') return undefined;
+  const action = findAction(node.appId, node.actionKey);
+  if (!action?.instanceOutputs) return undefined;
+  try {
+    return action
+      .instanceOutputs((node.inputs ?? {}) as Record<string, unknown>)
+      .map((field) => field.key);
+  } catch (error) {
+    throw new DefinitionError(
+      `Node ${node.id} declares invalid outputs: ${(error as Error).message}`,
+    );
+  }
+}
+
+function assertDeclaredKeyPaths(definition: ValidatedDefinition): void {
+  const declared = new Map<string, string[]>();
+  for (const node of definition.nodes) {
+    const keys = publishedKeys(node);
+    if (keys) declared.set(node.id, keys);
+  }
+  if (declared.size === 0) return;
+
+  for (const node of definition.nodes) {
+    for (const path of keyPathsOf(node)) {
+      const [nodeId, key] = path.split('.');
+      const keys = declared.get(nodeId);
+      if (!keys || key === undefined || keys.includes(key)) continue;
+      throw new DefinitionError(
+        `Node ${nodeId} publishes ${keys.join(', ')}; "${nodeId}.${key}" used by ${node.id} is not declared`,
+      );
+    }
+  }
 }
 
 export function assertRunnable(definition: ValidatedDefinition): void {

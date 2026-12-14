@@ -1,0 +1,48 @@
+import { readAiConfig } from './ai.config';
+import { buildRequest, cacheKey, type AiTask } from './ai.request';
+import { classifyTask } from './actions/classify';
+
+const config = readAiConfig({});
+
+const task: AiTask = classifyTask({
+  text: 'The app crashes, this is a bug',
+  categories: 'bug, question',
+});
+
+describe('AI requests', () => {
+  it('builds the same request and cache key for the same inputs', () => {
+    const first = buildRequest(task, config);
+    const second = buildRequest(
+      classifyTask({
+        text: 'The app crashes, this is a bug',
+        categories: '["bug","question"]',
+      }),
+      config,
+    );
+    expect(second).toEqual(first);
+    expect(cacheKey(second)).toBe(cacheKey(first));
+  });
+
+  it('changes the cache key when the text, model or provider changes', () => {
+    const base = cacheKey(buildRequest(task, config));
+    expect(cacheKey(buildRequest({ ...task, text: 'other' }, config))).not.toBe(
+      base,
+    );
+    expect(
+      cacheKey(buildRequest(task, { ...config, model: 'claude-haiku-5-5' })),
+    ).not.toBe(base);
+    expect(
+      cacheKey(buildRequest(task, { ...config, provider: 'anthropic' })),
+    ).not.toBe(base);
+  });
+
+  it('keeps the text inside a data block and lists the categories', () => {
+    const request = buildRequest(task, config);
+    expect(request.prompt).toContain('Categories: bug, question');
+    expect(request.prompt).toContain(
+      '<text>\nThe app crashes, this is a bug\n</text>',
+    );
+    expect(request.maxOutputTokens).toBe(1024);
+    expect(request.model).toBe('claude-opus-5-5');
+  });
+});

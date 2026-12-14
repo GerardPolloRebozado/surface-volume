@@ -12,6 +12,8 @@ export interface RunContext<TInputs = Record<string, any>> {
   inputs: TInputs;
   runId?: string;
   nodeId?: string;
+  /** Stable across retries and replays of this step; scopes provider idempotency. */
+  idempotencyKey?: string;
   credential?: AppCredential;
   store: KeyValueStore;
 }

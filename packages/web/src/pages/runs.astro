@@ -4,12 +4,16 @@ import App from '../layouts/App.astro'
 import { RunsRoute } from '../routes/Runs'
 import { ACCESS_COOKIE, BACKEND_URL } from '../lib/auth'
 import { fetchRuns } from '../lib/runs'
+import { fetchDeadLetters } from '../lib/dead-letters'
 
 const token = Astro.cookies.get(ACCESS_COOKIE)?.value ?? ''
-const runs = await fetchRuns(token, BACKEND_URL)
+const [runs, deadLetters] = await Promise.all([
+  fetchRuns(token, BACKEND_URL),
+  fetchDeadLetters(token, BACKEND_URL),
+])
 const locale = Astro.locals.locale
 const t = translator(locale)
 ---
 <App title={t('page.title', { page: t('nav.runs') })} active="runs">
-  <RunsRoute client:load locale={locale} runs={runs} />
+  <RunsRoute client:load locale={locale} runs={runs} deadLetters={deadLetters} />
 </App>

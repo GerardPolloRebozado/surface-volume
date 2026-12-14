@@ -1,6 +1,24 @@
 import { findAction, findApp, findTrigger } from './index';
 
+import { toAppCatalogueDto } from './apps.catalogue';
+
 describe('app catalogue', () => {
+  it('finds the AI app with declared-shape actions', () => {
+    const ai = findApp('ai');
+    expect(Object.keys(ai?.actions ?? {})).toEqual(['classify', 'extract']);
+    expect(ai?.auth.type).toBe('api_key');
+    const dto = toAppCatalogueDto(ai!);
+    expect(dto.actionInstanceOutputs).toEqual({ extract: 'fields' });
+    expect(dto.actionPreview).toEqual({ classify: true, extract: true });
+    expect(dto.actionOutputs.classify.map((field) => field.key)).toEqual([
+      'category',
+      'confidence',
+      'reason',
+      'meta',
+    ]);
+    expect(toAppCatalogueDto(findApp('gmail')!).actionPreview).toEqual({});
+  });
+
   it('finds the gmail app and its triggers', () => {
     expect(findApp('gmail')?.id).toBe('gmail');
     expect(findTrigger('gmail', 'new_starred_email')?.key).toBe(
