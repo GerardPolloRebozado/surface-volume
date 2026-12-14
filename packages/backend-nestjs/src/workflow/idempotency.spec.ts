@@ -33,7 +33,10 @@ describe('plan idempotency', () => {
   });
 
   it('adds a key only to side-effecting calls', () => {
-    const { plan: prepared, effects } = withIdempotencyHeaders(plan(), 'step-1');
+    const { plan: prepared, effects } = withIdempotencyHeaders(
+      plan(),
+      'step-1',
+    );
     expect(prepared.calls[0].headers).toBeUndefined();
     expect(prepared.calls[1].headers).toMatchObject({
       Authorization: 'Bearer secret',
@@ -47,7 +50,10 @@ describe('plan idempotency', () => {
   it('does not overwrite a connector-supplied key', () => {
     const custom = plan();
     custom.calls[1].headers = { 'idempotency-key': 'provider-key' };
-    const { plan: prepared, effects } = withIdempotencyHeaders(custom, 'step-1');
+    const { plan: prepared, effects } = withIdempotencyHeaders(
+      custom,
+      'step-1',
+    );
     expect(prepared.calls[1].headers).toEqual({
       'idempotency-key': 'provider-key',
     });
@@ -55,10 +61,7 @@ describe('plan idempotency', () => {
   });
 
   it('recognises recorded effects and reuses their outputs', () => {
-    const effects = storedEffects([
-      { callId: 'send', key: 'key-1' },
-      'junk',
-    ]);
+    const effects = storedEffects([{ callId: 'send', key: 'key-1' }, 'junk']);
     expect(effects).toEqual([{ callId: 'send', key: 'key-1' }]);
     expect(allEffectsRecorded(effects, [])).toBe(false);
     expect(

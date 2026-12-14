@@ -73,7 +73,9 @@ export function allEffectsRecorded(
   return effects.every((effect) => keys.has(effect.key));
 }
 
-export function receiptOutputs(receipts: EffectReceiptView[]): Record<string, unknown> {
+export function receiptOutputs(
+  receipts: EffectReceiptView[],
+): Record<string, unknown> {
   const outputs: Record<string, unknown> = {};
   for (const receipt of receipts) {
     Object.assign(outputs, receipt.outputs);

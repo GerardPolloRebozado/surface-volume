@@ -37,7 +37,9 @@ function validateOnError(nodeId: string, value: unknown): void {
   const onError = object(value);
   for (const key of Object.keys(onError)) {
     if (!RETRY_OPTION_KEYS.has(key)) {
-      throw new DefinitionError(`Node ${nodeId} has an unknown onError option ${key}`);
+      throw new DefinitionError(
+        `Node ${nodeId} has an unknown onError option ${key}`,
+      );
     }
   }
   if (!RETRY_STRATEGIES.has(String(onError.strategy))) {
@@ -45,11 +47,18 @@ function validateOnError(nodeId: string, value: unknown): void {
       `Node ${nodeId} needs an onError strategy of stop, continue or retry`,
     );
   }
-  for (const key of ['maxRetries', 'baseDelayMs', 'maxDelayMs', 'multiplier'] as const) {
+  for (const key of [
+    'maxRetries',
+    'baseDelayMs',
+    'maxDelayMs',
+    'multiplier',
+  ] as const) {
     const raw = onError[key];
     if (raw === undefined) continue;
     if (typeof raw !== 'number' || !Number.isFinite(raw)) {
-      throw new DefinitionError(`Node ${nodeId} onError.${key} must be a number`);
+      throw new DefinitionError(
+        `Node ${nodeId} onError.${key} must be a number`,
+      );
     }
     const { min, max } = RETRY_LIMITS[key];
     if (raw < min || raw > max) {
