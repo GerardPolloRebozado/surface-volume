@@ -203,6 +203,10 @@ helpers, not stack variables, and are deliberately absent from `.env.example`.
 | `ALLOW_PRIVATE_EGRESS` | `0` | `1` allows `http` and private base URLs; local only |
 | `POLL_CLAIM_CRON` | `*/15 * * * *` | Scheduler tick for due polling triggers |
 | `POLL_CLAIM_BATCH` | `100` | Triggers claimed per tick; any positive integer |
+| `RETRY_MAX_RETRIES` | `3` | Default total attempts for an `onError: retry` node (1-10) |
+| `RETRY_BASE_DELAY_MS` | `1000` | Default delay before the second attempt (0-60000) |
+| `RETRY_MAX_DELAY_MS` | `30000` | Default cap for any retry delay (0-3600000) |
+| `RETRY_MULTIPLIER` | `2` | Default growth factor between attempts (1-10) |
 | `OTEL_*` | see `.env.example` | Traces, metrics, logs |
 
 ### Runner

@@ -66,6 +66,54 @@ describe('workflow definitions', () => {
   });
 });
 
+describe('retry configuration', () => {
+  const withOnError = (onError: unknown) => ({
+    ...valid,
+    nodes: [{ ...valid.nodes[0], onError }],
+  });
+
+  it('accepts a bounded retry policy with growing delays', () => {
+    const definition = validateDefinition(
+      withOnError({
+        strategy: 'retry',
+        maxRetries: 4,
+        baseDelayMs: 250,
+        maxDelayMs: 5000,
+        multiplier: 3,
+      }),
+    );
+    expect(definition.nodes[0]).toMatchObject({
+      onError: { strategy: 'retry', maxRetries: 4 },
+    });
+  });
+
+  it('rejects unknown strategies and out-of-range settings', () => {
+    expect(() =>
+      validateDefinition(withOnError({ strategy: 'forever' })),
+    ).toThrow(/strategy/);
+    expect(() =>
+      validateDefinition(withOnError({ strategy: 'retry', maxRetries: 50 })),
+    ).toThrow(/maxRetries/);
+    expect(() =>
+      validateDefinition(
+        withOnError({ strategy: 'retry', baseDelayMs: 'soon' }),
+      ),
+    ).toThrow(/must be a number/);
+    expect(() =>
+      validateDefinition(
+        withOnError({
+          strategy: 'retry',
+          baseDelayMs: 5000,
+          maxDelayMs: 1000,
+        }),
+      ),
+    ).toThrow(/maxDelayMs/);
+    expect(() =>
+      validateDefinition(withOnError({ strategy: 'retry', retryOn: ['5xx'] })),
+    ).toThrow(/unknown onError option/);
+  });
+});
+
 describe('declared AI keys', () => {
   const aiDefinition = (consumer: Record<string, unknown>) => ({
     trigger: valid.trigger,

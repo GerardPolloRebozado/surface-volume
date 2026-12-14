@@ -2,6 +2,7 @@ export class DefinitionError extends Error {}
 
 import { findAction, findApp, findTrigger } from '../apps';
 import type { PlannerWindow } from './planner';
+import { RETRY_LIMITS } from './retry-policy';
 import type { WorkflowNode } from './workflow.types';
 
 export interface ValidatedDefinition extends PlannerWindow {
@@ -15,12 +16,55 @@ export interface ValidatedDefinition extends PlannerWindow {
 }
 
 const NODE_TYPES = new Set(['action', 'filter', 'delay', 'branch', 'loop']);
+const RETRY_STRATEGIES = new Set(['stop', 'continue', 'retry']);
+const RETRY_OPTION_KEYS = new Set([
+  'strategy',
+  'maxRetries',
+  'baseDelayMs',
+  'maxDelayMs',
+  'multiplier',
+]);
 
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new DefinitionError('definition must be an object');
   }
   return value as Record<string, unknown>;
+}
+
+function validateOnError(nodeId: string, value: unknown): void {
+  if (value === undefined) return;
+  const onError = object(value);
+  for (const key of Object.keys(onError)) {
+    if (!RETRY_OPTION_KEYS.has(key)) {
+      throw new DefinitionError(`Node ${nodeId} has an unknown onError option ${key}`);
+    }
+  }
+  if (!RETRY_STRATEGIES.has(String(onError.strategy))) {
+    throw new DefinitionError(
+      `Node ${nodeId} needs an onError strategy of stop, continue or retry`,
+    );
+  }
+  for (const key of ['maxRetries', 'baseDelayMs', 'maxDelayMs', 'multiplier'] as const) {
+    const raw = onError[key];
+    if (raw === undefined) continue;
+    if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+      throw new DefinitionError(`Node ${nodeId} onError.${key} must be a number`);
+    }
+    const { min, max } = RETRY_LIMITS[key];
+    if (raw < min || raw > max) {
+      throw new DefinitionError(
+        `Node ${nodeId} onError.${key} must be between ${min} and ${max}`,
+      );
+    }
+  }
+  const base = onError.baseDelayMs;
+  const cap = onError.maxDelayMs;
+  if (typeof base === 'number' && typeof cap === 'number' && cap < base) {
+    throw new DefinitionError(
+      `Node ${nodeId} onError.maxDelayMs must be at least baseDelayMs`,
+    );
+  }
 }
 
 export function validateDefinition(value: unknown): ValidatedDefinition {
@@ -63,6 +107,7 @@ export function validateDefinition(value: unknown): ValidatedDefinition {
         );
       }
     }
+    validateOnError(node.id, node.onError);
     ids.add(node.id);
     nodes.push(node as unknown as WorkflowNode);
   }

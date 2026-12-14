@@ -48,6 +48,11 @@ type Data = {
   right: string
   items: string
   forMs: string
+  onErrorStrategy: 'stop' | 'continue' | 'retry'
+  maxRetries: string
+  baseDelayMs: string
+  maxDelayMs: string
+  multiplier: string
   onPatch?: (patch: Partial<Data>) => void
   onRemove?: () => void
   run?: RunTone
@@ -85,6 +90,11 @@ const emptyData = (): Data => ({
   right: '',
   items: '',
   forMs: '1000',
+  onErrorStrategy: 'stop',
+  maxRetries: '',
+  baseDelayMs: '',
+  maxDelayMs: '',
+  multiplier: '',
 })
 
 function initialNodes(workflow: WorkflowResource | null): FlowNode[] {
@@ -104,7 +114,15 @@ function initialNodes(workflow: WorkflowResource | null): FlowNode[] {
   ]
 
   for (const node of workflow?.nodes ?? []) {
-    const data = emptyData()
+    const data: Data = {
+      ...emptyData(),
+      name: node.name ?? '',
+      onErrorStrategy: node.onError?.strategy ?? 'stop',
+      maxRetries: node.onError?.maxRetries !== undefined ? String(node.onError.maxRetries) : '',
+      baseDelayMs: node.onError?.baseDelayMs !== undefined ? String(node.onError.baseDelayMs) : '',
+      maxDelayMs: node.onError?.maxDelayMs !== undefined ? String(node.onError.maxDelayMs) : '',
+      multiplier: node.onError?.multiplier !== undefined ? String(node.onError.multiplier) : '',
+    }
     const base = { id: node.id, position: { x: 400 + nodes.length * 290, y: 180 }, data }
     if (node.type === 'action') {
       nodes.push({
@@ -551,16 +569,28 @@ function BuilderInner({
       .filter((node) => node.type !== 'trigger')
       .map((node) => {
         const item = node.data
+        const onError =
+          item.onErrorStrategy === 'stop'
+            ? undefined
+            : item.onErrorStrategy === 'continue'
+              ? { strategy: 'continue' as const }
+              : {
+                  strategy: 'retry' as const,
+                  ...(item.maxRetries.trim() ? { maxRetries: Number(item.maxRetries) } : {}),
+                  ...(item.baseDelayMs.trim() ? { baseDelayMs: Number(item.baseDelayMs) } : {}),
+                  ...(item.maxDelayMs.trim() ? { maxDelayMs: Number(item.maxDelayMs) } : {}),
+                  ...(item.multiplier.trim() ? { multiplier: Number(item.multiplier) } : {}),
+                }
         if (node.type === 'branch') {
           const condition: Condition = { left: item.left || 'value', op: item.op, right: item.right }
-          return { id: node.id, name: item.name, type: 'branch', paths: [{ name: 'yes', conditions: [[condition]] }, { name: 'no', conditions: [] }] }
+          return { id: node.id, name: item.name, onError, type: 'branch', paths: [{ name: 'yes', conditions: [[condition]] }, { name: 'no', conditions: [] }] }
         }
         if (node.type === 'filter') {
-          return { id: node.id, name: item.name, type: 'filter', conditions: [[{ left: item.left || 'value', op: item.op, right: item.right }]] }
+          return { id: node.id, name: item.name, onError, type: 'filter', conditions: [[{ left: item.left || 'value', op: item.op, right: item.right }]] }
         }
-        if (node.type === 'loop') return { id: node.id, name: item.name, type: 'loop', items: item.items || 'trigger.items' }
-        if (node.type === 'delay') return { id: node.id, name: item.name, type: 'delay', forMs: Number(item.forMs) || 1000 }
-        return { id: node.id, name: item.name, type: 'action', appId: item.appId, actionKey: item.key, credentialId: item.credentialId || undefined, inputs: item.inputs }
+        if (node.type === 'loop') return { id: node.id, name: item.name, onError, type: 'loop', items: item.items || 'trigger.items' }
+        if (node.type === 'delay') return { id: node.id, name: item.name, onError, type: 'delay', forMs: Number(item.forMs) || 1000 }
+        return { id: node.id, name: item.name, onError, type: 'action', appId: item.appId, actionKey: item.key, credentialId: item.credentialId || undefined, inputs: item.inputs }
       })
 
     return {
@@ -960,6 +990,84 @@ function BuilderInner({
                   ) : null}
                   {selectedNode.type === 'delay' ? (
                     <label className="block"><span className="label">{t('builder.delayMs')}</span><input className="input mt-1" type="number" min={0} value={selectedNode.data.forMs} onChange={(event) => patch(selectedNode.id, { forMs: event.target.value })} /></label>
+                  ) : null}
+
+                  {selectedNode.type !== 'trigger' ? (
+                    <div className="space-y-3 rounded-xl p-3" style={{ background: 'var(--fill)' }}>
+                      <div className="text-[12px] font-semibold">{t('builder.onError.title')}</div>
+                      <label className="block">
+                        <span className="label">{t('builder.onError.strategy')}</span>
+                        <select
+                          className="select mt-1"
+                          value={selectedNode.data.onErrorStrategy}
+                          onChange={(event) =>
+                            patch(selectedNode.id, {
+                              onErrorStrategy: event.target.value as 'stop' | 'continue' | 'retry',
+                            })
+                          }
+                        >
+                          <option value="stop">{t('builder.onError.stop')}</option>
+                          <option value="continue">{t('builder.onError.continue')}</option>
+                          <option value="retry">{t('builder.onError.retry')}</option>
+                        </select>
+                      </label>
+                      {selectedNode.data.onErrorStrategy === 'retry' ? (
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="block">
+                            <span className="label">{t('builder.onError.maxAttempts')}</span>
+                            <input
+                              className="input mt-1"
+                              type="number"
+                              min={1}
+                              max={10}
+                              placeholder="3"
+                              value={selectedNode.data.maxRetries}
+                              onChange={(event) => patch(selectedNode.id, { maxRetries: event.target.value })}
+                            />
+                          </label>
+                          <label className="block">
+                            <span className="label">{t('builder.onError.baseDelayMs')}</span>
+                            <input
+                              className="input mt-1"
+                              type="number"
+                              min={0}
+                              max={60000}
+                              placeholder="1000"
+                              value={selectedNode.data.baseDelayMs}
+                              onChange={(event) => patch(selectedNode.id, { baseDelayMs: event.target.value })}
+                            />
+                          </label>
+                          <label className="block">
+                            <span className="label">{t('builder.onError.maxDelayMs')}</span>
+                            <input
+                              className="input mt-1"
+                              type="number"
+                              min={0}
+                              max={3600000}
+                              placeholder="30000"
+                              value={selectedNode.data.maxDelayMs}
+                              onChange={(event) => patch(selectedNode.id, { maxDelayMs: event.target.value })}
+                            />
+                          </label>
+                          <label className="block">
+                            <span className="label">{t('builder.onError.multiplier')}</span>
+                            <input
+                              className="input mt-1"
+                              type="number"
+                              min={1}
+                              max={10}
+                              step="0.5"
+                              placeholder="2"
+                              value={selectedNode.data.multiplier}
+                              onChange={(event) => patch(selectedNode.id, { multiplier: event.target.value })}
+                            />
+                          </label>
+                        </div>
+                      ) : null}
+                      {selectedNode.data.onErrorStrategy === 'retry' ? (
+                        <p className="text-[11.5px] text-mute">{t('builder.onError.hint')}</p>
+                      ) : null}
+                    </div>
                   ) : null}
 
                   {selectedNode.type !== 'trigger' ? (

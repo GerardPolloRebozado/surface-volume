@@ -9,6 +9,7 @@ import type {
   DelayNode,
   BranchNode,
   LoopNode,
+  RetryOptions,
 } from '../backend-nestjs/src/workflow/workflow.types'
 
 export type {
@@ -22,6 +23,7 @@ export type {
   DelayNode,
   BranchNode,
   LoopNode,
+  RetryOptions,
 }
 
 export type WorkflowStatus = Workflow['status']
@@ -43,6 +45,35 @@ export type RunStatus =
 export type RunMode = 'live' | 'test' | 'manual' | 'retry'
 
 export type ErrorKind = 'retryable' | 'fatal' | 'auth_expired' | 'rate_limited'
+
+export type DeadLetterStatus = 'dead' | 'replaying' | 'replayed'
+
+export interface DeadLetterEntry {
+  id: string
+  runId: string
+  workflowId: string
+  workflowName: string
+  nodeId: string
+  generation: number
+  attempts: number
+  errorKind: ErrorKind | null
+  errorMessage: string | null
+  status: DeadLetterStatus
+  deadLetteredAt: string
+  replayedAt: string | null
+  replayRunId: string | null
+}
+
+export interface DeadLetterDetail extends DeadLetterEntry {
+  inputs: Record<string, unknown>
+  attemptLog: unknown[]
+}
+
+export interface ReplayResult {
+  runId: string
+  stepId: string
+  deadLetterId: string
+}
 
 export interface WorkflowRun {
   id: string

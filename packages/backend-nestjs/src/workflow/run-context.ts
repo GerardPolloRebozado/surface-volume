@@ -15,6 +15,7 @@ interface BuildContextInput {
   workflowId: string;
   nodeId: string;
   runId?: string;
+  idempotencyKey?: string;
   connectionId?: string | null;
   inputs: Record<string, unknown>;
 }
@@ -52,6 +53,7 @@ export class RunContextService {
       inputs: input.inputs,
       runId: input.runId,
       nodeId: input.nodeId,
+      idempotencyKey: input.idempotencyKey,
       credential,
       store: createStore(this.prisma, input.workflowId, input.nodeId),
     };
