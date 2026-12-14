@@ -11,6 +11,9 @@ export interface ActionDefinition {
   sample: Record<string, unknown>;
   run: (ctx: RunContext) => Promise<Record<string, unknown>>;
   plan?: (ctx: RunContext) => Promise<ActionPlan> | ActionPlan;
+  instanceOutputs?: (inputs: Record<string, unknown>) => OutputField[];
+  instanceOutputsFrom?: string;
+  preview?: (ctx: RunContext) => Promise<unknown>;
 }
 
 export class ActionError extends Error {

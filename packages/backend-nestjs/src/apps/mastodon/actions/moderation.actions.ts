@@ -26,7 +26,7 @@ function planFor(
         headers: {
           Accept: 'application/json',
           Authorization: `Bearer ${credential.accessToken}`,
-          'Idempotency-Key': idempotencyKey(ctx.runId, ctx.nodeId),
+          'Idempotency-Key': idempotencyKey(ctx),
         },
         body,
         outputs: {
@@ -50,7 +50,7 @@ async function runCall(
   return request<Record<string, unknown>>(credential, path, {
     method: 'POST',
     body: body ? JSON.stringify(body) : undefined,
-    headers: { 'Idempotency-Key': idempotencyKey(ctx.runId, ctx.nodeId) },
+    headers: { 'Idempotency-Key': idempotencyKey(ctx) },
   });
 }
 
@@ -165,7 +165,7 @@ export const reportAccount: ActionDefinition = {
           headers: {
             Accept: 'application/json',
             Authorization: `Bearer ${credential.accessToken}`,
-            'Idempotency-Key': idempotencyKey(ctx.runId, ctx.nodeId),
+            'Idempotency-Key': idempotencyKey(ctx),
           },
           body,
           outputs: { id: '$.id', comment: '$.comment' },
@@ -187,7 +187,7 @@ export const reportAccount: ActionDefinition = {
     return request<Record<string, unknown>>(credential, '/api/v1/reports', {
       method: 'POST',
       body: JSON.stringify(body),
-      headers: { 'Idempotency-Key': idempotencyKey(ctx.runId, ctx.nodeId) },
+      headers: { 'Idempotency-Key': idempotencyKey(ctx) },
     });
   },
 };

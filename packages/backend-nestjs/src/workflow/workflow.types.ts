@@ -34,10 +34,19 @@ export interface TriggerNode {
 export type WorkflowNode =
   ActionNode | FilterNode | DelayNode | BranchNode | LoopNode;
 
+export interface RetryOptions {
+  strategy: 'stop' | 'continue' | 'retry';
+  /** Total attempts, including the first one. */
+  maxRetries?: number;
+  baseDelayMs?: number;
+  maxDelayMs?: number;
+  multiplier?: number;
+}
+
 export interface NodeBase {
   id: string;
   name?: string;
-  onError?: { strategy: 'stop' | 'continue' | 'retry'; maxRetries?: number };
+  onError?: RetryOptions;
 }
 
 export interface ActionNode extends NodeBase {
