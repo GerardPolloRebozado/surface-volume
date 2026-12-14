@@ -74,7 +74,7 @@ export class ScheduleService implements OnModuleInit {
     const triggers = await this.prisma.workflowTrigger.findMany({
       where: {
         enabled: true,
-        type: 'polling',
+        type: { in: ['polling', 'schedule'] },
         nextRunAt: null,
       },
     });

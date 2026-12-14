@@ -29,6 +29,12 @@ object AuthApi {
                 val user = meResponse.body()
                 AuthSession.storeProfile(user.username, user.email, user.status)
             }
+            val pendingLinkToken = AuthSession.pendingOidcLinkToken
+            if (pendingLinkToken != null) {
+                linkOidc(config, pendingLinkToken).onSuccess {
+                    AuthSession.clearPendingOidcLinkToken()
+                }
+            }
             Result.success(email.trim())
         } catch (e: Exception) {
             println("AuthApi.signIn failed: $e")
@@ -111,4 +117,60 @@ object AuthApi {
             Result.failure(Exception("Cannot reach the server"))
         }
     }
+
+    suspend fun oidcProviders(config: ApiConfig): Result<List<OidcProvider>> =
+        try {
+            Result.success(MobileApi.oidcProviders(config).providers)
+        } catch (e: Exception) {
+            Result.failure(Exception("Cannot reach the server"))
+        }
+
+    suspend fun oidcAuthorize(config: ApiConfig, provider: String?): Result<String> =
+        try {
+            Result.success(MobileApi.oidcAuthorize(config, provider).url)
+        } catch (e: Exception) {
+            Result.failure(Exception("Cannot reach the server"))
+        }
+
+    suspend fun oidcCallback(config: ApiConfig, code: String, state: String): Result<String> =
+        try {
+            when (val outcome = MobileApi.oidcCallback(config, code, state)) {
+                is OidcCallbackOutcome.Success -> {
+                    AuthSession.storeTokens(outcome.value.accessToken, outcome.value.refreshToken)
+                    AuthSession.storeProfile(
+                        outcome.value.user.username,
+                        outcome.value.user.email,
+                        outcome.value.user.status,
+                    )
+                    Result.success(outcome.value.user.email)
+                }
+                is OidcCallbackOutcome.LinkRequired -> {
+                    AuthSession.storePendingOidcLinkToken(outcome.linkToken)
+                    Result.failure(Exception("Sign in with your local account to link your external identity"))
+                }
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Cannot reach the server"))
+        }
+
+    suspend fun linkOidc(config: ApiConfig, linkToken: String): Result<OidcLinkResponse> =
+        try {
+            Result.success(MobileApi.oidcLink(config, linkToken))
+        } catch (e: Exception) {
+            Result.failure(Exception("Could not link your external identity"))
+        }
+
+    suspend fun oidcIdentities(config: ApiConfig): Result<List<OidcIdentity>> =
+        try {
+            Result.success(MobileApi.oidcIdentities(config).identities)
+        } catch (e: Exception) {
+            Result.failure(Exception("Cannot reach the server"))
+        }
+
+    suspend fun oidcUnlink(config: ApiConfig, provider: String): Result<Boolean> =
+        try {
+            Result.success(MobileApi.oidcUnlink(config, provider).success)
+        } catch (e: Exception) {
+            Result.failure(Exception("Could not unlink your external identity"))
+        }
 }

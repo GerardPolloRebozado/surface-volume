@@ -22,6 +22,7 @@
     "try:gmail": "ts-node -P tsconfig.json --transpile-only scripts/try-gmail-trigger.ts",
     "try:notion": "ts-node -P tsconfig.json --transpile-only scripts/try-notion-trigger.ts",
     "try:drive": "ts-node -P tsconfig.json --transpile-only scripts/try-drive-trigger.ts",
+    "try:calendar": "ts-node -P tsconfig.json --transpile-only scripts/try-calendar-trigger.ts",
     "lint:check": "eslint \"{src,test}/**/*.ts\"",
     "test:openapi": "NODE_OPTIONS=--experimental-vm-modules jest --config ./test/jest-openapi.json --forceExit",
     "fake:http": "ts-node -P tsconfig.json --transpile-only scripts/fake-http-server.ts",

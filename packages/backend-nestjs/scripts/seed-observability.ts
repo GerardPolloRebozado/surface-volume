@@ -24,7 +24,7 @@
  */
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client';
-import * as bcrypt from 'bcryptjs';
+import { PasswordHasher } from '@nestjs/authentication';
 import { Queue } from 'bullmq';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -231,7 +231,8 @@ async function main() {
       }
     }
 
-    const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10);
+    const passwordHasher = new PasswordHasher();
+    const passwordHash = await passwordHasher.hash(SEED_PASSWORD);
     const now = new Date();
     const createdTriggers: Array<{ id: string; nextRunAt: Date }> = [];
     let workflowCount = 0;

@@ -3,6 +3,8 @@
 Checked against the 1 December tree: `dev` @ `e6e980d`, including the CI merge in PR #141. The stale claims that were fixed in the MVP review are marked as resolved in §5.
 Generated 2026-12-01 from the four subject PDFs, every GitHub issue and PR, the
 whole working tree, and the commands listed in [§7](#7-commands-actually-run).
+Updated 2026-12-07 for issue #143: OIDC moved from `ABSENT` to `IMPLEMENTED`
+below; the rest of this snapshot still describes the 1 December tree.
 
 > **How to read this.** Status describes what the code in this checkout actually
 > does. It is not a restatement of the plan, an issue title, or a doc claim.
@@ -13,9 +15,10 @@ whole working tree, and the commands listed in [§7](#7-commands-actually-run).
 > evidence of delivery. Where docs and code disagree, the code is the source of
 > truth and the disagreement is recorded in [§5](#5-stale-or-conflicting-sources).
 
-**Bottom line:** the common base is largely implemented (OIDC, EN/FR, the WCAG
-audit and generic key-path validation are the holes; CI lint/test/build and an
-OpenAPI route test now run on PRs). Of the
+**Bottom line (1 December):** the common base is largely implemented (OIDC, EN/FR,
+the WCAG audit and generic key-path validation were the holes; CI lint/test/build
+and an OpenAPI route test now run on PRs). OIDC was closed on 7 December; EN/FR,
+the WCAG audits and generic key-path validation remain. Of the
 24 catalogue features, **4 are implemented, 9 are partial, 11 are absent**.
 GitHub state is not reliable: two delivered issues are still open and one
 implemented feature was reverted — see [§4](#4-github-issues-vs-reality).
@@ -46,7 +49,7 @@ other three do not, so their extracted content is summarised here.
 |---|---|---|---|
 | Local register, confirm, sign in, sign out | IMPLEMENTED | [auth.controller.ts:48](../packages/backend-nestjs/src/auth/auth.controller.ts#L48), [credentials.service.ts:6](../packages/backend-nestjs/src/auth/credentials.service.ts#L6), [email-verification.controller.ts:32](../packages/backend-nestjs/src/auth/email-verification.controller.ts#L32), [authentication-storage.service.ts:126](../packages/backend-nestjs/src/auth/authentication-storage.service.ts#L126) | scrypt hashing, single-use email token, refresh rotation |
 | JWT middleware / protected routes | IMPLEMENTED | [app.module.ts:53](../packages/backend-nestjs/src/app.module.ts#L53), [jwt-auth.provider.ts:10](../packages/backend-nestjs/src/auth/jwt-auth.provider.ts#L10), [token.service.ts:7](../packages/backend-nestjs/src/auth/token.service.ts#L7), [main.ts:21](../packages/backend-nestjs/src/main.ts#L21) | Global guard comes from `@nestjs/authentication` |
-| OIDC / external identity provider | ABSENT | [schema.prisma:266](../packages/backend-nestjs/prisma/schema.prisma#L266) (`UserIdentity`) | No OIDC controller, provider or callback; schema only |
+| OIDC / external identity provider | IMPLEMENTED (7 Dec) | [oidc.module.ts](../packages/backend-nestjs/src/auth/oidc/oidc.module.ts), [oidc.controller.ts](../packages/backend-nestjs/src/auth/oidc/oidc.controller.ts), [oidc.service.ts](../packages/backend-nestjs/src/auth/oidc/oidc.service.ts), [ADR 0015](adr/0015-oidc-login.md) | Discovery, PKCE, signed ID-token validation, link/unlink and OpenAPI routes. Limits: one configured provider, verified email required, no inbound OIDC rate limit yet |
 | OAuth2 delegated access and credential lifecycle | PARTIAL | [connections.controller.ts:19](../packages/backend-nestjs/src/connections/connections.controller.ts#L19), [connections.service.ts:37](../packages/backend-nestjs/src/connections/connections.service.ts#L37), [auth.types.ts:5](../packages/backend-nestjs/src/workflow/auth.types.ts#L5), [run-context.ts:60](../packages/backend-nestjs/src/workflow/run-context.ts#L60) | Tokens are stored encrypted and refreshed at use, but there is **no** authorize/redirect/callback/token-exchange endpoint; credentials are posted as raw fields. `OAuthState` is unused by `src` |
 | Subscribe to services | IMPLEMENTED | [connections.controller.ts:19](../packages/backend-nestjs/src/connections/connections.controller.ts#L19) | Test/recheck and revoke included |
 | Service discovery (`GET /apps`) | IMPLEMENTED | [apps.controller.ts:37](../packages/backend-nestjs/src/apps/apps.controller.ts#L37), [apps/index.ts:13](../packages/backend-nestjs/src/apps/index.ts#L13), [apps.dto.ts:3](../packages/backend-nestjs/src/apps/apps.dto.ts#L3) | Generated from code; no second catalogue; includes custom connectors |
@@ -81,9 +84,9 @@ in [area-additional_features.pdf](area-additional_features.pdf).
 | ENG-ASYNC | IMPLEMENTED | [workflow.queue.ts:49](../packages/backend-nestjs/src/queue/workflow.queue.ts#L49), [internal.controller.ts:17](../packages/backend-nestjs/src/internal/internal.controller.ts#L17), [step-runner.service.ts:82](../packages/backend-nestjs/src/internal/step-runner.service.ts#L82), [runner main.rs:103](../packages/runner-rs/src/main.rs#L103), [ADR 0010](../docs/adr/0010-step-queue.md) | DB row committed before enqueue; sweeper repairs lost jobs. Poll jobs omit the `trace` field documented at [architecture.md:77](agents/architecture.md) |
 | ENG-EXT | IMPLEMENTED | [HOWTOCONTRIBUTE.md](../HOWTOCONTRIBUTE.md), [apps/index.ts:13](../packages/backend-nestjs/src/apps/index.ts#L13), [apps.controller.ts:37](../packages/backend-nestjs/src/apps/apps.controller.ts#L37), [evidence/ENG-EXT.md](evidence/ENG-EXT.md), [custom connectors](../packages/backend-nestjs/src/custom-connectors/) | Limits recorded in evidence: fixed `InputField.type` union; mobile lists action keys but does not render field maps |
 | SEC-DEPS | ABSENT | Issue [#118](https://github.com/GerardPolloRebozado/surface-volume/issues/118); PR [#139](https://github.com/GerardPolloRebozado/surface-volume/pull/139) implemented it and was then **reverted** | No dependency-scanning step in [magic_action.yml](../.github/workflows/magic_action.yml) or [mirror.yml](../.github/workflows/mirror.yml), no `docs/security/dependency-scanning.md` |
-| SEC-SSRF | IMPLEMENTED | [plan-egress.ts:10](../packages/backend-nestjs/src/connections/plan-egress.ts#L10), [egress.ts:28](../packages/backend-nestjs/src/connections/egress.ts#L28), [executor.rs:353](../packages/runner-rs/src/executor.rs#L353), [client.rs:26](../packages/runner-rs/src/client.rs#L26), [security/ssrf.md](security/ssrf.md), [plan-egress.spec.ts](../packages/backend-nestjs/src/connections/plan-egress.spec.ts) | Verified 12/12 tests. Limits: DNS rebinding not pinned, cap applied after buffering; documented in [ssrf.md:83](security/ssrf.md#L83) |
+| SEC-SSRF | IMPLEMENTED | [plan-egress.ts:10](../packages/backend-nestjs/src/connections/plan-egress.ts#L10), [egress.ts:28](../packages/backend-nestjs/src/connections/egress.ts#L28), [executor.rs:353](../packages/runner-rs/src/executor.rs#L353), [client.rs:26](../packages/runner-rs/src/client.rs#L26), [security/ssrf.md](security/ssrf.md), [plan-egress.spec.ts](../packages/backend-nestjs/src/connections/plan-egress.spec.ts) | Verified 17/17 plan-egress tests plus 11 runner tests; reproduction script `scripts/verify-ssrf.sh`. Limits: DNS rebinding not pinned, cap applied after buffering; documented in [ssrf.md](security/ssrf.md) |
 | SYS-HEALTH | PARTIAL | [health.controller.ts:21](../packages/backend-nestjs/src/health/health.controller.ts#L21), [redis.health.ts:20](../packages/backend-nestjs/src/health/redis.health.ts#L20) | Checks DB + Redis only — no auth-provider or hook dependency, no explicit <1s bound, no container-stop evidence note |
-| SYS-SECRETS | PARTIAL (implemented, CI missing) | [scan-secrets.sh](../scripts/scan-secrets.sh), [check-logs-for-secrets.sh](../scripts/check-logs-for-secrets.sh), [.gitleaks.toml](../.gitleaks.toml), [.env.example](../.env.example), [evidence/SYS-SECRETS.md](evidence/SYS-SECRETS.md) | Scripts and evidence exist; PR CI runs lint/test/build and the OpenAPI check but not `scan-secrets.sh`, so the gate the note assigns to #121 is only partly wired |
+| SYS-SECRETS | PARTIAL (implemented, CI missing) | [scan-secrets.sh](../scripts/scan-secrets.sh), [check-logs-for-secrets.sh](../scripts/check-logs-for-secrets.sh), [.gitleaks.toml](../.gitleaks.toml), [.env.example](../.env.example), [evidence/SYS-SECRETS.md](evidence/SYS-SECRETS.md) | Scripts, complete `.env.example` and evidence exist; fresh-clone boot and log scan re-verified 2026-12-07. PR CI still does not run `scan-secrets.sh` |
 
 ### 3.2 Final features
 
@@ -97,7 +100,7 @@ in [area-additional_features.pdf](area-additional_features.pdf).
 | ENG-ADMIN | ABSENT | [users.role/status](../packages/backend-nestjs/prisma/schema.prisma#L36) | No admin controller, role guard, admin screen or audit read path |
 | ENG-RETRY | PARTIAL | [step-runner.service.ts:264](../packages/backend-nestjs/src/internal/step-runner.service.ts#L264), [step_attempts](../docs/persistence.md#L140), [Idempotency-Key table](../packages/backend-nestjs/prisma/schema.prisma#L672) | Bounded exponential retry and Mastodon idempotency keys exist; no dead-letter store, replay UI or evidence note |
 | ENG-TEMPLATES | PARTIAL (DB + empty UI) | [templates table](../docs/persistence.md#L153), [TemplatesPage.kt:19](../packages/frontend-kmp/shared/src/commonMain/kotlin/org/surfacevolume/surface/screens/dashboard/TemplatesPage.kt#L19) | Mobile tab is literally "No templates available yet"; no web page, export/import API or format doc |
-| SEC-AUTH | PARTIAL | [auth.controller.ts](../packages/backend-nestjs/src/auth/auth.controller.ts), [token.service.ts](../packages/backend-nestjs/src/auth/token.service.ts) | No inbound rate limiting (`LoginAttempt` unused), no redirect allow list, no OIDC, no replay interception, no evidence note |
+| SEC-AUTH | PARTIAL | [auth.controller.ts](../packages/backend-nestjs/src/auth/auth.controller.ts), [token.service.ts](../packages/backend-nestjs/src/auth/token.service.ts), [oidc.config.loader.ts](../packages/backend-nestjs/src/auth/oidc/oidc.config.loader.ts) | OIDC redirect allow list and single-use/replayed-state rejection are implemented (7 Dec). Inbound rate limiting (`LoginAttempt` unused), evidence note and second-factor recovery cleanup remain open |
 | SEC-CRYPTO | IMPLEMENTED in code / PARTIAL evidence | [connection-cipher.ts:3](../packages/backend-nestjs/src/connections/connection-cipher.ts#L3), [connection-crypto.service.ts:6](../packages/backend-nestjs/src/connections/connection-crypto.service.ts#L6), [connection-cipher.spec.ts:8](../packages/backend-nestjs/src/connections/connection-cipher.spec.ts#L8) | AES-256-GCM, env key + version, tamper test. No SEC-CRYPTO evidence note; log check does not exercise a credential round trip |
 | SEC-GDPR | PARTIAL (schema + documented procedure only) | [persistence.md:177](persistence.md#L177), [data_requests](../packages/backend-nestjs/prisma/schema.prisma) | No export/erasure endpoint or web action; no evidence note |
 | SEC-SSRF | see §3.1 | — | — |
@@ -171,7 +174,7 @@ corrected in the MVP review; the rest remain open:
 - [architecture.md:77](agents/architecture.md) documents a `trace` field in poll job payloads; [workflow.queue.ts:82](../packages/backend-nestjs/src/queue/workflow.queue.ts#L82) does not add one.
 - [ADR 0005](../docs/adr/0005-azure-terraform.md) claims Terraform deployment; no `*.tf` file exists.
 - [ADR 0001:41](../docs/adr/0001-nestjs-backend.md) and [STACK-DECISION.md:42](../docs/STACK-DECISION.md#L42) claim `pnpm audit` in CI; no such workflow exists.
-- [catalogue.md](organization/catalogue.md) is a paraphrase of [area-additional_features.pdf](area-additional_features.pdf). Where they differ, use the PDF: e.g. ENG-EXT's discovery endpoint is `about.json` in the PDF but `GET /apps` here; SYS-K8S in the PDF "never requires SYS-HEALTH or SYS-SECRETS", while the summary says it builds on them.
+- [catalogue.md](organization/catalogue.md) is a paraphrase of [area-additional_features.pdf](area-additional_features.pdf). Where they differ, use the PDF: e.g. ENG-EXT's discovery endpoint is `about.json` in the PDF; both `GET /apps` (used by clients) and the public `GET /about.json` now exist; SYS-K8S in the PDF "never requires SYS-HEALTH or SYS-SECRETS", while the summary says it builds on them.
 - **Resolved.** Two ADRs shared the number `0007`: [triggers](../docs/adr/0007-triggers.md) and [versioned workflow JSONB](../docs/adr/0007-workflow-versioned-jsonb.md). Both now carry a numbering note stating that neither supersedes the other.
 
 ---
@@ -181,7 +184,7 @@ corrected in the MVP review; the rest remain open:
 Demonstrable from this checkout without inventing data:
 
 1. `GET /apps` lists Mastodon, Gmail, Drive, Spotify, Discord, HTTP and custom connectors from code ([apps.controller.ts:37](../packages/backend-nestjs/src/apps/apps.controller.ts#L37)).
-2. A workflow save fails on a private SSRF URL, no job is enqueued, and `security.ssrf.blocked` is written to `audit_logs` ([ssrf.md:75](security/ssrf.md#L75)); 12 tests pass.
+2. A workflow save fails on a private SSRF URL, no job is enqueued, and `security.ssrf.blocked` is written to `audit_logs` ([ssrf.md](security/ssrf.md)); 17 plan-egress tests pass.
 3. A trigger event delivered twice creates one run ([triggers.service.ts:198](../packages/backend-nestjs/src/triggers/triggers.service.ts#L198)).
 4. A stopped runner leaves queued work; a restarted runner claims it ([architecture.md:43](agents/architecture.md#L43), [job ids](../packages/backend-nestjs/src/queue/job-ids.ts)).
 5. Encrypted credentials in Postgres and a tamper test ([connection-cipher.spec.ts:8](../packages/backend-nestjs/src/connections/connection-cipher.spec.ts#L8)).
@@ -206,7 +209,7 @@ roadmap are in [architecture/mvp.md](architecture/mvp.md).
 | `gh issue list --state all --limit 200`, `gh issue view` on 13 issues, `gh pr list --state all`, `gh pr view` on #139/#141 | Issue/PR states in §4 |
 | `git status --short`, `git log -1`, `git log --oneline -60` | Clean tree at audit time, `dev` @ `76b31d0`; rechecked after PR #141 at `e6e980d` |
 | `DISABLE_CRONS=1 pnpm test:backend` | **38/38 suites, 185/185 tests passed** (15.2 s) |
-| `DISABLE_CRONS=1 pnpm --filter backend-nestjs exec jest src/connections/plan-egress.spec.ts --runInBand` | **12/12 tests passed** |
+| `DISABLE_CRONS=1 pnpm --filter backend-nestjs exec jest src/connections/plan-egress.spec.ts --runInBand` | **17/17 tests passed** |
 | `DISABLE_CRONS=1 pnpm --filter backend-nestjs exec jest src/connections/plan-egress.spec.ts src/apps/index.spec.ts --runInBand` | **17/17 tests passed** |
 | `cd packages/frontend-kmp && ./gradlew :core:jvmTest` | **BUILD SUCCESSFUL** (1m 5s) |
 | `cd packages/frontend-kmp && ./gradlew :core:jvmTest --offline` | Failed: AGP 9.5.1 plugin not in local cache — environment, not product |

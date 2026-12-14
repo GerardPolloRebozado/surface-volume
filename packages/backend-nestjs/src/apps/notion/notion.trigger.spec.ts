@@ -1,5 +1,5 @@
 import { ActionError, type RunContext } from '../../workflow';
-import { json, MemoryStore } from '../gmail/gmail.testing-spec';
+import { json, MemoryStore } from '../apps.testing-spec';
 import { databaseChoices } from './notion.choices';
 import { NOTION_VERSION, type NotionPage } from './notion.client';
 import {

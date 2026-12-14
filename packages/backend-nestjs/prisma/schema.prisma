@@ -262,6 +262,25 @@ model User {
   @@map("users")
 }
 
+/// Configured OIDC identity provider. Multiple providers can be active at once;
+/// each one is an OpenID Connect issuer the platform trusts for login.
+model OidcProvider {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  name        String
+  issuer      String
+  clientId    String   @map("client_id")
+  /// Client secret for confidential clients.
+  clientSecret String?   @map("client_secret")
+  scopes      String   @default("openid profile email")
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([issuer, clientId])
+  @@index([enabled])
+  @@map("oidc_providers")
+}
+
 /// OIDC link: answers "who is this user" for an external identity provider.
 model UserIdentity {
   id          String   @id @default(uuid(7)) @db.Uuid
@@ -492,6 +511,8 @@ model WorkflowTrigger {
   inputs                 Json        @default("{}")
   intervalSec            Int?        @map("interval_sec")
   cron                   String?
+  /// IANA zone the cron expression is evaluated in; null means UTC.
+  timezone               String?
   nextRunAt              DateTime?   @map("next_run_at") @db.Timestamptz
   enabled                Boolean     @default(false)
   /// Opaque path segment of the public webhook URL: /hooks/:webhookToken.

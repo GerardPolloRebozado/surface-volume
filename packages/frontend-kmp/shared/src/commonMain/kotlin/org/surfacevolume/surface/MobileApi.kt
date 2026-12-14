@@ -10,7 +10,9 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.http.encodeURLParameter
 import io.ktor.http.isSuccess
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -100,6 +102,58 @@ data class CreateConnectionPayload(val appId: String, val credentials: Map<Strin
 @Serializable
 data class SaveWorkflowPayload(val name: String, val definition: DefinitionPayload)
 
+const val OIDC_REDIRECT_URI = "surfacevolume://auth/callback"
+
+@Serializable
+data class OidcProvider(val id: String, val name: String)
+
+@Serializable
+data class OidcProvidersResponse(val providers: List<OidcProvider>)
+
+@Serializable
+data class OidcAuthorizeResponse(val url: String, val state: String)
+
+@Serializable
+data class OidcCallbackRequest(val code: String, val state: String, val redirectUri: String)
+
+@Serializable
+data class OidcCallbackUser(val id: String, val email: String, val username: String, val status: String)
+
+@Serializable
+data class OidcCallbackResponse(
+    val accessToken: String,
+    val refreshToken: String,
+    val user: OidcCallbackUser,
+)
+
+@Serializable
+data class OidcLinkRequiredResponse(val code: String, val linkToken: String, val email: String)
+
+@Serializable
+data class OidcLinkRequest(val linkToken: String)
+
+@Serializable
+data class OidcLinkResponse(val provider: String, val linked: Boolean)
+
+@Serializable
+data class OidcIdentity(
+    val provider: String,
+    val subject: String,
+    val emailAtLink: String? = null,
+    val linkedAt: String,
+)
+
+@Serializable
+data class OidcIdentitiesResponse(val identities: List<OidcIdentity>)
+
+@Serializable
+data class OidcUnlinkResponse(val success: Boolean)
+
+sealed interface OidcCallbackOutcome {
+    data class Success(val value: OidcCallbackResponse) : OidcCallbackOutcome
+    data class LinkRequired(val linkToken: String, val email: String) : OidcCallbackOutcome
+}
+
 object MobileApi {
     private val serializerJson = Json { ignoreUnknownKeys = true; isLenient = true }
 
@@ -110,6 +164,24 @@ object MobileApi {
     private fun url(config: ApiConfig, path: String): String =
         "${config.baseUrl.trimEnd('/')}$path"
 
+    private suspend fun request(
+        config: ApiConfig,
+        path: String,
+        method: HttpMethod,
+        body: String?,
+        client: HttpClient,
+    ): HttpResponse {
+        val token = AuthSession.accessToken
+        return client.request(url(config, path)) {
+            this.method = method
+            if (token != null) header("Authorization", "Bearer $token")
+            if (body != null) {
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
+        }
+    }
+
     private suspend inline fun <reified T> call(
         config: ApiConfig,
         path: String,
@@ -118,15 +190,7 @@ object MobileApi {
     ): T {
         val client = client()
         try {
-            val token = AuthSession.accessToken
-            val response: HttpResponse = client.request(url(config, path)) {
-                this.method = method
-                if (token != null) header("Authorization", "Bearer $token")
-                if (body != null) {
-                    contentType(ContentType.Application.Json)
-                    setBody(body)
-                }
-            }
+            val response = request(config, path, method, body, client)
             if (!response.status.isSuccess()) {
                 throw Exception("Request failed (${response.status.value})")
             }
@@ -179,4 +243,46 @@ object MobileApi {
     suspend fun deleteWorkflow(config: ApiConfig, id: String) {
         call<Unit>(config, "/workflows/$id", HttpMethod.Delete)
     }
+
+    suspend fun oidcProviders(config: ApiConfig): OidcProvidersResponse =
+        call(config, "/auth/oidc/providers")
+
+    suspend fun oidcAuthorize(config: ApiConfig, provider: String?): OidcAuthorizeResponse {
+        val query = buildList {
+            if (provider != null) add("provider=${provider.encodeURLParameter()}")
+            add("redirectUri=${"${config.baseUrl.trimEnd('/')}/auth/oidc/callback".encodeURLParameter()}")
+            add("mobile=1")
+        }.joinToString("&")
+        return call(config, "/auth/oidc/authorize?$query")
+    }
+
+    suspend fun oidcCallback(config: ApiConfig, code: String, state: String): OidcCallbackOutcome {
+        val client = client()
+        try {
+            val redirectUri = "${config.baseUrl.trimEnd('/')}/auth/oidc/callback"
+            val body = serializerJson.encodeToString(OidcCallbackRequest(code, state, redirectUri))
+            val response = request(config, "/auth/oidc/callback", HttpMethod.Post, body, client)
+            if (response.status == HttpStatusCode.Conflict) {
+                val error = response.body<OidcLinkRequiredResponse>()
+                if (error.code == "LINK_REQUIRED") {
+                    return OidcCallbackOutcome.LinkRequired(error.linkToken, error.email)
+                }
+            }
+            if (!response.status.isSuccess()) {
+                throw Exception("Request failed (${response.status.value})")
+            }
+            return OidcCallbackOutcome.Success(response.body<OidcCallbackResponse>())
+        } finally {
+            client.close()
+        }
+    }
+
+    suspend fun oidcLink(config: ApiConfig, linkToken: String): OidcLinkResponse =
+        call(config, "/auth/oidc/link", HttpMethod.Post, serializerJson.encodeToString(OidcLinkRequest(linkToken)))
+
+    suspend fun oidcIdentities(config: ApiConfig): OidcIdentitiesResponse =
+        call(config, "/auth/oidc/identities")
+
+    suspend fun oidcUnlink(config: ApiConfig, provider: String): OidcUnlinkResponse =
+        call(config, "/auth/oidc/identities/${provider.encodeURLParameter()}", HttpMethod.Delete)
 }

@@ -1,6 +1,7 @@
 package org.surfacevolume.surface
 
 import web.navigator.navigator
+import web.window.window
 
 class JsPlatform: Platform {
     private val userAgent = navigator.userAgent
@@ -12,3 +13,7 @@ class JsPlatform: Platform {
 }
 
 actual fun getPlatform(): Platform = JsPlatform()
+
+actual fun openExternalUrl(url: String) {
+    window.open(url = url, target = "_blank")
+}

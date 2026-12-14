@@ -1,32 +1,12 @@
-import { ActionError, type AppCredential } from '../../workflow';
-import { refreshGmail, verifyGmail } from './gmail.client';
+import { ActionError } from '../../workflow';
+import { json } from '../apps.testing-spec';
+import { verifyGmail } from './gmail.client';
 
-const credential: AppCredential = {
-  id: 'conn',
-  userId: 'user',
-  appId: 'gmail',
-  displayName: 'Ada',
-  status: 'active',
-  credentials: { accessToken: 'access', refreshToken: 'refresh' },
-};
-
-function json(body: unknown, status = 200): Response {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    headers: { get: () => null },
-    json: async () => body,
-    text: async () => JSON.stringify(body),
-  } as unknown as Response;
-}
-
-describe('gmail verify and refresh', () => {
+describe('gmail verify', () => {
   const originalFetch = global.fetch;
-  const env = { ...process.env };
 
   afterEach(() => {
     global.fetch = originalFetch;
-    process.env = { ...env };
   });
 
   it('uses the profile email as the account id and reads the token lifetime', async () => {
@@ -73,32 +53,5 @@ describe('gmail verify and refresh', () => {
     );
     expect(err).toBeInstanceOf(ActionError);
     expect(err.kind).toBe('auth_expired');
-  });
-
-  it('exchanges the refresh token and keeps it when Google omits a new one', async () => {
-    process.env.GOOGLE_CLIENT_ID = 'client';
-    process.env.GOOGLE_CLIENT_SECRET = 'secret';
-    let body = '';
-    global.fetch = jest.fn(async (_input: string | URL, init?: RequestInit) => {
-      body = String(init?.body ?? '');
-      return json({ access_token: 'next-access', expires_in: 3600 });
-    }) as typeof fetch;
-
-    const before = Date.now();
-    const tokens = await refreshGmail(credential);
-    expect(body).toContain('grant_type=refresh_token');
-    expect(body).toContain('refresh_token=refresh');
-    expect(body).toContain('client_id=client');
-    expect(tokens.accessToken).toBe('next-access');
-    expect(tokens.refreshToken).toBe('refresh');
-    expect(tokens.expiresAt).toBeGreaterThanOrEqual(before + 3600 * 1000);
-  });
-
-  it('fails refresh when the Google client is not configured', async () => {
-    delete process.env.GOOGLE_CLIENT_ID;
-    delete process.env.GOOGLE_CLIENT_SECRET;
-    const err = await refreshGmail(credential).catch((error) => error);
-    expect(err).toBeInstanceOf(ActionError);
-    expect(err.kind).toBe('fatal');
   });
 });

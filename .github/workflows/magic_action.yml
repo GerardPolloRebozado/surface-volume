@@ -2,16 +2,26 @@ name: MAGIC ACTION
 
 on:
   pull_request:
+  push:
+    branches: [dev, main]
+  release:
+    types: [published]
   schedule:
     - cron: '0 6 * * 1'
   workflow_dispatch:
+    inputs:
+      version:
+        description: Extra image tag (for example v0.0.1-test)
+        required: false
+        type: string
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
+  packages: write
   pull-requests: write
 
 env:
@@ -142,6 +152,98 @@ jobs:
             packages/api-client-ts
             packages/api-client-kt
           retention-days: 7
+
+  images:
+    name: Docker images
+    needs: openapi
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    env:
+      PUSH_IMAGES: ${{ github.event_name != 'pull_request' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: backend
+            file: packages/backend-nestjs/Dockerfile
+          - name: web
+            file: packages/web/Dockerfile
+            build_args: PUBLIC_BACKEND_URL=http://localhost:8080
+          - name: runner
+            file: packages/runner-rs/Dockerfile
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: api-clients
+          path: ${{ github.workspace }}
+
+      - name: Place TypeScript client
+        run: |
+          if [ ! -d packages/api-client-ts ] && [ -d api-client-ts ]; then
+            mkdir -p packages
+            mv api-client-ts packages/
+          fi
+          test -d packages/api-client-ts
+
+      - uses: docker/login-action@v3
+        if: env.PUSH_IMAGES == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}/${{ matrix.name }}
+          flavor: |
+            latest=false
+          tags: |
+            type=raw,value=dev,enable=${{ github.ref == 'refs/heads/dev' }}
+            type=raw,value=production,enable=${{ github.ref == 'refs/heads/main' || github.event_name == 'release' }}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' || github.event_name == 'release' }}
+            type=raw,value=pr-${{ github.event.pull_request.number }},enable=${{ github.event_name == 'pull_request' }}
+            type=sha,format=short
+            type=ref,event=tag
+            type=raw,value=${{ inputs.version }},enable=${{ github.event_name == 'workflow_dispatch' && inputs.version != '' }}
+
+      - uses: docker/setup-qemu-action@v3
+        if: env.PUSH_IMAGES == 'true'
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ github.workspace }}
+          file: ${{ github.workspace }}/${{ matrix.file }}
+          push: ${{ env.PUSH_IMAGES == 'true' }}
+          load: ${{ env.PUSH_IMAGES != 'true' }}
+          platforms: ${{ env.PUSH_IMAGES == 'true' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
+          build-args: ${{ matrix.build_args }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  git-channel-tag:
+    name: Move channel git tag
+    needs: images
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Move channel git tag
+        run: |
+          if [ "${GITHUB_REF}" = "refs/heads/dev" ]; then
+            tag=dev
+          else
+            tag=production
+          fi
+          git tag -f "$tag" "$GITHUB_SHA"
+          git push -f origin "refs/tags/$tag"
 
   kotlin:
     name: Kotlin client - lint, test, build

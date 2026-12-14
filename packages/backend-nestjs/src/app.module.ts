@@ -8,6 +8,7 @@ import { INestApplication } from '@nestjs/common';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
+import { OidcModule } from './auth/oidc/oidc.module';
 import {
   FileTemplateEngine,
   LogMailTransport,
@@ -63,6 +64,7 @@ const crons =
     }),
     UsersModule,
     AuthModule,
+    OidcModule,
     BullModule.forRoot({
       connection: {
         host: process.env.REDIS_HOST ?? 'localhost',

@@ -5,6 +5,7 @@ import {
 } from '../../../workflow';
 import type { ActionPlan, PlanCall } from '../../../workflow/action-plan';
 import { getAccessToken } from '../spotify.client';
+import { listInput, spotifyId, textInput } from '../spotify.inputs';
 
 const API = 'https://api.spotify.com/v1';
 const BATCH = 100;
@@ -98,45 +99,15 @@ function tracksUrl(playlistId: string): string {
 }
 
 function playlistValue(value: unknown): string {
-  const text = textField(value, 'playlist_id').trim();
-  const fromUri = /^spotify:playlist:([A-Za-z0-9]+)$/.exec(text);
-  const fromUrl = /playlist\/([A-Za-z0-9]+)/.exec(text);
-  const id = fromUri?.[1] ?? fromUrl?.[1] ?? text;
-  if (!/^[A-Za-z0-9]+$/.test(id)) {
-    throw new ActionError('playlist_id is not a Spotify playlist id', 'fatal');
-  }
-  return id;
+  return spotifyId(textInput(value, 'playlist_id').trim(), 'playlist');
 }
 
 function trackUris(value: unknown): string[] {
-  const items = listField(value);
+  const items = listInput(value, 'track_uris');
   if (items.length === 0) {
     throw new ActionError('Missing track_uris', 'fatal');
   }
   return items.map(trackUri);
-}
-
-function listField(value: unknown): string[] {
-  if (Array.isArray(value)) {
-    return value
-      .map((item) => textField(item, 'track_uris').trim())
-      .filter((item) => item.length > 0);
-  }
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    return [];
-  }
-  const text = value.trim();
-  if (text.startsWith('[')) {
-    try {
-      return listField(JSON.parse(text) as unknown);
-    } catch {
-      throw new ActionError('track_uris is not a list', 'fatal');
-    }
-  }
-  return text
-    .split(/[\s,]+/)
-    .map((item) => item.trim())
-    .filter((item) => item.length > 0);
 }
 
 function trackUri(value: string): string {
@@ -146,11 +117,4 @@ function trackUri(value: string): string {
   if (fromUrl) return `spotify:track:${fromUrl[1]}`;
   if (/^[A-Za-z0-9]+$/.test(value)) return `spotify:track:${value}`;
   throw new ActionError(`Invalid track URI ${value}`, 'fatal');
-}
-
-function textField(value: unknown, field: string): string {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new ActionError(`Missing ${field}`, 'fatal');
-  }
-  return value;
 }

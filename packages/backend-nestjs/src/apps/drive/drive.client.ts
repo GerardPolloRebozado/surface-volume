@@ -1,8 +1,12 @@
-import type { RunContext } from '../../workflow';
+import type { RunContext, VerifiedCredential } from '../../workflow';
+import { verifyGoogleAccount } from '../google/google.auth';
 import {
+  collectPages,
   getAccessToken as getGoogleAccessToken,
   googleGet,
 } from '../google/google.client';
+
+export const DRIVE_SERVICE = 'Google Drive';
 
 const BASE_URL = 'https://www.googleapis.com/drive/v3';
 export const FOLDER_MIME = 'application/vnd.google-apps.folder';
@@ -43,7 +47,7 @@ export interface ListOptions {
 }
 
 export function getAccessToken(ctx: RunContext): string {
-  return getGoogleAccessToken(ctx, 'Google Drive');
+  return getGoogleAccessToken(ctx, DRIVE_SERVICE);
 }
 
 /** Escapes a value for use inside a single-quoted Drive `q` string. */
@@ -62,28 +66,27 @@ export async function listFiles(
     fields = FILE_FIELDS,
   }: ListOptions = {},
 ): Promise<FilePage> {
-  const files: DriveFile[] = [];
-  let pageToken: string | undefined;
-  for (let page = 0; page < maxPages; page++) {
-    const params = new URLSearchParams({
-      q,
-      fields: `nextPageToken,files(${fields})`,
-      pageSize: String(pageSize),
-      orderBy,
-      supportsAllDrives: 'true',
-      includeItemsFromAllDrives: 'true',
-    });
-    if (pageToken) params.set('pageToken', pageToken);
-    const body = await googleGet<ListResponse>(
-      'Google Drive',
-      `${BASE_URL}/files?${params}`,
-      token,
-    );
-    files.push(...(body.files ?? []));
-    pageToken = body.nextPageToken;
-    if (!pageToken) return { files, complete: true };
-  }
-  return { files, complete: false };
+  const { items, complete } = await collectPages(
+    maxPages,
+    async (pageToken) => {
+      const params = new URLSearchParams({
+        q,
+        fields: `nextPageToken,files(${fields})`,
+        pageSize: String(pageSize),
+        orderBy,
+        supportsAllDrives: 'true',
+        includeItemsFromAllDrives: 'true',
+      });
+      if (pageToken) params.set('pageToken', pageToken);
+      const body = await googleGet<ListResponse>(
+        DRIVE_SERVICE,
+        `${BASE_URL}/files?${params}`,
+        token,
+      );
+      return { items: body.files, nextPageToken: body.nextPageToken };
+    },
+  );
+  return { files: items, complete };
 }
 
 /** Lists the user's (non-trashed) folders by name. */
@@ -122,7 +125,7 @@ const ALL_DRIVES = 'supportsAllDrives=true&includeItemsFromAllDrives=true';
 /** changes.getStartPageToken: the token for "changes from now on". */
 export async function getStartPageToken(token: string): Promise<string> {
   const body = await googleGet<{ startPageToken: string }>(
-    'Google Drive',
+    DRIVE_SERVICE,
     `${BASE_URL}/changes/startPageToken?supportsAllDrives=true`,
     token,
   );
@@ -146,7 +149,7 @@ export async function listChanges(
       fields: `nextPageToken,newStartPageToken,changes(fileId,removed,time,file(${fileFields}))`,
     });
     const body = await googleGet<ChangesResponse>(
-      'Google Drive',
+      DRIVE_SERVICE,
       `${BASE_URL}/changes?${params}&${ALL_DRIVES}`,
       token,
     );
@@ -170,8 +173,22 @@ export function getFile(
 ): Promise<DriveFile> {
   const params = new URLSearchParams({ fields, supportsAllDrives: 'true' });
   return googleGet<DriveFile>(
-    'Google Drive',
+    DRIVE_SERVICE,
     `${BASE_URL}/files/${encodeURIComponent(fileId)}?${params}`,
     token,
   );
+}
+
+/** Confirms the access token with Drive; the signed-in user's email is the account id. */
+export function verifyDrive(
+  credentials: Record<string, unknown>,
+): Promise<VerifiedCredential> {
+  return verifyGoogleAccount(DRIVE_SERVICE, credentials, async (token) => {
+    const about = await googleGet<{ user?: { emailAddress?: string } }>(
+      DRIVE_SERVICE,
+      `${BASE_URL}/about?fields=user(emailAddress)`,
+      token,
+    );
+    return about.user?.emailAddress;
+  });
 }
