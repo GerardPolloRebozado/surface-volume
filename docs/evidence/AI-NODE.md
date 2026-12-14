@@ -8,6 +8,9 @@
   implementation (Claude, through `@anthropic-ai/sdk`) and a deterministic,
   offline one. `AI_PROVIDER` selects between them.
 - Design and trade-offs: [ADR 0019](../adr/0019-ai-node.md).
+- Since [ADR 0021](../adr/0021-ai-providers.md), each connection names its
+  provider and `AI_PROVIDER` is `deterministic` or `live`. The observations
+  below were recorded before that change.
 - Code: [`src/apps/ai/`](../../packages/backend-nestjs/src/apps/ai/),
   [`src/ai/`](../../packages/backend-nestjs/src/ai/), the key-path check in
   [`definition.ts`](../../packages/backend-nestjs/src/workflow/definition.ts),
