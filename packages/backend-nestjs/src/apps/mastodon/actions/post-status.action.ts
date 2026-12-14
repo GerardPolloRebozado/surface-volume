@@ -58,7 +58,7 @@ export const postStatusAction: ActionDefinition = {
 
   plan(ctx) {
     const credential = contextCredential(ctx);
-    const key = idempotencyKey(ctx.runId, ctx.nodeId);
+    const key = idempotencyKey(ctx);
     return {
       calls: [
         {
@@ -85,7 +85,7 @@ export const postStatusAction: ActionDefinition = {
     const created = await postStatus(
       contextCredential(ctx),
       input(ctx),
-      idempotencyKey(ctx.runId, ctx.nodeId),
+      idempotencyKey(ctx),
     );
     return {
       id: created.id,

@@ -52,7 +52,16 @@ export class WorkflowQueue implements OnModuleInit, OnModuleDestroy {
         'step.attempt': input.attempt,
       },
       async (span) => {
-        if (await this.queue.getJob(jobId)) {
+        const existing = await this.queue.getJob(jobId);
+        if (existing) {
+          if (await existing.isFailed()) {
+            span.setAttribute('job.redelivered', true);
+            await existing.retry('failed', {
+              resetAttemptsMade: true,
+              resetAttemptsStarted: true,
+            });
+            return existing;
+          }
           span.setAttribute('job.deduplicated', true);
           return;
         }

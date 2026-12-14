@@ -68,5 +68,15 @@ export function toAppCatalogueDto(app: AppDefinition): AppCatalogueDto {
         list(action.outputFields),
       ]),
     ),
+    actionInstanceOutputs: Object.fromEntries(
+      Object.values(app.actions)
+        .filter((action) => action.instanceOutputsFrom)
+        .map((action) => [action.key, action.instanceOutputsFrom as string]),
+    ),
+    actionPreview: Object.fromEntries(
+      Object.values(app.actions)
+        .filter((action) => action.preview)
+        .map((action) => [action.key, true]),
+    ),
   };
 }
