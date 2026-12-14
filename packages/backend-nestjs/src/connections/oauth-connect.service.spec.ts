@@ -501,6 +501,50 @@ describe('OAuth connect', () => {
     expect(result.location).not.toContain('notion-code');
   });
 
+  it('exchanges a Spotify code with PKCE and without the client secret', async () => {
+    const store = memory();
+    const { service, crypto } = serviceFor(store);
+    let body = '';
+    global.fetch = jest.fn(async (input: string | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === 'https://accounts.spotify.com/api/token') {
+        body = String(init?.body ?? '');
+        return json({
+          access_token: 'spotify-access',
+          refresh_token: 'spotify-refresh',
+          expires_in: 3600,
+        });
+      }
+      if (url === 'https://api.spotify.com/v1/me') {
+        return json({ id: 'user-9', display_name: 'Ada' });
+      }
+      throw new Error(`unexpected ${url}`);
+    }) as typeof fetch;
+
+    const started = new URL(
+      (await service.authorize('user-1', 'spotify', 'web')).url,
+    );
+    const result = await service.callback({
+      code: 'spotify-code',
+      state: started.searchParams.get('state') ?? '',
+    });
+
+    expect(body).toContain('code_verifier=');
+    expect(body).toContain('client_id=spotify-client-id');
+    expect(body).not.toContain('client_secret');
+    const row = [...store.connections.values()][0];
+    expect(crypto.decrypt(row.credentialsEnc)).toEqual({
+      accessToken: 'spotify-access',
+      refreshToken: 'spotify-refresh',
+    });
+    expect(row.externalAccountId).toBe('user-9');
+    expect(result.location).toBe(
+      'http://localhost:4321/services?connected=spotify',
+    );
+    expect(result.location).not.toContain('spotify-access');
+    expect(result.location).not.toContain('spotify-code');
+  });
+
   it('posts a Twitch code without a PKCE verifier', async () => {
     const store = memory();
     const { service, crypto } = serviceFor(store);

@@ -42,7 +42,9 @@ sequenceDiagram
   is exchanged. A replay fails.
 - Provider differences (`access_type=offline` and `prompt=consent` for Google,
   `owner=user` and HTTP Basic for Notion, no PKCE for Twitch) live in one map
-  selected by `auth.provider`. Client secrets stay in the environment.
+  selected by `auth.provider`. Client secrets stay in the environment. Spotify
+  uses PKCE, so its token and refresh requests send `client_id` and
+  `code_verifier` and omit the client secret.
 - The exchange result is stored as `{ accessToken, refreshToken? }`. `verify`
   supplies the account id. The same account updates the existing connection.
 - `connection.grant` is audited with the app id and connection id. The code, the
