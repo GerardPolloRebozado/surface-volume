@@ -196,6 +196,7 @@ export class ScheduleService implements OnModuleInit {
       const pending = await this.prisma.runStep.findMany({
         where: {
           status: 'pending',
+          OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }],
           run: { queuedAt: { lt: new Date(now.getTime() - 120_000) } },
         },
         take: 100,
@@ -204,6 +205,9 @@ export class ScheduleService implements OnModuleInit {
         await this.producer.enqueueStep({
           stepId: step.id,
           attempt: step.attempts + 1,
+          delayMs: step.nextAttemptAt
+            ? Math.max(0, step.nextAttemptAt.getTime() - now.getTime())
+            : undefined,
         });
       }
     } catch (error) {

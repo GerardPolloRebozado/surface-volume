@@ -113,6 +113,12 @@ enum ErrorKind {
   rate_limited
 }
 
+enum DeadLetterStatus {
+  dead
+  replaying
+  replayed
+}
+
 enum TemplateVisibility {
   private
   unlisted
@@ -176,14 +182,14 @@ enum NotificationKind {
 }
 
 model AuthenticationRefreshToken {
-  id             String   @id
-  familyId       String   @map("family_id")
-  userId         String   @map("user_id") @db.Uuid
-  createdAt      DateTime @map("created_at") @db.Timestamptz
-  expiresAt      DateTime @map("expires_at") @db.Timestamptz
-  familyExpiresAt DateTime @map("family_expires_at") @db.Timestamptz
-  usedAt         DateTime? @map("used_at") @db.Timestamptz
-  claims         Json?
+  id              String    @id
+  familyId        String    @map("family_id")
+  userId          String    @map("user_id") @db.Uuid
+  createdAt       DateTime  @map("created_at") @db.Timestamptz
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz
+  familyExpiresAt DateTime  @map("family_expires_at") @db.Timestamptz
+  usedAt          DateTime? @map("used_at") @db.Timestamptz
+  claims          Json?
 
   @@index([familyId])
   @@index([userId])
@@ -219,25 +225,22 @@ model AuthenticationEmailToken {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model User {
-  id              String     @id @default(uuid(7)) @db.Uuid
-  email           String     @unique @db.Citext
-  username        String     @unique @db.Citext
-  displayName     String?    @map("display_name")
-  /// Null for users who only sign in through an OIDC provider.
-  passwordHash    String?    @map("password_hash")
-  emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz
-  role            UserRole   @default(user)
-  status          UserStatus @default(pending)
-  locale          String     @default("en")
-  timezone        String     @default("UTC")
-  tokenVersion    Int        @default(0) @map("token_version")
-  /// ENG-ADMIN: why an administrator suspended the account; shown to the user and emailed.
-  suspensionReason String?   @map("suspension_reason")
-  suspendedAt     DateTime?  @map("suspended_at") @db.Timestamptz
-  /// Theme, density, reduce-motion, notification toggles. Validated by Zod at the API.
-  preferences     Json       @default("{}")
-  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+  id               String     @id @default(uuid(7)) @db.Uuid
+  email            String     @unique @db.Citext
+  username         String     @unique @db.Citext
+  displayName      String?    @map("display_name")
+  passwordHash     String?    @map("password_hash")
+  emailVerifiedAt  DateTime?  @map("email_verified_at") @db.Timestamptz
+  role             UserRole   @default(user)
+  status           UserStatus @default(pending)
+  locale           String     @default("en")
+  timezone         String     @default("UTC")
+  tokenVersion     Int        @default(0) @map("token_version")
+  suspensionReason String?    @map("suspension_reason")
+  suspendedAt      DateTime?  @map("suspended_at") @db.Timestamptz
+  preferences      Json       @default("{}")
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz
 
   identities       UserIdentity[]
   mfaFactors       MfaFactor[]
@@ -262,6 +265,7 @@ model User {
   pushDevices      PushDevice[]
   notifications    Notification[]
   aiResponses      AiResponseCache[]
+  deadLetters      DeadLetter[]
 
   @@map("users")
 }
@@ -269,16 +273,16 @@ model User {
 /// Configured OIDC identity provider. Multiple providers can be active at once;
 /// each one is an OpenID Connect issuer the platform trusts for login.
 model OidcProvider {
-  id          String   @id @default(uuid(7)) @db.Uuid
-  name        String
-  issuer      String
-  clientId    String   @map("client_id")
+  id           String   @id @default(uuid(7)) @db.Uuid
+  name         String
+  issuer       String
+  clientId     String   @map("client_id")
   /// Client secret for confidential clients.
-  clientSecret String?   @map("client_secret")
-  scopes      String   @default("openid profile email")
-  enabled     Boolean  @default(true)
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  clientSecret String?  @map("client_secret")
+  scopes       String   @default("openid profile email")
+  enabled      Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
   @@unique([issuer, clientId])
   @@index([enabled])
@@ -473,6 +477,7 @@ model Workflow {
   connections   WorkflowConnection[]
   store         ConnectorStoreEntry[]
   runs          WorkflowRun[]
+  deadLetters   DeadLetter[]
   templatesFrom Template[]            @relation("TemplateSource")
   notifications Notification[]
 
@@ -639,6 +644,7 @@ model WorkflowRun {
   retries      WorkflowRun[]   @relation("RunRetries")
   steps        RunStep[]
   reviewTasks  ReviewTask[]
+  deadLetters  DeadLetter[]
 
   @@index([userId, queuedAt(sort: Desc)])
   @@index([workflowId, queuedAt(sort: Desc)])
@@ -649,35 +655,41 @@ model WorkflowRun {
 /// What one node did in one run. Unique (run_id, node_id): a retry reuses the run's
 /// succeeded steps and their outputs instead of executing them again.
 model RunStep {
-  id            String     @id @default(uuid(7)) @db.Uuid
-  runId         String     @map("run_id") @db.Uuid
+  id               String     @id @default(uuid(7)) @db.Uuid
+  runId            String     @map("run_id") @db.Uuid
   /// Node id inside the version definition ("trigger", "node_2", ...).
-  nodeId        String     @map("node_id")
-  nodeType      String     @map("node_type")
+  nodeId           String     @map("node_id")
+  nodeType         String     @map("node_type")
   /// Execution order inside the run.
-  seq           Int
-  iteration     Int        @default(0)
-  status        StepStatus @default(pending)
+  seq              Int
+  iteration        Int        @default(0)
+  status           StepStatus @default(pending)
   /// Inputs after {{ }} substitution, secrets redacted.
-  inputs        Json?
+  inputs           Json?
   /// Published values, referenced by later nodes as {{ node_id.key }}.
-  outputs       Json?
+  outputs          Json?
   /// For condition nodes: which branch was taken, and why.
-  branchTaken   String?    @map("branch_taken")
-  conditionEval Json?      @map("condition_eval")
-  errorKind     ErrorKind? @map("error_kind")
-  errorMessage  String?    @map("error_message")
-  attempts      Int        @default(0)
-  startedAt     DateTime?  @map("started_at") @db.Timestamptz
-  finishedAt    DateTime?  @map("finished_at") @db.Timestamptz
+  branchTaken      String?    @map("branch_taken")
+  conditionEval    Json?      @map("condition_eval")
+  errorKind        ErrorKind? @map("error_kind")
+  errorMessage     String?    @map("error_message")
+  attempts         Int        @default(0)
+  nextAttemptAt    DateTime?  @map("next_attempt_at") @db.Timestamptz
+  idempotencyScope String?    @map("idempotency_scope")
+  effectKeys       Json?      @map("effect_keys")
+  startedAt        DateTime?  @map("started_at") @db.Timestamptz
+  finishedAt       DateTime?  @map("finished_at") @db.Timestamptz
 
-  run           WorkflowRun    @relation(fields: [runId], references: [id], onDelete: Cascade)
-  attemptLog    StepAttempt[]
-  aiInvocations AiInvocation[]
-  reviewTasks   ReviewTask[]
+  run            WorkflowRun     @relation(fields: [runId], references: [id], onDelete: Cascade)
+  attemptLog     StepAttempt[]
+  aiInvocations  AiInvocation[]
+  reviewTasks    ReviewTask[]
+  deadLetters    DeadLetter[]
+  effectReceipts EffectReceipt[]
 
   @@unique([runId, nodeId, iteration])
   @@index([status, startedAt])
+  @@index([status, nextAttemptAt])
   @@map("run_steps")
 }
 
@@ -697,6 +709,57 @@ model StepAttempt {
 
   @@unique([stepId, attemptNo])
   @@map("step_attempts")
+}
+
+/// Exhausted work is kept here, not discarded with the failed queue job. A replay
+/// creates a new run in `retry` mode that reuses the succeeded steps of the original.
+model DeadLetter {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  stepId         String           @map("step_id") @db.Uuid
+  runId          String           @map("run_id") @db.Uuid
+  workflowId     String           @map("workflow_id") @db.Uuid
+  userId         String           @map("user_id") @db.Uuid
+  nodeId         String           @map("node_id")
+  generation     Int              @default(1)
+  attempts       Int              @default(0)
+  errorKind      ErrorKind?       @map("error_kind")
+  errorMessage   String?          @map("error_message")
+  /// Resolved inputs of the failed step. Credentials are never part of inputs.
+  inputs         Json?
+  status         DeadLetterStatus @default(dead)
+  replayRunId    String?          @map("replay_run_id") @db.Uuid
+  deadLetteredAt DateTime         @default(now()) @map("dead_lettered_at") @db.Timestamptz
+  replayedAt     DateTime?        @map("replayed_at") @db.Timestamptz
+
+  step     RunStep     @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  run      WorkflowRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  workflow Workflow    @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([stepId, generation])
+  @@index([userId, deadLetteredAt(sort: Desc)])
+  @@index([workflowId, status])
+  @@map("dead_letters")
+}
+
+/// A recorded side effect. Presence of the row means the provider call succeeded;
+/// a re-delivery of the same step returns its outputs instead of calling again.
+model EffectReceipt {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  stepId    String   @map("step_id") @db.Uuid
+  scope     String
+  callId    String   @map("call_id")
+  key       String
+  outputs   Json?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  step RunStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+
+  @@unique([scope, callId])
+  @@index([key])
+  @@index([stepId])
+  @@map("effect_receipts")
 }
 
 /// API-level Idempotency-Key handling (e.g. "Run now", "Retry this run").

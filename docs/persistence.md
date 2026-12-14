@@ -35,6 +35,8 @@ erDiagram
   trigger_events ||--o| workflow_runs : "one run per event"
   workflow_runs ||--|{ run_steps : ""
   run_steps ||--o{ step_attempts : ""
+  run_steps ||--o{ dead_letters : ""
+  run_steps ||--o{ effect_receipts : ""
   run_steps ||--o{ ai_invocations : ""
   run_steps ||--o{ review_tasks : ""
   users ||--o{ templates : authors
@@ -160,13 +162,16 @@ RETURNING id;   -- no row returned => already seen, do not start a run
 | Table | Purpose |
 |---|---|
 | `workflow_runs` | One execution. It points at the exact `version_id` that ran, so editing a workflow never rewrites history. `trigger_event_id` is unique: one live run per event. `user_id` is denormalized for the cross-workflow Runs screen (index `(user_id, queued_at desc)`). |
-| `run_steps` | What each node did: resolved `inputs` (secrets redacted), published `outputs`, condition decision (`branch_taken`, `condition_eval`), error kind (mirrors `ActionError.kind`). Unique `(run_id, node_id)`. Nodes the run never reached are recorded as `not_reached`, which drives the replay view. |
-| `step_attempts` | Retry history with backoff (`retry_after`). |
+| `run_steps` | What each node did: resolved `inputs` (secrets redacted), published `outputs`, condition decision (`branch_taken`, `condition_eval`), error kind (mirrors `ActionError.kind`). Unique `(run_id, node_id)`. Nodes the run never reached are recorded as `not_reached`, which drives the replay view. ENG-RETRY adds `next_attempt_at` (when a scheduled retry is due), `idempotency_scope` (stable across retries and replays; defaults to the step id) and `effect_keys` (the `Idempotency-Key`s sent by the current attempt). |
+| `step_attempts` | One row per attempt of a step: status, error kind and message, and `retry_after` when another attempt was scheduled. |
+| `dead_letters` (ENG-RETRY) | A step whose final attempt failed. Keeps the resolved `inputs` (no credentials), `attempts`, the error, and `status` (`dead` → `replaying` → `replayed`). `replay_run_id` points at the run that replayed it. Unique `(step_id, generation)`. |
+| `effect_receipts` (ENG-RETRY) | One row per side-effecting call that succeeded, keyed by `(scope, call_id)` with the `Idempotency-Key` that was sent. A later attempt or replay of the same step reuses the stored outputs instead of calling the provider again. |
 | `idempotency_keys` | `Idempotency-Key` header on mutating endpoints ("Run now", "Retry this run"): the same key returns the stored response. |
 
 **Failure semantics as stored.**
 - `ActionError` kinds:
-  - `retryable` and `rate_limited` → a new `step_attempts` row, the step stays `running` until `retry_after`.
+  - `retryable` and `rate_limited`, on a node with `onError.strategy = retry` and attempts left → a new `step_attempts` row; the step goes back to `pending` with `run_steps.next_attempt_at` set, and the next attempt is enqueued with that delay.
+  - Any other final failure → a `dead_letters` row, in the same transaction as the step update.
   - `fatal` → step `failed`, run `failed`, `error_node_id` set.
   - `auth_expired` → same as fatal, and the connection is flagged.
 - **Retry of a failed run** creates a new run with `mode=retry` and `retry_of_run_id`, on the same `trigger_event` payload. It copies the `succeeded` steps' outputs instead of executing them again, so side effects already done are not repeated.

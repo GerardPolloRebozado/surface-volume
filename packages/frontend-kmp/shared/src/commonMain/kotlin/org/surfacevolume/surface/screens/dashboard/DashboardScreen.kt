@@ -45,6 +45,7 @@ import org.surfacevolume.surface.ApiWorkflowListItem
 import org.surfacevolume.surface.AuthSession
 import org.surfacevolume.surface.ConnectionCallback
 import org.surfacevolume.surface.LocalApiConfig
+import org.surfacevolume.surface.DeadLetterEntry
 import org.surfacevolume.surface.MobileApi
 import org.surfacevolume.surface.openExternalUrl
 import kotlinx.coroutines.launch
@@ -100,6 +101,9 @@ fun DashboardScreen(
     val connections = remember { mutableStateListOf<ConnectionResource>() }
     val workflowItems = remember { mutableStateListOf<ApiWorkflowListItem>() }
     val runItems = remember { mutableStateListOf<WorkflowRun>() }
+    val deadLetters = remember { mutableStateListOf<DeadLetterEntry>() }
+    var replayingId by remember { mutableStateOf<String?>(null) }
+    var replayNotice by remember { mutableStateOf<String?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
 
     fun refresh(notice: String? = null) {
@@ -113,6 +117,8 @@ fun DashboardScreen(
                 workflowItems.addAll(MobileApi.workflows(api))
                 runItems.clear()
                 runItems.addAll(MobileApi.runs(api))
+                deadLetters.clear()
+                deadLetters.addAll(MobileApi.deadLetters(api))
                 loadError = notice
             } catch (error: Exception) {
                 loadError = error.messageIn(language, S.CommonLoadFailed)
@@ -240,7 +246,26 @@ fun DashboardScreen(
                     },
                     onUseTemplate = {},
                 )
-                DashboardTab.Runs -> RunsPage(runs = runs)
+                DashboardTab.Runs -> RunsPage(
+                    runs = runs,
+                    deadLetters = deadLetters.toList(),
+                    replayingId = replayingId,
+                    replayNotice = replayNotice,
+                    onReplay = { id ->
+                        replayingId = id
+                        scope.launch {
+                            try {
+                                val result = MobileApi.replayDeadLetter(api, id)
+                                replayNotice = translate(language, S.RunsReplayQueued, result.runId.take(8))
+                                refresh()
+                            } catch (error: Exception) {
+                                replayNotice = error.messageIn(language, S.RunsReplayFailed)
+                            } finally {
+                                replayingId = null
+                            }
+                        }
+                    },
+                )
                 DashboardTab.Services -> ServicesPage(
                     apps = apps,
                     connections = serviceConnections,
