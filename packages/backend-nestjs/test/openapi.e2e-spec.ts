@@ -42,6 +42,10 @@ const MVP_ROUTES: ReadonlyArray<readonly [HttpMethod, string]> = [
   ['get', '/gdpr/export'],
   ['post', '/gdpr/erasure'],
   ['post', '/gdpr/retention'],
+  ['get', '/templates'],
+  ['post', '/templates/export'],
+  ['post', '/templates/import'],
+  ['post', '/templates/{id}/use'],
 ];
 
 describe('served OpenAPI document', () => {

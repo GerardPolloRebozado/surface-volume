@@ -38,6 +38,11 @@ import { WorkflowCrudService } from './workflow-crud.service';
       inject: [PlanEgressService],
     },
   ],
-  exports: [RunsService, RunContextService, ExecutorService],
+  exports: [
+    RunsService,
+    RunContextService,
+    ExecutorService,
+    WorkflowCrudService,
+  ],
 })
 export class WorkflowsModule {}
