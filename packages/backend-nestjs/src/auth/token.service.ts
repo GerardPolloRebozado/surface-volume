@@ -2,6 +2,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { User } from '../generated/prisma/client';
+import { isSuspended, suspensionMessage } from '../users/user-access.js';
 import { UsersService } from '../users/users.service';
 
 export interface AccessTokenPayload {
@@ -84,6 +85,9 @@ export class TokenService {
     const user = await this.usersService.findById(payload.sub);
     if (!user) {
       throw new UnauthorizedException('User not found');
+    }
+    if (isSuspended(user)) {
+      throw new UnauthorizedException(suspensionMessage(user));
     }
 
     if (user.tokenVersion !== payload.tokenVersion) {

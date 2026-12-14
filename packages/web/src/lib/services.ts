@@ -55,6 +55,12 @@ export function connectApp(
   })
 }
 
+export async function startOAuth(appId: string): Promise<string> {
+  const params = new URLSearchParams({ appId, client: 'web' })
+  const body = await request<{ url: string }>(`/connections/oauth/authorize?${params}`)
+  return body.url
+}
+
 export function testConnection(
   id: string,
 ): Promise<{ ok: boolean; message?: string }> {

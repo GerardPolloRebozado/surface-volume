@@ -29,11 +29,18 @@ fn parse_concurrency(raw: Option<&str>) -> usize {
         None => DEFAULT_CONCURRENCY,
         Some(value) => match value.trim().parse::<usize>() {
             Ok(0) => {
-                tracing::warn!(value, "RUNNER_CONCURRENCY must be at least 1; using default");
+                tracing::warn!(
+                    value,
+                    "RUNNER_CONCURRENCY must be at least 1; using default"
+                );
                 DEFAULT_CONCURRENCY
             }
             Ok(n) if n > MAX_CONCURRENCY => {
-                tracing::warn!(value, "RUNNER_CONCURRENCY above {}; clamping", MAX_CONCURRENCY);
+                tracing::warn!(
+                    value,
+                    "RUNNER_CONCURRENCY above {}; clamping",
+                    MAX_CONCURRENCY
+                );
                 MAX_CONCURRENCY
             }
             Ok(n) => n,
@@ -47,6 +54,16 @@ fn parse_concurrency(raw: Option<&str>) -> usize {
 
 fn worker_concurrency() -> usize {
     parse_concurrency(env::var("RUNNER_CONCURRENCY").ok().as_deref())
+}
+
+fn release_stamp(sha: Option<&str>, version: Option<&str>) -> (String, String) {
+    fn clean(value: Option<&str>) -> String {
+        match value.map(str::trim).filter(|item| !item.is_empty()) {
+            Some(item) => item.to_string(),
+            None => "unknown".to_string(),
+        }
+    }
+    (clean(sha), clean(version))
 }
 
 fn to_worker_error(error: anyhow::Error) -> BullmqError {
@@ -127,9 +144,9 @@ async fn process_job(job: Job, api: Arc<InternalApi>) -> Result<Value, BullmqErr
         let result = match name.as_str() {
             "run-step" => {
                 let data = job.data();
-                let step_id = data["stepId"].as_str().ok_or_else(|| {
-                    BullmqError::InvalidConfig("missing stepId".into())
-                })?;
+                let step_id = data["stepId"]
+                    .as_str()
+                    .ok_or_else(|| BullmqError::InvalidConfig("missing stepId".into()))?;
                 let attempt = data["attempt"].as_u64().unwrap_or(1);
                 tracing::Span::current().record("step.id", step_id);
                 let outcome = run_step(&api, step_id, attempt)
@@ -139,9 +156,9 @@ async fn process_job(job: Job, api: Arc<InternalApi>) -> Result<Value, BullmqErr
             }
             "poll" => {
                 let data = job.data();
-                let trigger_id = data["triggerId"].as_str().ok_or_else(|| {
-                    BullmqError::InvalidConfig("missing triggerId".into())
-                })?;
+                let trigger_id = data["triggerId"]
+                    .as_str()
+                    .ok_or_else(|| BullmqError::InvalidConfig("missing triggerId".into()))?;
                 let due_at = data["dueAt"].as_str().unwrap_or("");
                 tracing::Span::current().record("trigger.id", trigger_id);
                 let outcome = run_poll(&api, trigger_id, due_at)
@@ -159,7 +176,14 @@ async fn process_job(job: Job, api: Arc<InternalApi>) -> Result<Value, BullmqErr
         metrics.jobs_total.add(
             1,
             &[
-                KeyValue::new("outcome", if result.is_ok() { "succeeded" } else { "failed" }),
+                KeyValue::new(
+                    "outcome",
+                    if result.is_ok() {
+                        "succeeded"
+                    } else {
+                        "failed"
+                    },
+                ),
                 KeyValue::new("job_name", name.clone()),
             ],
         );
@@ -175,6 +199,10 @@ async fn process_job(job: Job, api: Arc<InternalApi>) -> Result<Value, BullmqErr
 
 async fn work() -> anyhow::Result<()> {
     let _telemetry = telemetry::init()?;
+    let sha = env::var("GIT_SHA").ok();
+    let version = env::var("GIT_VERSION").ok();
+    let (commit, release) = release_stamp(sha.as_deref(), version.as_deref());
+    tracing::info!(commit, version = release, "runner release");
     let api = Arc::new(InternalApi::from_env()?);
 
     let heartbeat = tokio::spawn(async {
@@ -188,7 +216,6 @@ async fn work() -> anyhow::Result<()> {
     let mut opts = WorkerOptions::default();
     opts.connection = redis_options();
     opts.concurrency = concurrency;
-
 
     let worker = Worker::with_options(
         "workflow",
@@ -211,6 +238,22 @@ async fn work() -> anyhow::Result<()> {
 #[cfg(test)]
 mod config_tests {
     use super::*;
+
+    #[test]
+    fn release_stamp_uses_the_image_identity() {
+        assert_eq!(
+            release_stamp(Some("abc1234"), Some("v1.2.3")),
+            ("abc1234".to_string(), "v1.2.3".to_string())
+        );
+    }
+
+    #[test]
+    fn release_stamp_is_unknown_when_blank() {
+        assert_eq!(
+            release_stamp(Some("  "), None),
+            ("unknown".to_string(), "unknown".to_string())
+        );
+    }
 
     #[test]
     fn concurrency_defaults_when_unset() {

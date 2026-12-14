@@ -1,4 +1,5 @@
 import {
+  HttpException,
   BadGatewayException,
   BadRequestException,
   Body,
@@ -113,7 +114,19 @@ export class OidcController {
       res.redirect(302, target);
       return;
     }
-    const result = await this.complete(query.code, query.state);
+    let result: OidcLoginResult;
+    try {
+      result = await this.complete(query.code, query.state);
+    } catch (error) {
+      if (error instanceof HttpException) {
+        res.redirect(
+          303,
+          `${WEB_URL}/signin?error=${encodeURIComponent(error.message)}`,
+        );
+        return;
+      }
+      throw error;
+    }
     if (result.kind === 'link_required') {
       res.redirect(303, `${WEB_URL}/signin?oidcLink=${result.linkToken}`);
       return;

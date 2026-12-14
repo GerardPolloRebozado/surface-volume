@@ -1,6 +1,24 @@
 import { findAction, findApp, findTrigger } from './index';
 
+import { toAppCatalogueDto } from './apps.catalogue';
+
 describe('app catalogue', () => {
+  it('finds the AI app with declared-shape actions', () => {
+    const ai = findApp('ai');
+    expect(Object.keys(ai?.actions ?? {})).toEqual(['classify', 'extract']);
+    expect(ai?.auth.type).toBe('api_key');
+    const dto = toAppCatalogueDto(ai!);
+    expect(dto.actionInstanceOutputs).toEqual({ extract: 'fields' });
+    expect(dto.actionPreview).toEqual({ classify: true, extract: true });
+    expect(dto.actionOutputs.classify.map((field) => field.key)).toEqual([
+      'category',
+      'confidence',
+      'reason',
+      'meta',
+    ]);
+    expect(toAppCatalogueDto(findApp('gmail')!).actionPreview).toEqual({});
+  });
+
   it('finds the gmail app and its triggers', () => {
     expect(findApp('gmail')?.id).toBe('gmail');
     expect(findTrigger('gmail', 'new_starred_email')?.key).toBe(
@@ -45,6 +63,24 @@ describe('app catalogue', () => {
     expect(findAction('spotify', 'add_tracks_to_playlist')?.key).toBe(
       'add_tracks_to_playlist',
     );
+  });
+
+  it('finds the twitch app with its oauth2 scopes', () => {
+    const twitch = findApp('twitch');
+    expect(twitch?.id).toBe('twitch');
+    expect(twitch?.auth.type).toBe('oauth2');
+    expect(twitch?.auth.type === 'oauth2' && twitch.auth.scopes).toEqual([
+      'user:write:chat',
+      'channel:manage:broadcast',
+      'moderator:read:followers',
+    ]);
+  });
+
+  it('finds the twitch webhook triggers', () => {
+    expect(Object.keys(findApp('twitch')?.triggers ?? {})).toEqual([
+      'stream_online',
+      'new_follower',
+    ]);
   });
 
   it('returns undefined for unknown apps and keys', () => {

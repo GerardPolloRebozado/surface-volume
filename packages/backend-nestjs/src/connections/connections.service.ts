@@ -114,6 +114,64 @@ export class ConnectionsService {
     return this.resource(created);
   }
 
+  async grant(
+    userId: string,
+    appId: string,
+    credentials: Record<string, string>,
+    tokenExpiresAt?: Date,
+  ): Promise<ConnectionResourceDto> {
+    const app = findApp(appId);
+    if (!app || !(await this.custom.owns(userId, appId))) {
+      throw new UnprocessableEntityException(`Unknown app ${appId}`);
+    }
+    if (!app.verify) {
+      throw new UnprocessableEntityException(
+        `${app.name} cannot verify an OAuth account`,
+      );
+    }
+
+    const identity = await this.verify(app.verify, credentials);
+    const encrypted = this.crypto.encrypt(credentials);
+    const expiresAt = identity.expiresAt ?? tokenExpiresAt ?? null;
+    const existing = await this.prisma.connection.findFirst({
+      where: { userId, appId, externalAccountId: identity.externalAccountId },
+    });
+    if (existing) {
+      const updated = await this.prisma.connection.update({
+        where: { id: existing.id },
+        data: {
+          displayName: identity.displayName,
+          authType: app.auth.type,
+          credentialsEnc: new Uint8Array(encrypted.credentialsEnc),
+          keyVersion: encrypted.keyVersion,
+          scopes: identity.scopes ?? [],
+          expiresAt,
+          status: 'active',
+          lastError: null,
+          lastRefreshedAt: new Date(),
+        },
+      });
+      return this.resource(updated);
+    }
+
+    const created = await this.prisma.connection.create({
+      data: {
+        userId,
+        appId,
+        displayName: identity.displayName,
+        externalAccountId: identity.externalAccountId,
+        authType: app.auth.type,
+        credentialsEnc: new Uint8Array(encrypted.credentialsEnc),
+        keyVersion: encrypted.keyVersion,
+        scopes: identity.scopes ?? [],
+        expiresAt,
+        status: 'active',
+        lastRefreshedAt: new Date(),
+      },
+    });
+    return this.resource(created);
+  }
+
   async test(userId: string, id: string): Promise<ConnectionTestDto> {
     const row = await this.own(userId, id);
     const app = findApp(row.appId);
@@ -297,6 +355,7 @@ export class ConnectionsService {
     displayName: string;
     status: string;
     lastError: string | null;
+    disabledByAdminAt?: Date | null;
   }): ConnectionResourceDto {
     return {
       id: row.id,
@@ -304,7 +363,9 @@ export class ConnectionsService {
       appName: findApp(row.appId)?.name ?? row.appId,
       account: row.displayName,
       status: row.status,
-      lastError: row.lastError,
+      lastError: row.disabledByAdminAt
+        ? 'Disabled by an administrator'
+        : row.lastError,
     };
   }
 }

@@ -2,12 +2,15 @@ import type { AppCredential } from './credential.types';
 import type { AuthContext } from './context.types';
 import type { InputField } from './fields.types';
 
+export type OAuthProviderId = 'google' | 'spotify' | 'twitch' | 'notion';
+
 export type AuthDefinition =
   | { type: 'none' }
   | { type: 'api_key'; fields: InputField[] }
   | { type: 'basic' }
   | {
       type: 'oauth2';
+      provider: OAuthProviderId;
       authorizeUrl: string;
       tokenUrl: string;
       scopes: string[];

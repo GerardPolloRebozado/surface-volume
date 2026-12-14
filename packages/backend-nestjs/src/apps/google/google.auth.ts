@@ -18,6 +18,7 @@ export function googleOAuth(
 ): AuthDefinition {
   return {
     type: 'oauth2',
+    provider: 'google',
     authorizeUrl: AUTHORIZE_URL,
     tokenUrl: TOKEN_URL,
     scopes,

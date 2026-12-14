@@ -4,9 +4,16 @@ import { QueueModule } from '../queue/queue.module';
 import { UsersModule } from '../users/users.module';
 import { WorkflowsModule } from '../workflow/workflows.module';
 import { TriggersService } from './triggers.service';
+import { AccessPolicyModule } from '../admin/access-policy.module';
 
 @Module({
-  imports: [WorkflowsModule, UsersModule, QueueModule, ConnectionsModule],
+  imports: [
+    WorkflowsModule,
+    UsersModule,
+    QueueModule,
+    ConnectionsModule,
+    AccessPolicyModule,
+  ],
   providers: [TriggersService],
   exports: [TriggersService],
 })

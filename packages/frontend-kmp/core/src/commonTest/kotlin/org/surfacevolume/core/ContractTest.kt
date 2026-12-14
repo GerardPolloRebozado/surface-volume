@@ -10,7 +10,7 @@ class ContractTest {
         assertEquals(5, DemoData.workflows.size)
         assertEquals(5, DemoData.runs.size)
         assertEquals(8, DemoData.connections.size)
-        assertEquals(10, DemoData.catalogue.size)
+        assertEquals(11, DemoData.catalogue.size)
         assertEquals("Luke Skywalker", DemoData.account.name)
         assertEquals(128, DemoData.stats.weekRuns)
     }

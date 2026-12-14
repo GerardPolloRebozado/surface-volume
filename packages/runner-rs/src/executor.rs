@@ -64,7 +64,9 @@ fn pick(value: &Value, parts: &[&str]) -> Option<Value> {
 }
 
 pub fn get_path(value: &Value, path: &str) -> Option<Value> {
-    let trimmed = path.strip_prefix("$.").unwrap_or(path.strip_prefix('$').unwrap_or(path));
+    let trimmed = path
+        .strip_prefix("$.")
+        .unwrap_or(path.strip_prefix('$').unwrap_or(path));
     let parts: Vec<&str> = trimmed.split('.').filter(|part| !part.is_empty()).collect();
     pick(value, &parts)
 }
@@ -87,7 +89,10 @@ fn iso8601_utc_ms(text: &str) -> Option<i64> {
     let minute: i64 = text.get(14..16)?.parse().ok()?;
     let second: i64 = text.get(17..19)?.parse().ok()?;
     let millis: i64 = if text.as_bytes().get(19) == Some(&b'.') {
-        let end = text[20..].find(|c: char| !c.is_ascii_digit()).map(|i| 20 + i).unwrap_or(text.len());
+        let end = text[20..]
+            .find(|c: char| !c.is_ascii_digit())
+            .map(|i| 20 + i)
+            .unwrap_or(text.len());
         let raw = &text[20..end];
         let padded = format!("{:0<3}", raw);
         padded.get(0..3)?.parse().ok()?
@@ -120,9 +125,12 @@ fn resolve_string(text: &str, values: &Value) -> String {
 fn resolve_value(value: &Value, values: &Value) -> Value {
     match value {
         Value::String(text) => Value::String(resolve_string(text, values)),
-        Value::Array(items) => {
-            Value::Array(items.iter().map(|item| resolve_value(item, values)).collect())
-        }
+        Value::Array(items) => Value::Array(
+            items
+                .iter()
+                .map(|item| resolve_value(item, values))
+                .collect(),
+        ),
         Value::Object(map) => {
             let mut out = map.clone();
             for (_, nested) in out.iter_mut() {
@@ -223,7 +231,11 @@ async fn execute_one_inner(
                 .ok()?
                 .as_millis() as i64;
             let remaining = reset.checked_sub(now)?;
-            if remaining <= 0 { None } else { Some(remaining as u64) }
+            if remaining <= 0 {
+                None
+            } else {
+                Some(remaining as u64)
+            }
         });
     let bytes = match response.bytes().await {
         Ok(bytes) => bytes,
@@ -252,7 +264,11 @@ async fn execute_one_inner(
             Some(CallError {
                 kind,
                 message: format!("{} returned {}", call.id, status),
-                retry_after_ms: if kind == "rate_limited" { retry_after_ms } else { None },
+                retry_after_ms: if kind == "rate_limited" {
+                    retry_after_ms
+                } else {
+                    None
+                },
             }),
         ));
     }
@@ -264,7 +280,11 @@ pub async fn execute_plan(http: &Client, plan: ActionPlan) -> Result<(Value, Opt
     let mut values = json!({});
 
     for call in plan.calls {
-        let items: Vec<Option<Value>> = match call.for_each.as_deref().and_then(|path| get_path(&values, path)) {
+        let items: Vec<Option<Value>> = match call
+            .for_each
+            .as_deref()
+            .and_then(|path| get_path(&values, path))
+        {
             Some(Value::Array(array)) => array.into_iter().map(Some).collect(),
             Some(other) => vec![Some(other)],
             None => vec![None],
@@ -422,7 +442,11 @@ async fn check_egress(url: &str, retryable: bool) -> Option<CallError> {
 }
 
 fn fatal_transport(message: String) -> CallError {
-    CallError { kind: "fatal", message, retry_after_ms: None }
+    CallError {
+        kind: "fatal",
+        message,
+        retry_after_ms: None,
+    }
 }
 
 fn max_response_bytes() -> usize {
@@ -456,10 +480,14 @@ fn rate_limited_body(body: &Value) -> bool {
         return false;
     };
     errors.iter().any(|error| {
-        error.get("reason").and_then(Value::as_str).map(|reason| {
-            let reason = reason.to_ascii_lowercase();
-            reason.contains("ratelimit") || reason.contains("quota")
-        }).unwrap_or(false)
+        error
+            .get("reason")
+            .and_then(Value::as_str)
+            .map(|reason| {
+                let reason = reason.to_ascii_lowercase();
+                reason.contains("ratelimit") || reason.contains("quota")
+            })
+            .unwrap_or(false)
     })
 }
 
@@ -477,7 +505,10 @@ mod tests {
     #[test]
     fn parses_mastodon_reset_header() {
         assert_eq!(iso8601_utc_ms("2026-11-24T10:00:00Z"), Some(1795514400000));
-        assert_eq!(iso8601_utc_ms("2026-11-24T10:00:00.500Z"), Some(1795514400500));
+        assert_eq!(
+            iso8601_utc_ms("2026-11-24T10:00:00.500Z"),
+            Some(1795514400500)
+        );
         assert_eq!(iso8601_utc_ms("not-a-date"), None);
     }
 
@@ -526,10 +557,22 @@ mod tests {
         let denied = json!({
             "error": { "errors": [{ "reason": "insufficientPermissions" }] }
         });
-        assert_eq!(error_kind(StatusCode::UNAUTHORIZED, &json!({}), true), "auth_expired");
-        assert_eq!(error_kind(StatusCode::FORBIDDEN, &rate_limit, true), "rate_limited");
+        assert_eq!(
+            error_kind(StatusCode::UNAUTHORIZED, &json!({}), true),
+            "auth_expired"
+        );
+        assert_eq!(
+            error_kind(StatusCode::FORBIDDEN, &rate_limit, true),
+            "rate_limited"
+        );
         assert_eq!(error_kind(StatusCode::FORBIDDEN, &denied, true), "fatal");
-        assert_eq!(error_kind(StatusCode::INTERNAL_SERVER_ERROR, &json!({}), false), "fatal");
-        assert_eq!(error_kind(StatusCode::INTERNAL_SERVER_ERROR, &json!({}), true), "retryable");
+        assert_eq!(
+            error_kind(StatusCode::INTERNAL_SERVER_ERROR, &json!({}), false),
+            "fatal"
+        );
+        assert_eq!(
+            error_kind(StatusCode::INTERNAL_SERVER_ERROR, &json!({}), true),
+            "retryable"
+        );
     }
 }

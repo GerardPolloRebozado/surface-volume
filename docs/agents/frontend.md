@@ -87,9 +87,14 @@ For any user-visible change, answer both columns:
 | Edit graph | Builder: actions, filters, branches, loops, links | Builder: linear action chain; filter/branch/loop editing is not implemented |
 | See run history and error detail | `/runs`, `/runs/:id` | Runs |
 | Empty and error states | Every list | Every list |
+| Languages (en, fr) and picker | `src/i18n/`, landing/sign-in/register/Settings | `i18n/`, sign-in/register/Settings |
 
 If one side cannot do something, the PR says so and links the follow-up issue. Do
 not silently ship a web-only capability.
+
+A new user-facing string is added in English **and** French on both clients
+(`packages/web/src/i18n/en.ts` + `fr.ts`, mobile `S` + `EnStrings` + `FrStrings`).
+See [`../i18n.md`](../i18n.md).
 
 Current mobile gap: `BuilderScreen.kt` selects a service/action/connection and
 edits one hardcoded status field. It does not render `actionFields` or

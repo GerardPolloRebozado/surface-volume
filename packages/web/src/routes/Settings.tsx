@@ -2,18 +2,33 @@ import { useEffect, useState } from 'react'
 
 import { Topbar } from '@/components/Topbar'
 import { Icon } from '@/components/Icon'
+import { I18nProvider } from '@/components/I18nProvider'
+import { LanguageSelect } from '@/components/LanguageSelect'
 import { ListRow } from '@/components/ListRow'
 import { Page } from '@/components/Page'
 import { Pill } from '@/components/Pill'
+import { useI18n, type Locale } from '@/i18n'
+import { downloadGdprExport, eraseAccount } from '@/lib/gdpr'
 import { loadOidcIdentities, removeOidcIdentity, type OidcIdentity } from '@/lib/oidc'
 import { initials, type AuthUser } from '@/lib/session'
 import { readTheme, writeTheme, type ThemeMode } from '@/lib/theme'
 
-export function SettingsRoute({ user }: { user: AuthUser }) {
+export function SettingsRoute({ locale, user }: { locale: Locale; user: AuthUser }) {
+  return (
+    <I18nProvider locale={locale}>
+      <Settings user={user} />
+    </I18nProvider>
+  )
+}
+
+function Settings({ user }: { user: AuthUser }) {
+  const { locale, t } = useI18n()
   const [mode, setMode] = useState<ThemeMode>(readTheme)
   const [identities, setIdentities] = useState<OidcIdentity[]>([])
   const [identitiesError, setIdentitiesError] = useState<string | null>(null)
   const [unlinking, setUnlinking] = useState<string | null>(null)
+  const [dataBusy, setDataBusy] = useState(false)
+  const [dataError, setDataError] = useState<string | null>(null)
 
   useEffect(() => {
     writeTheme(mode)
@@ -30,14 +45,14 @@ export function SettingsRoute({ user }: { user: AuthUser }) {
           setIdentitiesError(
             error instanceof Error
               ? error.message
-              : 'Could not load linked identities',
+              : t('settings.identitiesLoadFailed'),
           )
         }
       })
     return () => {
       active = false
     }
-  }, [])
+  }, [t])
 
   async function unlink(provider: string) {
     setUnlinking(provider)
@@ -49,16 +64,41 @@ export function SettingsRoute({ user }: { user: AuthUser }) {
       )
     } catch (error) {
       setIdentitiesError(
-        error instanceof Error ? error.message : 'Could not unlink the identity',
+        error instanceof Error ? error.message : t('settings.unlinkFailed'),
       )
     } finally {
       setUnlinking(null)
     }
   }
 
+  async function exportData() {
+    setDataBusy(true)
+    setDataError(null)
+    try {
+      await downloadGdprExport()
+    } catch (error) {
+      setDataError(error instanceof Error ? error.message : t('settings.exportFailed'))
+    } finally {
+      setDataBusy(false)
+    }
+  }
+
+  async function erase() {
+    if (!window.confirm(t('settings.eraseConfirm'))) return
+    setDataBusy(true)
+    setDataError(null)
+    try {
+      await eraseAccount()
+      window.location.href = '/'
+    } catch (error) {
+      setDataError(error instanceof Error ? error.message : t('settings.eraseFailed'))
+      setDataBusy(false)
+    }
+  }
+
   return (
     <div className="flex h-full flex-col">
-      <Topbar title="Settings" subtitle="Workspace and account" />
+      <Topbar title={t('nav.settings')} subtitle={t('settings.subtitle')} />
 
       <div className="scroll flex-1 overflow-auto">
         <Page maxWidth={720}>
@@ -81,8 +121,8 @@ export function SettingsRoute({ user }: { user: AuthUser }) {
               leading={<Icon name="sliders" size={16} className="text-mute" />}
               content={
                 <>
-                  <div className="text-[13px] font-medium">Dark mode</div>
-                  <div className="text-[11.5px] text-mute">Follows your system setting until you toggle it here.</div>
+                  <div className="text-[13px] font-medium">{t('settings.darkMode')}</div>
+                  <div className="text-[11.5px] text-mute">{t('settings.darkModeHint')}</div>
                 </>
               }
               trailing={
@@ -90,6 +130,7 @@ export function SettingsRoute({ user }: { user: AuthUser }) {
                   type="button"
                   role="switch"
                   aria-checked={mode === 'dark'}
+                  aria-label={t('settings.darkMode')}
                   className="sw"
                   onClick={() => setMode(mode === 'dark' ? 'light' : 'dark')}
                 />
@@ -97,20 +138,31 @@ export function SettingsRoute({ user }: { user: AuthUser }) {
             />
             <div className="h-px bg-line" />
             <ListRow
+              leading={<Icon name="globe" size={16} className="text-mute" />}
+              content={
+                <>
+                  <div className="text-[13px] font-medium">{t('language.label')}</div>
+                  <div className="text-[11.5px] text-mute">{t('language.description')}</div>
+                </>
+              }
+              trailing={<LanguageSelect locale={locale} />}
+            />
+            <div className="h-px bg-line" />
+            <ListRow
               leading={<Icon name="shield" size={16} className="text-mute" />}
               content={
                 <>
-                  <div className="text-[13px] font-medium">Sessions</div>
-                  <div className="text-[11.5px] text-mute">Account settings are managed by the API.</div>
+                  <div className="text-[13px] font-medium">{t('settings.sessions')}</div>
+                  <div className="text-[11.5px] text-mute">{t('settings.sessionsHint')}</div>
                 </>
               }
             />
           </div>
 
           <div className="card p-4">
-            <div className="text-[13px] font-semibold">Linked identities</div>
+            <div className="text-[13px] font-semibold">{t('settings.identities')}</div>
             <div className="mt-0.5 text-[11.5px] text-mute">
-              External accounts you can use to sign in.
+              {t('settings.identitiesHint')}
             </div>
             {identitiesError ? (
               <div role="alert" className="mt-3 text-[12px] text-bad">
@@ -119,7 +171,7 @@ export function SettingsRoute({ user }: { user: AuthUser }) {
             ) : null}
             {!identitiesError && identities.length === 0 ? (
               <div className="mt-3 text-[12px] text-mute">
-                No external identity is linked to this account.
+                {t('settings.identitiesEmpty')}
               </div>
             ) : null}
             {identities.length > 0 ? (
@@ -143,7 +195,7 @@ export function SettingsRoute({ user }: { user: AuthUser }) {
                       disabled={unlinking === identity.provider}
                       onClick={() => void unlink(identity.provider)}
                     >
-                      {unlinking === identity.provider ? 'Unlinking…' : 'Unlink'}
+                      {unlinking === identity.provider ? t('settings.unlinking') : t('settings.unlink')}
                     </button>
                   </div>
                 ))}
@@ -152,9 +204,35 @@ export function SettingsRoute({ user }: { user: AuthUser }) {
           </div>
 
           <div className="card p-4">
-            <div className="text-[13px] font-semibold">Sign out</div>
-            <div className="mt-0.5 text-[11.5px] text-mute">You can sign back in with your account.</div>
-            <a href="/api/auth/signout" className="btn btn-danger mt-3 inline-block">Sign out</a>
+            <div className="text-[13px] font-semibold">{t('settings.dataTitle')}</div>
+            <div className="mt-0.5 text-[11.5px] text-mute">{t('settings.dataHint')}</div>
+            {dataError ? (
+              <div role="alert" className="mt-3 text-[12px] text-bad">{dataError}</div>
+            ) : null}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={dataBusy}
+                onClick={() => void exportData()}
+              >
+                {dataBusy ? t('settings.exporting') : t('settings.exportData')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                disabled={dataBusy}
+                onClick={() => void erase()}
+              >
+                {t('settings.eraseData')}
+              </button>
+            </div>
+          </div>
+
+          <div className="card p-4">
+            <div className="text-[13px] font-semibold">{t('nav.signOut')}</div>
+            <div className="mt-0.5 text-[11.5px] text-mute">{t('settings.signOutHint')}</div>
+            <a href="/api/auth/signout" className="btn btn-danger mt-3 inline-block">{t('nav.signOut')}</a>
           </div>
         </Page>
       </div>

@@ -4,6 +4,7 @@ export interface AppCredential {
   userId: string;
   appId: string;
   displayName: string;
+  externalAccountId?: string;
   credentials: Record<string, unknown>;
   status: 'active' | 'expired' | 'revoked' | 'error';
 }

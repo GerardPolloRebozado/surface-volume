@@ -15,6 +15,8 @@ interface BackendMetrics {
   queueActive: Gauge;
   queueDelayed: Gauge;
   queueEnqueued: Counter;
+  aiRequests: Counter;
+  aiTokens: Counter;
 }
 
 export const backendMetrics: BackendMetrics = {
@@ -39,5 +41,11 @@ export const backendMetrics: BackendMetrics = {
   }),
   queueEnqueued: meter.createCounter('queue.jobs.enqueued', {
     description: 'Jobs added to the workflow queue',
+  }),
+  aiRequests: meter.createCounter('ai.requests', {
+    description: 'AI node executions by provider and outcome',
+  }),
+  aiTokens: meter.createCounter('ai.tokens', {
+    description: 'Tokens reported by the AI provider',
   }),
 };

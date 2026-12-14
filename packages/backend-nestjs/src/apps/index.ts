@@ -3,6 +3,7 @@ import type {
   AppDefinition,
   TriggerDefinition,
 } from '../workflow';
+import { aiApp } from './ai/ai.app';
 import { calendarApp } from './calendar/calendar.app';
 import { discordApp } from './discord/discord.app';
 import { driveApp } from './drive/drive.app';
@@ -10,10 +11,13 @@ import { gmailApp } from './gmail/gmail.app';
 import { httpApp } from './http/http.app';
 import { mastodonApp } from './mastodon/mastodon.app';
 import { notionApp } from './notion/notion.app';
+import { slackApp } from './slack/slack.app';
 import { spotifyApp } from './spotify/spotify.app';
+import { twitchApp } from './twitch/twitch.app';
 import { timerApp } from './timer/timer.app';
 
 export const apps: AppDefinition[] = [
+  aiApp,
   calendarApp,
   discordApp,
   driveApp,
@@ -22,6 +26,8 @@ export const apps: AppDefinition[] = [
   mastodonApp,
   spotifyApp,
   notionApp,
+  slackApp,
+  twitchApp,
   timerApp,
 ];
 

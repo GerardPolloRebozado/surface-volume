@@ -1,11 +1,14 @@
 ---
+import { translator } from '../i18n'
 import Base from '../layouts/Base.astro'
 import { BACKEND_URL } from '../lib/api-client'
 import { fetchOidcProviders } from '../lib/oidc'
 import { RegisterRoute } from '../routes/Register'
 
 const providers = await fetchOidcProviders(BACKEND_URL).catch(() => [])
+const locale = Astro.locals.locale
+const t = translator(locale)
 ---
-<Base title="Create account · area">
-  <RegisterRoute client:load providers={providers} />
+<Base title={t('page.title', { page: t('nav.register') })}>
+  <RegisterRoute client:load locale={locale} providers={providers} />
 </Base>

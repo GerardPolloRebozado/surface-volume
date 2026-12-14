@@ -10,6 +10,7 @@ export function toAppCredential(
     userId: connection.userId,
     appId: connection.appId,
     displayName: connection.displayName,
+    externalAccountId: connection.externalAccountId,
     status: connection.status,
     credentials,
   };

@@ -1,5 +1,7 @@
 import {
+  BadGatewayException,
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -24,6 +26,12 @@ import {
 } from './triggers.types';
 import type { Link, WorkflowNode } from './workflow.types';
 import { RunsService } from './runs.service';
+import { ActionError } from './actions.types';
+import {
+  subscriptionFailure,
+  WebhookSubscriptionsService,
+} from './webhook-subscriptions.service';
+import { AccessPolicy } from '../admin/access-policy';
 
 interface WorkflowRow {
   id: string;
@@ -60,11 +68,13 @@ const EMPTY_DEFINITION: DefinitionView = {
 @Injectable()
 export class WorkflowCrudService {
   constructor(
+    private readonly access: AccessPolicy,
     private readonly prisma: PrismaService,
     private readonly crypto: ConnectionCryptoService,
     private readonly queue: WorkflowQueue,
     private readonly runs: RunsService,
     private readonly custom: CustomConnectorService,
+    private readonly subscriptions: WebhookSubscriptionsService,
   ) {}
 
   async list(userId: string) {
@@ -202,6 +212,13 @@ export class WorkflowCrudService {
     if (!triggerDefinition) {
       throw new BadRequestException('The workflow trigger is not installed');
     }
+    const block = await this.access.block({
+      userId,
+      appId: definition.trigger.appId,
+    });
+    if (block) {
+      throw new ConflictException(block.message);
+    }
     const owner = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
       select: { timezone: true },
@@ -216,6 +233,13 @@ export class WorkflowCrudService {
     const existing = await this.prisma.workflowTrigger.findUnique({
       where: { workflowId: id },
     });
+    const managedEndpoint =
+      triggerDefinition.type === 'webhook' &&
+      this.subscriptions.managesEndpoint(
+        definition.trigger.appId,
+        definition.trigger.triggerKey,
+      );
+    if (existing) await this.subscriptions.unsubscribe(existing);
     const secret =
       triggerDefinition.type === 'webhook'
         ? randomBytes(32).toString('hex')
@@ -233,9 +257,11 @@ export class WorkflowCrudService {
       timezone: schedule?.timezone ?? null,
       nextRunAt: due,
       enabled: true,
-      webhookToken:
-        existing?.webhookToken ??
-        (secret ? randomBytes(24).toString('hex') : null),
+      webhookToken: managedEndpoint
+        ? randomBytes(24).toString('hex')
+        : (existing?.webhookToken ??
+          (secret ? randomBytes(24).toString('hex') : null)),
+      externalSubscriptionId: null,
       webhookSecretEnc: encrypted
         ? new Uint8Array(encrypted.credentialsEnc)
         : existing?.webhookSecretEnc,
@@ -252,6 +278,22 @@ export class WorkflowCrudService {
       : await this.prisma.workflowTrigger.create({
           data: { workflowId: id, ...data },
         });
+
+    if (managedEndpoint && secret) {
+      try {
+        await this.subscriptions.subscribe(trigger, secret);
+      } catch (error) {
+        const reason = subscriptionFailure(error);
+        await this.prisma.workflowTrigger.update({
+          where: { id: trigger.id },
+          data: { enabled: false, lastError: reason },
+        });
+        const message = `Could not subscribe the ${definition.trigger.appId} trigger: ${reason}`;
+        throw error instanceof ActionError && error.kind === 'fatal'
+          ? new BadRequestException(message)
+          : new BadGatewayException(message);
+      }
+    }
 
     await this.prisma.workflow.update({
       where: { id },
@@ -271,6 +313,10 @@ export class WorkflowCrudService {
 
   async disable(userId: string, id: string) {
     const workflow = await this.own(userId, id);
+    const trigger = await this.prisma.workflowTrigger.findUnique({
+      where: { workflowId: id },
+    });
+    if (trigger) await this.subscriptions.unsubscribe(trigger);
     await this.prisma.$transaction(async (tx) => {
       await tx.workflowTrigger.updateMany({
         where: { workflowId: id },
@@ -326,6 +372,10 @@ export class WorkflowCrudService {
 
   async remove(userId: string, id: string): Promise<void> {
     const workflow = await this.own(userId, id);
+    const trigger = await this.prisma.workflowTrigger.findUnique({
+      where: { workflowId: workflow.id },
+    });
+    if (trigger) await this.subscriptions.unsubscribe(trigger);
     await this.prisma.workflow.delete({ where: { id: workflow.id } });
   }
 

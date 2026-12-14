@@ -29,6 +29,8 @@ import org.surfacevolume.surface.components.PillTone
 import org.surfacevolume.surface.components.Segmented
 import org.surfacevolume.surface.components.ServiceIcon
 import org.surfacevolume.surface.components.TopRule
+import org.surfacevolume.surface.i18n.S
+import org.surfacevolume.surface.i18n.t
 
 @Composable
 internal fun RunsPage(runs: List<Run>) {
@@ -38,14 +40,14 @@ internal fun RunsPage(runs: List<Run>) {
         RunsSummary(runs)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                text = "Recent runs",
+                text = t(S.RunsRecent),
                 color = LocalAppColors.current.ink,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
             )
             Segmented(
-                options = listOf(false to "All", true to "Failed"),
+                options = listOf(false to t(S.RunsFilterAll), true to t(S.RunsFilterFailed)),
                 selected = onlyFailed,
                 onSelect = { onlyFailed = it },
             )
@@ -58,13 +60,13 @@ internal fun RunsPage(runs: List<Run>) {
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        text = "No failed runs",
+                        text = if (onlyFailed) t(S.RunsNoFailed) else t(S.RunsEmpty),
                         color = LocalAppColors.current.ink,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "Every run in the last seven days succeeded.",
+                        text = if (onlyFailed) t(S.RunsNoFailedHint) else t(S.RunsEmptyHint),
                         color = LocalAppColors.current.mute,
                         fontSize = 12.sp,
                     )
@@ -89,7 +91,7 @@ internal fun RunsPage(runs: List<Run>) {
                         },
                         trailing = {
                             Pill(
-                                text = if (run.ok) "Succeeded" else "Failed",
+                                text = if (run.ok) t(S.StatusSucceeded) else t(S.StatusFailed),
                                 tone = if (run.ok) PillTone.Ok else PillTone.Bad,
                                 icon = if (run.ok) AppIcon.Check else AppIcon.X,
                             )
@@ -110,10 +112,10 @@ private fun RunsSummary(runs: List<Run>) {
     Card(contentPadding = 18.dp, contentSpacing = 0.dp) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val stats = listOf(
-                Triple("${runs.size}", "runs", colors.ink),
-                Triple(rate, "success rate", colors.ink),
-                Triple("$failed", "failed", colors.bad),
-                Triple("—", "average run", colors.ink),
+                Triple("${runs.size}", t(S.RunsCount), colors.ink),
+                Triple(rate, t(S.RunsSuccessRate), colors.ink),
+                Triple("$failed", t(S.RunsFailed), colors.bad),
+                Triple("—", t(S.RunsAverage), colors.ink),
             )
             if (maxWidth >= 520.dp) {
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {

@@ -15,3 +15,10 @@
 docs
 deploy
 scripts
+packages/frontend-kmp/.gradle
+packages/frontend-kmp/.kotlin
+packages/frontend-kmp/**/build
+packages/frontend-kmp/**/bin
+packages/frontend-kmp/local.properties
+packages/frontend-kmp/kotlin-js-store
+packages/frontend-kmp/iosApp

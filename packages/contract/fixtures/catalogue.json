@@ -93,5 +93,21 @@
     "actions": {
       "post_message": "Post a message"
     }
+  },
+  {
+    "id": "ai",
+    "name": "AI",
+    "triggers": {},
+    "actions": {
+      "classify": "Classify text",
+      "extract": "Extract fields"
+    },
+    "actionInstanceOutputs": {
+      "extract": "fields"
+    },
+    "actionPreview": {
+      "classify": true,
+      "extract": true
+    }
   }
 ]

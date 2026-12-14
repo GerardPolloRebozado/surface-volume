@@ -1,5 +1,7 @@
 # Surface Volume — Monorepo
 
+[![MAGIC ACTION](https://github.com/GerardPolloRebozado/surface-volume/actions/workflows/magic_action.yml/badge.svg?branch=main)](https://github.com/GerardPolloRebozado/surface-volume/actions/workflows/magic_action.yml?query=branch%3Amain)
+
 Automation platform: NestJS backend + Kotlin Multiplatform frontend, with a generated Kotlin API client from the NestJS OpenAPI spec.
 
 ```
@@ -34,6 +36,7 @@ surface-volume-monorepo/
 | Database | PostgreSQL (JSONB for workflow configs) | `docs/adr/0003-postgresql-database.md` |
 | Contingency | MongoDB — deferred with explicit triggers | `docs/adr/0004-mongodb-workflow-json-future.md` |
 | Hosting | Google Cloud | `docs/adr/0016-google-cloud.md` |
+| Local runtime | Docker Compose (three projects) | `docs/adr/0018-compose-deployment.md` (supersedes `docs/adr/0005-azure-terraform.md`) |
 
 **Stack decision:** `decision/RECOMMENDATION.md`
 
@@ -190,8 +193,86 @@ cd packages/frontend-kmp
 ./gradlew :androidApp:installDebug
 ```
 
+The server address is set inside the app, not only at build time: on the sign-in
+screen tap **Change** next to "Server: …" (or **Settings → Server address** once
+signed in). It is saved on the device and survives restarts. Use
+`http://10.0.2.2:8080` from the Android emulator, or `http://<LAN IP of the
+machine running the API>:8080` from a phone on the same network. The build-time
+`SURFACE_VOLUME_API_BASE_URL` only sets the default.
+
 Both UIs read the same API shape from `packages/contract` (types derived from the
 backend's graph) and the same demo JSON from `packages/contract/fixtures`.
+
+---
+
+## Android app (APK)
+
+The app stack builds an installable debug APK in a one-shot `mobile` container and
+the web serves it. Run from the repo root after the setup in §1:
+
+```bash
+# Whole stack, including the APK build
+docker compose -f deploy/app/docker-compose.yml up -d --build
+
+# APK only (rebuild after changing the app)
+docker compose -f deploy/app/docker-compose.yml run --rm --build mobile
+
+# Without Docker (JDK 17 + Android SDK)
+cd packages/frontend-kmp && ./gradlew :androidApp:assembleDebug
+```
+
+| What | Where |
+|---|---|
+| API | http://localhost:8080 (health: http://localhost:8080/health) |
+| Web | http://localhost:4321 |
+| APK download | http://localhost:4321/client.apk (also linked from http://localhost:4321/android) |
+| APK on the host (Compose) | `dist/android/client.apk` |
+| APK on the host (Gradle) | `packages/frontend-kmp/androidApp/build/outputs/apk/debug/androidApp-debug.apk` |
+
+The `mobile` image is built for `linux/amd64` because the Android build tools
+(`aapt2`) ship for x86_64 Linux only; on Apple Silicon Docker runs it under
+emulation. The container copies the APK and exits, so `docker compose ps` shows it as
+exited (code 0). Until the APK exists, `/client.apk` returns `404`.
+
+Measured on an Apple Silicon Mac (Docker with 8 CPUs, 3.8 GiB RAM): about 4.5 minutes
+with a warm Gradle cache. The first build also downloads Gradle, the dependencies and
+the Android SDK packages, so expect roughly twice that. The Gradle cache is a BuildKit
+cache mount, so later builds reuse it. The image caps Gradle at 2.5 GiB and two
+workers (`GRADLE_JVMARGS`, `GRADLE_MAX_WORKERS` build args), so Docker needs about
+4 GB of memory. With less, the build stops with `cannot allocate memory`.
+
+Install and point the app at your server:
+
+```bash
+adb install -r dist/android/client.apk
+```
+
+On Android 17 and later the app asks at startup to connect to nearby devices
+(`ACCESS_LOCAL_NETWORK`). Allow it: without it Android blocks connections to
+addresses on the device's own network, including `10.0.2.2` on the emulator and your
+computer's LAN address on a phone. If you denied it, enable it in the app's
+Android settings (Permissions → Nearby devices).
+
+On first launch, tap **Change** next to "Server: …" on the sign-in screen (later:
+**Settings → Server address**). The address is saved on the device.
+
+Each machine signs debug builds with its own key, so an APK built by Compose cannot
+replace one built by Gradle on your machine (or the other way round). Uninstall
+first: `adb uninstall org.surfacevolume.surface`.
+
+| Device | Server address |
+|---|---|
+| Android emulator | `http://10.0.2.2:8080` (the default baked into the APK) |
+| Phone on the same network | `http://<LAN IP of the machine running Compose>:8080` |
+
+To bake a different default address into the APK, set it for the build command
+(users can still change it in the app). The root `.env` is not read for build
+arguments when the compose file lives in `deploy/app/`:
+
+```bash
+SURFACE_VOLUME_API_BASE_URL=http://192.168.1.10:8080 \
+  docker compose -f deploy/app/docker-compose.yml run --rm --build mobile
+```
 
 ---
 
@@ -246,7 +327,7 @@ the email already belongs to a local account, the callback returns a short-lived
 before the link is created. A new verified email creates a passwordless account.
 `GET/DELETE /auth/oidc/identities` list and unlink identities; the last identity
 cannot be unlinked without a password. See
-[ADR 0015](docs/adr/0015-oidc-login.md) for the threat model, alternatives and
+[ADR 0017](docs/adr/0017-oidc-login.md) for the threat model, alternatives and
 limits.
 
 ---
@@ -425,14 +506,15 @@ decrypted.
 
 ## Release images
 
-**MAGIC ACTION** generates the API clients, then builds `backend`, `web`, and `runner`. A pull request only builds. A push to `dev` or `main`, a GitHub Release, or **Run workflow** publishes to GitHub Container Registry. The web image uses the client from the OpenAPI job in the same workflow.
+**MAGIC ACTION** generates the API clients, then builds `backend`, `web`, and `runner`. A pull request only builds. A push to `dev` or `main`, or **Run workflow**, publishes to GitHub Container Registry. `dev` is the pre-production channel. `main` is production. There is no version-number tag.
 
 | Event | Docker tags | Git tag |
 |---|---|---|
 | Push to `dev` | `dev`, short SHA | `dev` (moved) |
-| Push to `main` | `production`, `latest`, short SHA | `production` (moved) |
-| GitHub Release | release tag, `production`, `latest`, short SHA | the release tag |
-| Manual run | the version you type (optional), short SHA | none |
+| Push to `main` | `production`, `latest`, short SHA | `production` (moved), plus a GitHub Release named `production` (changelog and debug APK) |
+| Manual run | the extra tag you type (optional), short SHA | none |
+
+`GET /health` and the web `GET /api/health` return `commit` (short SHA) and `version` from the image. The runner logs the same pair.
 
 Images:
 
@@ -445,7 +527,7 @@ ghcr.io/gerardpollorebozado/surface-volume/runner
 ```bash
 docker network create surface-net
 docker compose -f deploy/datastores/docker-compose.yml up -d
-GHCR_TAG=v0.0.1-test docker compose \
+GHCR_TAG=dev docker compose \
   -f deploy/app/docker-compose.yml \
   -f deploy/app/docker-compose.ghcr.yml \
   up -d --no-build
@@ -454,6 +536,33 @@ GHCR_TAG=v0.0.1-test docker compose \
 Open http://localhost:4321 (web) and http://localhost:8080/health (API). Images are currently linux/amd64; Docker Desktop on Apple Silicon runs them through emulation.
 
 Private packages need `docker login ghcr.io` with a GitHub token that can read packages. No GCP secret is required to publish.
+
+### Hosted stack (on only while `DEPLOY=true`)
+
+`deploy/gcp/` is Terraform for Cloud Run, Cloud SQL, Memorystore, and a VPC connector in `europe-west1`. It pulls GHCR tags. It does not build images.
+
+One-time, outside the destroy switch: a service account key in GitHub secret `GCP_SA_KEY`, and GitHub secrets `JWT_SECRET`, `INTERNAL_SERVICE_TOKEN`, `CONNECTION_KEY`. The workflow creates the state bucket `gs://light-scarab-516215-q1-tfstate` and does not delete it.
+
+Set the Actions variable `DEPLOY` to `true` or `false`, then:
+
+```bash
+gh workflow run deploy.yml --repo GerardPolloRebozado/surface-volume -f image_tag=production
+gh workflow run deploy.yml --repo GerardPolloRebozado/surface-volume
+```
+
+`false` destroys the paid resources. A failed health check after `true` sends Cloud Run traffic back to the previous revisions.
+
+Grafana on Google Cloud uses a second Actions variable, `OBSERVABILITY`. The VM is created only when `OBSERVABILITY` and `DEPLOY` are both `true`. The workflow prints the Grafana URL. The admin user is `admin` and the password is Secret Manager secret `surface-grafana-admin`. Local Grafana is unchanged: `docker compose -f deploy/observability/docker-compose.yml up -d` on port 3001.
+
+Details: `docs/evidence/SYS-RELEASE.md`.
+
+### Local Kubernetes
+
+```bash
+sh k8s/up.sh
+```
+
+Web through Ingress: http://localhost:8090. API: http://localhost:8080/health. The API has one replica. The runner has two: delete one runner pod and the other keeps consuming jobs. `sh k8s/break-redis.sh` is the broken component. Details: `docs/evidence/SYS-K8S.md`.
 
 ---
 
@@ -473,6 +582,7 @@ Private packages need `docker login ghcr.io` with a GitHub token that can read p
 | `docker compose -f deploy/datastores/docker-compose.yml up -d` | root | Start Postgres + Redis for the app stack |
 | `docker compose -f deploy/observability/docker-compose.yml up -d` | root | Start Collector, Tempo, Prometheus, Loki and Grafana |
 | `docker compose -f deploy/app/docker-compose.yml up -d --scale runner=3` | root | Start the web app, backend and three runners |
+| `docker compose -f deploy/app/docker-compose.yml run --rm --build mobile` | root | Build the Android APK into `dist/android/client.apk` (served at http://localhost:4321/client.apk) |
 
 ---
 

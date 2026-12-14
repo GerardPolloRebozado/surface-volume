@@ -79,7 +79,7 @@ export function validateDefinition(value: unknown): ValidatedDefinition {
     }
   }
 
-  return {
+  const validated: ValidatedDefinition = {
     trigger: {
       id: trigger.id,
       appId: trigger.appId,
@@ -93,6 +93,86 @@ export function validateDefinition(value: unknown): ValidatedDefinition {
     nodes,
     links: definition.links as ValidatedDefinition['links'],
   };
+  assertDeclaredKeyPaths(validated);
+  return validated;
+}
+
+const keyPathExpression = /\{\{\s*([\w.-]+)\s*\}\}/g;
+
+function collectTemplatePaths(value: unknown, into: string[]): void {
+  if (typeof value === 'string') {
+    for (const match of value.matchAll(keyPathExpression)) into.push(match[1]);
+  } else if (Array.isArray(value)) {
+    for (const item of value) collectTemplatePaths(item, into);
+  } else if (value && typeof value === 'object') {
+    for (const item of Object.values(value)) collectTemplatePaths(item, into);
+  }
+}
+
+function conditionPaths(groups: unknown, into: string[]): void {
+  if (!Array.isArray(groups)) return;
+  for (const group of groups) {
+    if (!Array.isArray(group)) continue;
+    for (const condition of group as Record<string, unknown>[]) {
+      if (typeof condition?.left === 'string') into.push(condition.left);
+      collectTemplatePaths(condition?.right, into);
+    }
+  }
+}
+
+function keyPathsOf(node: WorkflowNode): string[] {
+  const paths: string[] = [];
+  switch (node.type) {
+    case 'action':
+      collectTemplatePaths(node.inputs, paths);
+      break;
+    case 'filter':
+      conditionPaths(node.conditions, paths);
+      break;
+    case 'branch':
+      for (const path of node.paths ?? [])
+        conditionPaths(path.conditions, paths);
+      break;
+    case 'loop':
+      if (typeof node.items === 'string') paths.push(node.items);
+      break;
+  }
+  return paths.map((path) => path.trim().replace(/^\{\{\s*|\s*\}\}$/g, ''));
+}
+
+function publishedKeys(node: WorkflowNode): string[] | undefined {
+  if (node.type !== 'action') return undefined;
+  const action = findAction(node.appId, node.actionKey);
+  if (!action?.instanceOutputs) return undefined;
+  try {
+    return action
+      .instanceOutputs((node.inputs ?? {}) as Record<string, unknown>)
+      .map((field) => field.key);
+  } catch (error) {
+    throw new DefinitionError(
+      `Node ${node.id} declares invalid outputs: ${(error as Error).message}`,
+    );
+  }
+}
+
+function assertDeclaredKeyPaths(definition: ValidatedDefinition): void {
+  const declared = new Map<string, string[]>();
+  for (const node of definition.nodes) {
+    const keys = publishedKeys(node);
+    if (keys) declared.set(node.id, keys);
+  }
+  if (declared.size === 0) return;
+
+  for (const node of definition.nodes) {
+    for (const path of keyPathsOf(node)) {
+      const [nodeId, key] = path.split('.');
+      const keys = declared.get(nodeId);
+      if (!keys || key === undefined || keys.includes(key)) continue;
+      throw new DefinitionError(
+        `Node ${nodeId} publishes ${keys.join(', ')}; "${nodeId}.${key}" used by ${node.id} is not declared`,
+      );
+    }
+  }
 }
 
 export function assertRunnable(definition: ValidatedDefinition): void {

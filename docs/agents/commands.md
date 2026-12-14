@@ -140,7 +140,8 @@ Run from `packages/frontend-kmp/`:
 | `./gradlew :desktopApp:run` | Desktop app |
 | `./gradlew :webApp:wasmJsBrowserRun` | Web target, if configured |
 
-Android base URL precedence:
+The server address saved in the app (sign-in screen → Change, or Settings → Server
+address) wins at runtime. Default Android base URL precedence at build time:
 
 1. `-Psurface.api.baseUrl=...`
 2. `SURFACE_VOLUME_API_BASE_URL` env var
@@ -152,7 +153,8 @@ Android base URL precedence:
 | Command | Stack |
 |---|---|
 | `docker compose -f deploy/datastores/docker-compose.yml up -d` | Postgres + Redis |
-| `docker compose -f deploy/app/docker-compose.yml up -d --scale runner=3` | API, web, runners |
+| `docker compose -f deploy/app/docker-compose.yml up -d --scale runner=3` | API, web, runners, one-shot APK build |
+| `docker compose -f deploy/app/docker-compose.yml run --rm --build mobile` | APK only → `dist/android/client.apk`, served at `http://localhost:4321/client.apk` |
 | `docker compose -f deploy/observability/docker-compose.yml up -d` | OTel collector, Prometheus, Tempo, Loki, Grafana |
 
 `deploy/app` expects an external network `surface-net`; the datastores stack creates
@@ -167,6 +169,8 @@ it. Start datastores first.
 | `bash scripts/generate-api-client.sh` | regenerates the Kotlin and TypeScript clients from OpenAPI |
 | `bash scripts/verify-ssrf.sh` | demonstrates a reachable loopback target and the plan guard rejecting the same URL |
 | `bash scripts/check-env-example.sh` | reports any source environment variable missing from the root `.env.example` |
+| `bash scripts/verify-gdpr.sh` | registers a synthetic user, exports and erases it, then checks the database |
+| `bash scripts/verify-templates.sh` | exports, tampers, imports and instantiates a template, then cleans up |
 
 There is no `start-everything.sh`; start the stacks with the Compose commands
 above, or run the processes directly as described in the root README.
@@ -192,7 +196,10 @@ helpers, not stack variables, and are deliberately absent from `.env.example`.
 | `CONNECTION_KEYS_PREVIOUS` | empty | `version:key,...` retired keys, decrypt only; see `docs/security/encryption-at-rest.md` |
 | `APP_URL` | `http://localhost:8080` | Verification link base |
 | `SMTP_URL` | unset | If unset, mail is logged, links included |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | placeholders | Refresh Gmail tokens |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | placeholders | Gmail, Drive and Calendar connect and refresh. Redirect URI: `${APP_URL}/connections/oauth/callback` |
+| `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | placeholders | Spotify connect and refresh |
+| `TWITCH_CLIENT_ID` / `TWITCH_CLIENT_SECRET` | placeholders | Twitch connect, validate and refresh |
+| `NOTION_CLIENT_ID` / `NOTION_CLIENT_SECRET` | placeholders | Notion connect. Tokens do not expire |
 | `DISABLE_CRONS` | `0` | `1` disables `ScheduleModule` |
 | `ALLOW_PRIVATE_EGRESS` | `0` | `1` allows `http` and private base URLs; local only |
 | `POLL_CLAIM_CRON` | `*/15 * * * *` | Scheduler tick for due polling triggers |
@@ -221,6 +228,7 @@ helpers, not stack variables, and are deliberately absent from `.env.example`.
 | `BACKEND_URL` | `http://localhost:8080` | SSR → API |
 | `PUBLIC_BACKEND_URL` | `http://localhost:8080` | Browser → API |
 | `HOST` / `PORT` | `0.0.0.0` / `4321` | Standalone server |
+| `CLIENT_APK_PATH` | `/apk/client.apk` | APK served at `/client.apk` |
 
 ## Secret checks
 
@@ -257,14 +265,14 @@ revert that line, it is not a real dependency.
 ## Release images
 
 `.github/workflows/magic_action.yml` generates clients, then builds the three
-images. Pull requests do not push. Push to `dev` / `main`, a GitHub Release, or
-`workflow_dispatch` publishes to GHCR:
+images. Pull requests do not push. Push to `dev` or `main`, or
+`workflow_dispatch`, publishes to GHCR. `dev` is pre-production. `main` is production.
 
 - `dev` → Docker tags `dev` and the short SHA; git tag `dev` is moved
 - `main` → Docker tags `production`, `latest`, and the short SHA; git tag
-  `production` is moved
-- a published GitHub Release → the release tag, plus `production` and `latest`
-- `workflow_dispatch` with an optional `version` → that tag and the short SHA
+  `production` is moved; the GitHub Release named `production` is updated
+  (changelog since the previous production tag, debug APK)
+- `workflow_dispatch` with an optional extra tag → that tag and the short SHA
 
 Images are `ghcr.io/<owner>/<repo>/{backend,web,runner}`. Authentication is
 `GITHUB_TOKEN`. The web build uses `packages/api-client-ts` from the OpenAPI job
@@ -275,8 +283,32 @@ Run published images locally (does not rebuild):
 ```bash
 docker network create surface-net
 docker compose -f deploy/datastores/docker-compose.yml up -d
-GHCR_TAG=v0.0.1-test docker compose \
+GHCR_TAG=dev docker compose \
   -f deploy/app/docker-compose.yml \
   -f deploy/app/docker-compose.ghcr.yml \
   up -d --no-build
 ```
+
+`GET /health` reports `commit` and `version`. The web equivalent is `GET /api/health`.
+
+## Google Cloud (`DEPLOY`)
+
+`deploy/gcp/` applies only when GitHub variable `DEPLOY` is `true`. `false` destroys Cloud Run, Cloud SQL, Memorystore, the VPC connector, and the observability VM. State stays in `gs://light-scarab-516215-q1-tfstate`.
+
+`OBSERVABILITY=true` adds the Grafana VM, and only while `DEPLOY` is also `true`. The admin password is Secret Manager secret `surface-grafana-admin`.
+
+```bash
+gh workflow run deploy.yml -f image_tag=production
+gh workflow run deploy.yml
+```
+
+The second command uses the variable as it is now. A failed post-deploy check rolls Cloud Run traffic back to the previous revisions. See `docs/evidence/SYS-RELEASE.md`.
+
+## Local Kubernetes
+
+```bash
+IMAGE_TAG=production sh k8s/up.sh
+sh k8s/break-redis.sh
+```
+
+Ingress: http://localhost:8090. API node port: http://localhost:8080/health. See `docs/evidence/SYS-K8S.md`.
