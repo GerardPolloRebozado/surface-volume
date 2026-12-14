@@ -34,7 +34,7 @@ function planFor(
         headers: {
           Accept: 'application/json',
           Authorization: `Bearer ${credential.accessToken}`,
-          'Idempotency-Key': idempotencyKey(ctx.runId, ctx.nodeId),
+          'Idempotency-Key': idempotencyKey(ctx),
         },
         body: call.body,
         outputs: call.outputs,
@@ -53,7 +53,7 @@ async function runCall(
   return request<Record<string, unknown>>(credential, path, {
     method,
     body: body ? JSON.stringify(body) : undefined,
-    headers: { 'Idempotency-Key': idempotencyKey(ctx.runId, ctx.nodeId) },
+    headers: { 'Idempotency-Key': idempotencyKey(ctx) },
   });
 }
 
@@ -191,7 +191,7 @@ export const postPoll: ActionDefinition = {
           headers: {
             Accept: 'application/json',
             Authorization: `Bearer ${credential.accessToken}`,
-            'Idempotency-Key': idempotencyKey(ctx.runId, ctx.nodeId),
+            'Idempotency-Key': idempotencyKey(ctx),
           },
           body: { status: stringValue(ctx.inputs.status), poll },
           outputs: { id: '$.id', url: '$.url', createdAt: '$.created_at' },
@@ -218,7 +218,7 @@ export const postPoll: ActionDefinition = {
     return request<Record<string, unknown>>(credential, '/api/v1/statuses', {
       method: 'POST',
       body: JSON.stringify({ status: stringValue(ctx.inputs.status), poll }),
-      headers: { 'Idempotency-Key': idempotencyKey(ctx.runId, ctx.nodeId) },
+      headers: { 'Idempotency-Key': idempotencyKey(ctx) },
     });
   },
 };

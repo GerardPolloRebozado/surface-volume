@@ -19,7 +19,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.surfacevolume.surface.DeadLetterEntry
 import org.surfacevolume.surface.LocalAppColors
+import org.surfacevolume.surface.components.Button
+import org.surfacevolume.surface.components.ButtonVariant
 import org.surfacevolume.surface.components.AppIcon
 import org.surfacevolume.surface.components.Card
 import org.surfacevolume.surface.components.ListRow
@@ -31,9 +34,16 @@ import org.surfacevolume.surface.components.ServiceIcon
 import org.surfacevolume.surface.components.TopRule
 import org.surfacevolume.surface.i18n.S
 import org.surfacevolume.surface.i18n.t
+import org.surfacevolume.surface.i18n.tPlural
 
 @Composable
-internal fun RunsPage(runs: List<Run>) {
+internal fun RunsPage(
+    runs: List<Run>,
+    deadLetters: List<DeadLetterEntry> = emptyList(),
+    replayingId: String? = null,
+    replayNotice: String? = null,
+    onReplay: (String) -> Unit = {},
+) {
     var onlyFailed by remember { mutableStateOf(false) }
     val visible = if (onlyFailed) runs.filter { !it.ok } else runs
     Page {
@@ -98,6 +108,83 @@ internal fun RunsPage(runs: List<Run>) {
                         },
                     )
                 }
+            }
+        }
+        DeadLetterSection(
+            deadLetters = deadLetters,
+            replayingId = replayingId,
+            replayNotice = replayNotice,
+            onReplay = onReplay,
+        )
+    }
+}
+
+@Composable
+private fun DeadLetterSection(
+    deadLetters: List<DeadLetterEntry>,
+    replayingId: String?,
+    replayNotice: String?,
+    onReplay: (String) -> Unit,
+) {
+    val colors = LocalAppColors.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = t(S.RunsDeadLetters),
+            color = colors.ink,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+        )
+        Text(text = "${deadLetters.size}", color = colors.mute, fontSize = 12.sp)
+    }
+    if (replayNotice != null) {
+        Text(text = replayNotice, color = colors.mute, fontSize = 12.sp)
+    }
+    Card(contentPadding = 8.dp, contentSpacing = 0.dp) {
+        if (deadLetters.isEmpty()) {
+            Text(
+                text = t(S.RunsDeadLettersEmpty),
+                color = colors.mute,
+                fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth().padding(24.dp),
+            )
+        } else {
+            deadLetters.forEachIndexed { index, entry ->
+                if (index > 0) TopRule()
+                ListRow(
+                    content = {
+                        Text(
+                            text = "${entry.workflowName} · ${entry.nodeId}",
+                            color = colors.ink,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            text = listOfNotNull(
+                                tPlural(S.RunsDeadLetterAttemptsOne, S.RunsDeadLetterAttemptsOther, entry.attempts),
+                                entry.errorKind,
+                            ).joinToString(" · "),
+                            color = colors.mute,
+                            fontSize = 11.5.sp,
+                        )
+                        entry.errorMessage?.let {
+                            Text(text = it, color = colors.bad, fontSize = 11.5.sp, maxLines = 2)
+                        }
+                    },
+                    trailing = {
+                        when (entry.status) {
+                            "dead" -> Button(
+                                text = if (replayingId == entry.id) t(S.RunsReplaying) else t(S.RunsReplay),
+                                onClick = { onReplay(entry.id) },
+                                variant = ButtonVariant.Accent,
+                                small = true,
+                                enabled = replayingId == null,
+                            )
+                            "replaying" -> Pill(text = t(S.RunsDeadLetterStatusReplaying), tone = PillTone.Warn)
+                            else -> Pill(text = t(S.RunsDeadLetterStatusReplayed), tone = PillTone.Ok)
+                        }
+                    },
+                )
             }
         }
     }

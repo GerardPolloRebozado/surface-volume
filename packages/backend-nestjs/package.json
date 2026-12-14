@@ -29,6 +29,7 @@
     "seed:observability": "ts-node -P tsconfig.json --transpile-only scripts/seed-observability.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@nestjs/authentication": "0.1.6",
     "@nestjs/bullmq": "^12.0.2",
     "@nestjs/common": "12.5.1",

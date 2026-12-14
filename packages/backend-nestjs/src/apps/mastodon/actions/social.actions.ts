@@ -44,7 +44,7 @@ function planFor(
         headers: {
           Accept: 'application/json',
           Authorization: `Bearer ${credential.accessToken}`,
-          'Idempotency-Key': idempotencyKey(ctx.runId, ctx.nodeId),
+          'Idempotency-Key': idempotencyKey(ctx),
         },
         body: call.body,
         outputs: call.outputs,
@@ -68,7 +68,7 @@ async function runCall(
   const result = await request<Record<string, unknown>>(credential, path, {
     method,
     body: body ? JSON.stringify(body) : undefined,
-    headers: { 'Idempotency-Key': idempotencyKey(ctx.runId, ctx.nodeId) },
+    headers: { 'Idempotency-Key': idempotencyKey(ctx) },
   });
   return result;
 }
