@@ -1,4 +1,10 @@
-import type { RunContext, VerifiedCredential } from '../../workflow';
+import { randomBytes } from 'node:crypto';
+import {
+  ActionError,
+  type RunContext,
+  type VerifiedCredential,
+} from '../../workflow';
+import { assertSafeBaseUrl } from '../../connections/egress';
 import { verifyGoogleAccount } from '../google/google.auth';
 import {
   collectPages,
@@ -191,4 +197,126 @@ export function verifyDrive(
     );
     return about.user?.emailAddress;
   });
+}
+
+const UPLOAD_URL = 'https://www.googleapis.com/upload/drive/v3/files';
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+
+export function driveJsonHeaders(token: string): Record<string, string> {
+  return {
+    Authorization: `Bearer ${token}`,
+    Accept: 'application/json',
+    'Content-Type': 'application/json',
+  };
+}
+
+export async function downloadPublicFile(
+  fileUrl: string,
+): Promise<{ bytes: Uint8Array; mimeType: string }> {
+  let safe: string;
+  try {
+    safe = assertSafeBaseUrl(fileUrl);
+  } catch (err) {
+    throw new ActionError((err as Error).message, 'fatal');
+  }
+  let res: Response;
+  try {
+    res = await fetch(safe, { redirect: 'manual' });
+  } catch (err) {
+    throw new ActionError(
+      `Drive file download failed: ${(err as Error).message}`,
+      'retryable',
+    );
+  }
+  if (res.status >= 300 && res.status < 400) {
+    throw new ActionError('Drive file download must not redirect', 'fatal');
+  }
+  if (!res.ok) {
+    throw new ActionError(
+      `Drive file download ${res.status}`,
+      res.status >= 500 ? 'retryable' : 'fatal',
+    );
+  }
+  const length = Number(res.headers.get('content-length'));
+  if (Number.isFinite(length) && length > MAX_UPLOAD_BYTES) {
+    throw new ActionError('Drive file is too large', 'fatal');
+  }
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (bytes.byteLength > MAX_UPLOAD_BYTES) {
+    throw new ActionError('Drive file is too large', 'fatal');
+  }
+  return { bytes, mimeType: safeMime(res.headers.get('content-type')) };
+}
+
+export async function uploadDriveFile(
+  token: string,
+  metadata: { name: string; parents?: string[] },
+  bytes: Uint8Array,
+  mimeType: string,
+): Promise<DriveFile> {
+  const boundary = `drive-${randomBytes(12).toString('hex')}`;
+  const head = Buffer.from(
+    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${mimeType}\r\n\r\n`,
+    'utf8',
+  );
+  const tail = Buffer.from(`\r\n--${boundary}--`, 'utf8');
+  const body = Buffer.concat([head, Buffer.from(bytes), tail]);
+  const params = new URLSearchParams({
+    uploadType: 'multipart',
+    supportsAllDrives: 'true',
+    fields: 'id,name,webViewLink',
+  });
+  let res: Response;
+  try {
+    res = await fetch(`${UPLOAD_URL}?${params}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+        'Content-Type': `multipart/related; boundary=${boundary}`,
+      },
+      body,
+    });
+  } catch (err) {
+    throw new ActionError(
+      `Google Drive upload failed: ${(err as Error).message}`,
+      'retryable',
+    );
+  }
+  if (res.ok) return (await res.json()) as DriveFile;
+  const detail = await res.text().catch(() => '');
+  throw driveUploadError(res.status, res.headers.get('retry-after'), detail);
+}
+
+function driveUploadError(
+  status: number,
+  retryAfter: string | null,
+  detail: string,
+): ActionError {
+  const missingScope =
+    detail.includes('insufficientPermissions') ||
+    detail.includes('ACCESS_TOKEN_SCOPE_INSUFFICIENT');
+  if (status === 401 || (status === 403 && missingScope)) {
+    return new ActionError(`Google Drive upload ${status}`, 'auth_expired');
+  }
+  if (status === 429) {
+    const seconds = Number(retryAfter);
+    return new ActionError(
+      `Google Drive upload ${status}`,
+      'rate_limited',
+      Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : undefined,
+    );
+  }
+  if (status >= 500) {
+    return new ActionError(`Google Drive upload ${status}`, 'retryable');
+  }
+  return new ActionError(`Google Drive upload ${status}`, 'fatal');
+}
+
+function safeMime(header: string | null): string {
+  const mime = (header ?? '').split(';')[0].trim().toLowerCase();
+  if (!/^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/.test(mime)) {
+    return 'application/octet-stream';
+  }
+  return mime;
 }
