@@ -1,8 +1,4 @@
-import {
-  ActionError,
-  type ActionDefinition,
-  type RunContext,
-} from '../../../workflow';
+import { ActionError, type ActionDefinition } from '../../../workflow';
 import type { ActionPlan } from '../../../workflow/action-plan';
 import { getAccessToken } from '../slack.client';
 import { channelChoices } from '../slack.choices';
