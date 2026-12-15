@@ -1,8 +1,4 @@
-import {
-  ActionError,
-  type ActionDefinition,
-  type RunContext,
-} from '../../../workflow';
+import { ActionError, type ActionDefinition } from '../../../workflow';
 import {
   downloadPublicFile,
   getAccessToken,
