@@ -1,8 +1,4 @@
-import {
-  ActionError,
-  type ActionDefinition,
-  type RunContext,
-} from '../../../workflow';
+import { ActionError, type ActionDefinition } from '../../../workflow';
 import type { ActionPlan, PlanCall } from '../../../workflow/action-plan';
 import { getAccessToken } from '../spotify.client';
 import { listInput, spotifyId } from '../spotify.inputs';
