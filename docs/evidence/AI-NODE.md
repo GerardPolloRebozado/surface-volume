@@ -24,8 +24,10 @@
 | `ai.classify` | `text` (text, required); `categories` (JSON or comma list, 2–50, required); `instructions`; `dryRun`; `useCache` | `category` (string, one of the categories, enforced by a schema `enum`); `confidence` (number 0–1); `reason` (string); `meta` | As a community manager, when a Mastodon mention or an email arrives, I want it sorted into `question`, `bug`, `praise` or `spam`. A branch on `classify_1.category` then sends questions to Slack and drops spam. |
 | `ai.extract` | `text` (required); `fields`: JSON list of `{key, type, description}` with type `string`, `number`, `boolean` or `list`, at most 20 (required); `instructions`; `dryRun`; `useCache` | exactly the declared keys, plus `meta` | As a freelancer, when an order email arrives, I want `invoiceNumber`, `amount` and `dueDate` extracted, so a Notion row can be created from `{{ extract_1.amount }}`. |
 
-`meta` holds `{ provider, model, cached, dryRun, inputTokens, outputTokens }`,
-plus `request` on a dry run. `model` is the configured `AI_MODEL`. Under the
+`meta` holds `{ provider, model, promptVersion, cached, dryRun, inputTokens, outputTokens }`,
+plus `request` on a dry run. `promptVersion` was added by AI-PROMPT
+([evidence](AI-PROMPT.md)): instructions now come from `prompts/`, and both actions
+take an optional `promptVersion` input. `model` is the configured `AI_MODEL`. Under the
 deterministic provider no model is called, and `provider` says so.
 
 The model's answer is validated against the declared shape before it is
