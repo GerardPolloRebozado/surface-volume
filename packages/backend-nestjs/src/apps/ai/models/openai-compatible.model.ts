@@ -116,7 +116,7 @@ export class OpenAiCompatibleModel implements LanguageModel {
     const system =
       definition.structuredOutput === 'json_schema'
         ? request.system
-        : `${request.system}\nThe JSON must match this JSON schema: ${JSON.stringify(request.schema)}`;
+        : `${request.system}\n${request.schemaInstruction}`;
     const responseFormat =
       definition.structuredOutput === 'json_schema'
         ? {

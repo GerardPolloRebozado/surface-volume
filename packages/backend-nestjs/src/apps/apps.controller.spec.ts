@@ -5,6 +5,7 @@ import type { PrismaService } from '../prisma/prisma.service';
 import { readAiConfig } from './ai/ai.config';
 import { AiRuntime, setAiRuntime } from './ai/ai.runtime';
 import { DeterministicModel } from './ai/models/deterministic.model';
+import { committedPrompts } from './ai/ai.testing-spec';
 
 describe('apps controller preview', () => {
   const complete = jest.fn();
@@ -17,7 +18,13 @@ describe('apps controller preview', () => {
     const model = new DeterministicModel();
     model.complete = complete;
     setAiRuntime(
-      new AiRuntime(readAiConfig({}), () => model, {} as never, {} as never),
+      new AiRuntime(
+        readAiConfig({}),
+        () => model,
+        {} as never,
+        {} as never,
+        committedPrompts,
+      ),
     );
   });
 

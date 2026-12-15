@@ -16,6 +16,7 @@ import {
 import { checkOutput, emptyValue, META_KEY } from './ai.shape';
 import { ModelTimeoutError } from './models/language-model';
 import type { ModelFor } from './models/model-factory';
+import type { PromptLibrary } from './prompt-library';
 
 export interface CachedAiResponse {
   output: Record<string, unknown>;
@@ -62,6 +63,7 @@ export interface AiUsageStore {
 export interface AiMeta {
   provider: string;
   model: string;
+  promptVersion: string;
   cached: boolean;
   dryRun: boolean;
   inputTokens: number;
@@ -95,11 +97,12 @@ export class AiRuntime {
     readonly modelFor: ModelFor,
     private readonly cache: AiCacheStore,
     private readonly usage: AiUsageStore,
+    readonly prompts: PromptLibrary,
     private readonly clock: () => Date = () => new Date(),
   ) {}
 
   preview(task: AiTask): AiRequest {
-    return buildRequest(task, this.config);
+    return buildRequest(task, this.config, this.prompts.render(task));
   }
 
   connectionOf(
@@ -124,11 +127,17 @@ export class AiRuntime {
     ctx: RunContext,
   ): Promise<Record<string, unknown>> {
     const connection = this.connectionOf(ctx.credential?.credentials);
-    const request = buildRequest(task, this.config, connection);
+    const request = buildRequest(
+      task,
+      this.config,
+      this.prompts.render(task),
+      connection,
+    );
     const provider = request.provider;
     const meta: AiMeta = {
       provider: request.provider,
       model: request.model,
+      promptVersion: request.promptVersion,
       cached: false,
       dryRun: false,
       inputTokens: 0,

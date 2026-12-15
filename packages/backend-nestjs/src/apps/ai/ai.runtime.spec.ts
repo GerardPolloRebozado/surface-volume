@@ -12,6 +12,7 @@ import { extractTask } from './actions/extract';
 import { DeterministicModel } from './models/deterministic.model';
 import type { AiConnection } from './ai.providers';
 import { ModelTimeoutError, type LanguageModel } from './models/language-model';
+import { committedPrompts } from './ai.testing-spec';
 
 class MemoryCache implements AiCacheStore {
   rows = new Map<string, { value: CachedAiResponse; expiresAt: Date }>();
@@ -79,6 +80,7 @@ function runtimeWith(overrides: Partial<AiConfig> = {}) {
     () => model,
     cache,
     usage,
+    committedPrompts,
     () => new Date('2026-12-12T10:00:00Z'),
   );
   return { runtime, complete, cache, usage };
@@ -95,6 +97,7 @@ describe('AiRuntime', () => {
       meta: {
         provider: 'deterministic',
         model: 'claude-opus-5-5',
+        promptVersion: committedPrompts.active('classify'),
         cached: false,
         dryRun: false,
         inputTokens: expect.any(Number),
@@ -151,6 +154,49 @@ describe('AiRuntime', () => {
     });
   });
 
+  it('sends the instructions of the version pinned on the node', async () => {
+    const { runtime, usage } = runtimeWith();
+    const outputs = await runtime.execute(
+      classifyTask({ ...classifyInputs, promptVersion: 'classify@1' }),
+      ctx,
+    );
+    expect(outputs.meta).toMatchObject({ promptVersion: 'classify@1' });
+    expect(usage.records[0].request).toMatchObject({
+      promptVersion: 'classify@1',
+      system: committedPrompts.get('classify@1').system,
+    });
+  });
+
+  it('does not serve one version from the cache of another', async () => {
+    const { runtime, complete } = runtimeWith();
+    await runtime.execute(
+      classifyTask({ ...classifyInputs, promptVersion: 'classify@1' }),
+      ctx,
+    );
+    const second = await runtime.execute(
+      classifyTask({ ...classifyInputs, promptVersion: 'classify@2' }),
+      ctx,
+    );
+    expect(complete).toHaveBeenCalledTimes(2);
+    expect(second.meta).toMatchObject({ cached: false });
+  });
+
+  it('fails the step for an unknown prompt version, before calling', async () => {
+    const { runtime, complete } = runtimeWith();
+    await expect(
+      runtime.execute(
+        classifyTask({ ...classifyInputs, promptVersion: 'classify@99' }),
+        ctx,
+      ),
+    ).rejects.toMatchObject({
+      kind: 'fatal',
+      message: expect.stringMatching(
+        /^Unknown prompt version classify@99; available: classify@1, classify@2/,
+      ),
+    });
+    expect(complete).not.toHaveBeenCalled();
+  });
+
   it('refuses an input over the size limit before calling', async () => {
     const { runtime, complete } = runtimeWith({ maxInputChars: 50 });
     await expect(
@@ -203,6 +249,7 @@ describe('AiRuntime', () => {
       () => model,
       new MemoryCache(),
       usage,
+      committedPrompts,
     );
     await expect(
       runtime.execute(classifyTask(classifyInputs), ctx),
@@ -233,6 +280,7 @@ describe('AiRuntime', () => {
       () => model,
       new MemoryCache(),
       new MemoryUsage(),
+      committedPrompts,
     );
     await expect(
       runtime.execute(
@@ -265,6 +313,7 @@ describe('AiRuntime', () => {
         },
         new MemoryCache(),
         new MemoryUsage(),
+        committedPrompts,
       );
       return { runtime, seen, model };
     }

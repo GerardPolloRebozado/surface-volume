@@ -1,6 +1,6 @@
 import { readAiConfig } from '../ai.config';
 import { AI_PROVIDERS, type OpenAiCompatibleProvider } from '../ai.providers';
-import { buildRequest } from '../ai.request';
+import { requestFor as buildRequest } from '../ai.testing-spec';
 import { classifyTask } from '../actions/classify';
 import { ModelTimeoutError } from './language-model';
 import {

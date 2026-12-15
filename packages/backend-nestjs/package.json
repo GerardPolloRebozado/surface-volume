@@ -26,7 +26,8 @@
     "lint:check": "eslint \"{src,test}/**/*.ts\"",
     "test:openapi": "NODE_OPTIONS=--experimental-vm-modules jest --config ./test/jest-openapi.json --forceExit",
     "fake:http": "ts-node -P tsconfig.json --transpile-only scripts/fake-http-server.ts",
-    "seed:observability": "ts-node -P tsconfig.json --transpile-only scripts/seed-observability.ts"
+    "seed:observability": "ts-node -P tsconfig.json --transpile-only scripts/seed-observability.ts",
+    "prompts:compare": "ts-node -P tsconfig.json --transpile-only scripts/prompt-compare.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

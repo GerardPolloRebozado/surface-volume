@@ -21,6 +21,14 @@ export const instructionsField: InputField = {
   helpText: 'Optional guidance added to the prompt.',
 };
 
+export const promptVersionField: InputField = {
+  key: 'promptVersion',
+  label: 'Prompt version',
+  type: 'string',
+  helpText:
+    'Pin the versioned instructions this node sends, e.g. classify@1. Leave empty to use the active version.',
+};
+
 export const dryRunField: InputField = {
   key: 'dryRun',
   label: 'Dry run',
@@ -51,14 +59,20 @@ export function flag(value: unknown, fallback: boolean): boolean {
 
 export function commonTask(
   inputs: Record<string, unknown>,
-): Pick<AiTask, 'text' | 'instructions' | 'dryRun' | 'useCache'> {
+): Pick<
+  AiTask,
+  'text' | 'instructions' | 'dryRun' | 'useCache' | 'promptVersion'
+> {
   const text = inputs.text;
+  const promptVersion =
+    typeof inputs.promptVersion === 'string' ? inputs.promptVersion.trim() : '';
   return {
     text: typeof text === 'string' ? text : JSON.stringify(text ?? ''),
     instructions:
       typeof inputs.instructions === 'string' ? inputs.instructions.trim() : '',
     dryRun: flag(inputs.dryRun, false),
     useCache: flag(inputs.useCache, true),
+    ...(promptVersion ? { promptVersion } : {}),
   };
 }
 
