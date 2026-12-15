@@ -1,6 +1,7 @@
 # ADR 0019 — AI node behind a model abstraction
 
-- Status: **Accepted**
+- Status: **Accepted**; the provider choice is amended by
+  [ADR 0021](0021-ai-providers.md)
 - Date: 2026-12-12
 - Deciders: the team
 

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import type { AiConfig, AiProvider } from './ai.config';
+import type { AiConfig } from './ai.config';
+import type { AiConnection, AiProvider } from './ai.providers';
 import { toJsonSchema, type DeclaredField } from './ai.shape';
 
 export type AiTaskKind = 'classify' | 'extract';
@@ -52,10 +53,25 @@ function promptFor(task: AiTask): string {
   return lines.join('\n');
 }
 
-export function buildRequest(task: AiTask, config: AiConfig): AiRequest {
+function target(
+  config: AiConfig,
+  connection: AiConnection | undefined,
+): Pick<AiRequest, 'provider' | 'model'> {
+  if (config.mode === 'deterministic') {
+    return { provider: 'deterministic', model: config.model };
+  }
+  return connection
+    ? { provider: connection.provider, model: connection.model }
+    : { provider: 'anthropic', model: config.model };
+}
+
+export function buildRequest(
+  task: AiTask,
+  config: AiConfig,
+  connection?: AiConnection,
+): AiRequest {
   return {
-    provider: config.provider,
-    model: config.model,
+    ...target(config, connection),
     maxOutputTokens: config.maxOutputTokens,
     system: SYSTEM[task.kind],
     prompt: promptFor(task),

@@ -1,7 +1,7 @@
 import { Module, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { readAiConfig } from '../apps/ai/ai.config';
 import { AiRuntime, setAiRuntime } from '../apps/ai/ai.runtime';
-import { createLanguageModel } from '../apps/ai/models/model-factory';
+import { languageModels } from '../apps/ai/models/model-factory';
 import { UsersModule } from '../users/users.module';
 import { PrismaAiCacheStore, PrismaAiUsageStore } from './ai.stores';
 
@@ -29,12 +29,7 @@ export class AiModule implements OnModuleInit, OnModuleDestroy {
       AI_CACHE_TTL_SEC: process.env.AI_CACHE_TTL_SEC,
     });
     setAiRuntime(
-      new AiRuntime(
-        config,
-        createLanguageModel(config),
-        this.cache,
-        this.usage,
-      ),
+      new AiRuntime(config, languageModels(config), this.cache, this.usage),
     );
   }
 

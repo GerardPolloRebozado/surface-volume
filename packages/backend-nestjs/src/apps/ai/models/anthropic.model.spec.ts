@@ -15,7 +15,7 @@ import {
 import { ModelTimeoutError } from './language-model';
 
 const API_KEY = 'sk-test-not-a-real-key';
-const config = readAiConfig({ AI_PROVIDER: 'anthropic' });
+const config = readAiConfig({ AI_PROVIDER: 'live' });
 const task = classifyTask({ text: 'a bug', categories: 'bug, question' });
 const call = { task, request: buildRequest(task, config), timeoutMs: 500 };
 
