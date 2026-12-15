@@ -19,6 +19,8 @@
     "lint:runner": "cd packages/runner-rs && cargo fmt --check && cargo clippy --all-targets -- -D warnings",
     "lint:fix": "pnpm --filter backend-nestjs run lint && pnpm --filter backend-nestjs run format && cd packages/runner-rs && cargo fmt",
     "generate:api-client": "bash scripts/generate-api-client.sh",
+    "docs:site": "node scripts/build-docs-site.mjs",
+    "docs:site:preview": "node scripts/build-docs-site.mjs && python3 -m http.server 8088 --directory docs-site",
     "dev:redis": "docker run -d --rm --name surface-redis -p 6379:6379 redis:7-alpine",
     "dev:runner": "cd packages/runner-rs && cargo run -- work"
   }
