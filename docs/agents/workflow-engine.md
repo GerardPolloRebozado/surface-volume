@@ -12,7 +12,7 @@ time, and writes every result. The runner never sees the graph.
   "trigger": { "id": "trigger", "appId": "mastodon", "triggerKey": "new_mention", "credentialId": "...", "inputs": {} },
   "nodes": [
     { "id": "n1", "type": "action", "appId": "mastodon", "actionKey": "post_status", "credentialId": "...", "inputs": { "status": "Hi {{ trigger.content }}" }, "onError": { "strategy": "retry", "maxRetries": 3 } },
-    { "id": "n2", "type": "filter", "conditions": [[{ "path": "n1.url", "op": "exists" }]] },
+    { "id": "n2", "type": "filter", "conditions": [[{ "left": "n1.url", "op": "exists" }]] },
     { "id": "n3", "type": "branch", "paths": [{ "name": "yes", "conditions": [[]] }] },
     { "id": "n4", "type": "delay", "forMs": 60000 },
     { "id": "n5", "type": "loop", "items": "n1.items" }
@@ -20,6 +20,12 @@ time, and writes every result. The runner never sees the graph.
   "links": [{ "id": "l1", "from": "trigger", "to": "n1" }]
 }
 ```
+
+A `Condition` is `{ left, op, right? }`; `left` is a key path such as
+`n1.url`. `filter.conditions` and `branch.paths[].conditions` are arrays of
+arrays: the outer array is OR, the inner array is AND. A branch link stores its
+path name in `fromPath`. See `HOWTOCONTRIBUTE.md` for the UI steps and for the
+full ordered list when adding a new node type.
 
 Node types and fields live in `src/workflow/workflow.types.ts`. A new node type
 touches, in order: `workflow.types.ts` → `definition.ts` (validation) →

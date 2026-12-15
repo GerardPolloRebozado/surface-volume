@@ -59,10 +59,90 @@ Credentials stay in the encrypted `Connection` row. They reach a plan only as
 headers over the internal API. Never place them in a URL, a job payload, a run
 step, a log or a fixture.
 
+## Control nodes
+
+A workflow is not only connectors. The engine also provides four **control
+nodes**: `filter`, `branch`, `delay` and `loop`. They are not apps, not registered
+in `src/apps/index.ts`, and they need no credentials. They are part of the graph
+data and are handled by `definition.ts` and `planner.ts`.
+
+| Node | Purpose | Required fields |
+|---|---|---|
+| `filter` | Continue only when a condition holds. On a miss, planning resumes at the exits of the skipped subgraph. | `conditions: Condition[][]` — outer array is OR, inner array is AND |
+| `branch` | Take the first path whose conditions hold. Links out of a branch carry `fromPath`. | `paths: { name, conditions }[]` |
+| `delay` | Pause before the successors run. | `forMs` (number) or `until` (ISO timestamp) |
+| `loop` | Repeat its body once per item, then continue at the subgraph exits. | `items` — a key path to a list, e.g. `n1.items` |
+
+A `Condition` uses `left`, `op` and optional `right`:
+
+```ts
+{ left: 'n1.status', op: 'eq', right: 'ok' }
+```
+
+`left` is a key path (`nodeId` then dot-separated keys), not a `path` field. The
+operators are `eq`, `neq`, `gt`, `lt`, `contains`, `exists`, `not_exists` and
+`regex`. Only `{{ nodeId.key }}` expressions are resolved; there are no function
+calls or array indexes in the TypeScript path resolver.
+
+Example graph fragment:
+
+```json
+{
+  "nodes": [
+    { "id": "n1", "type": "action", "appId": "gmail", "actionKey": "send_email", "credentialId": "...", "inputs": {} },
+    { "id": "n2", "type": "filter", "conditions": [[{ "left": "n1.message_id", "op": "exists" }]] },
+    { "id": "n3", "type": "branch", "paths": [
+      { "name": "yes", "conditions": [[{ "left": "n1.subject", "op": "contains", "right": "urgent" }]] },
+      { "name": "no", "conditions": [] }
+    ] },
+    { "id": "n4", "type": "delay", "forMs": 60000 },
+    { "id": "n5", "type": "loop", "items": "n1.attachments" }
+  ],
+  "links": [
+    { "id": "l1", "from": "trigger", "to": "n1" },
+    { "id": "l2", "from": "n2", "to": "n3" },
+    { "id": "l3", "from": "n3", "fromPath": "yes", "to": "n4" },
+    { "id": "l4", "from": "n4", "to": "n5" }
+  ]
+}
+```
+
+In the **web Builder**, open `+` and pick Filter, Branch, Delay or Loop. Drag a
+port from the previous node to the new one; a branch link stores its path name in
+`fromPath`. The right-hand panel edits `left`/`op`/`right`, `forMs`/`until` or
+`items`. `Save` runs `validateDefinition`, and `Test` runs the graph without a
+provider call when the nodes allow it. The **mobile Builder** currently supports
+action nodes only; control nodes are web-only.
+
+## Add a new control node type
+
+Control nodes are engine code, so this is a larger change than adding a
+connector. Touch these files in order:
+
+1. `src/workflow/workflow.types.ts` — extend the `WorkflowNode` union and define
+   the node's fields.
+2. `src/workflow/definition.ts` — validate the new `type` and its fields, and
+   reject unknown fields on save.
+3. `src/workflow/planner.ts` — add a branch in `planContinuations` describing
+   what runs next, including how the node exits.
+4. `src/internal/step-runner.service.ts` only when execution needs new runtime
+   behaviour beyond planning.
+5. `packages/contract/types.ts` — add the node type so both clients compile.
+6. `packages/web/src/routes/Builder.tsx` — add a palette entry, a canvas card
+   and a configuration panel; add the strings to `packages/web/src/i18n/{en,fr}.ts`.
+7. `packages/frontend-kmp/.../BuilderScreen.kt` if mobile should edit it.
+8. `docs/agents/workflow-engine.md` and an ADR under `docs/adr/` explaining the
+   semantics and the alternatives rejected.
+
+Add a test that fails without the change: a definition using the new node must
+save, plan and execute, and an invalid definition must be rejected. Re-run
+`pnpm test:backend`, the OpenAPI test and both client builds.
+
 ## Discovery
 
-`GET /apps` is generated from the same `apps` array. Both clients render from
-that response:
+`GET /apps` is generated from the same `apps` array, and so is the public
+`GET /about.json` discovery document. Both clients render from the `/apps`
+response:
 
 - web Services renders `auth.fields`;
 - web Builder renders `actions`, `actionFields`, `triggers` and `triggerFields`;
@@ -128,3 +208,7 @@ no engine, schema, client or payload-shape file changed.
 If adding a connector requires editing a file outside `src/apps/` and
 `src/apps/index.ts`, the connector is using a capability the catalogue does not
 express. Stop and add that capability to the interface first, with an ADR.
+
+Adding a control node is different: it is deliberately an engine change. Follow
+the ordered list above, keep the public discovery shape unchanged, and cover the
+new semantics with tests and an ADR.
