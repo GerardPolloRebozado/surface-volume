@@ -258,8 +258,10 @@ export class OAuthConnectService {
       redirect_uri: redirectUri,
     };
     if (app.auth.pkce && verifier) fields.code_verifier = verifier;
-    if (provider.tokenAuth === 'body') {
+    if (provider.tokenAuth === 'body' || provider.tokenAuth === 'pkce') {
       fields.client_id = clientId;
+    }
+    if (provider.tokenAuth === 'body') {
       fields.client_secret = clientSecret;
     }
     const headers: Record<string, string> = { Accept: 'application/json' };

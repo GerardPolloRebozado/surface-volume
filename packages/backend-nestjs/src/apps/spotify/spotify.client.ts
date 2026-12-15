@@ -12,6 +12,7 @@ const TOKEN_URL = 'https://accounts.spotify.com/api/token';
 export const SPOTIFY_ACCOUNT_SCOPES = [
   'user-follow-read',
   'user-library-read',
+  'user-library-modify',
   'playlist-modify-public',
   'playlist-modify-private',
 ] as const;
@@ -63,8 +64,7 @@ export async function refreshSpotify(
     throw new ActionError('Missing Spotify refresh token', 'auth_expired');
   }
   const clientId = process.env.SPOTIFY_CLIENT_ID;
-  const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
-  if (!clientId || !clientSecret) {
+  if (!clientId) {
     throw new ActionError('Spotify OAuth client is not configured', 'fatal');
   }
 
@@ -80,7 +80,6 @@ export async function refreshSpotify(
         grant_type: 'refresh_token',
         refresh_token: refreshToken,
         client_id: clientId,
-        client_secret: clientSecret,
       }),
     });
   } catch (error) {
