@@ -1,5 +1,6 @@
 import { readAiConfig } from './ai.config';
-import { buildRequest, cacheKey, type AiTask } from './ai.request';
+import { cacheKey, type AiTask } from './ai.request';
+import { requestFor as buildRequest } from './ai.testing-spec';
 import { classifyTask } from './actions/classify';
 
 const config = readAiConfig({});
