@@ -588,11 +588,13 @@ Web through Ingress: http://localhost:8090. API: http://localhost:8080/health. T
 
 ## Documentation
 
-- `HOWTOCONTRIBUTE.md` — Add a service, action or trigger
-- `docs/adr/` — Architecture Decision Records
-- `docs/evidence/` — Acceptance evidence for additional features
-- `docs/FEATURE-STATUS.md` — What is actually implemented, with source links and known gaps
-- `decision/RECOMMENDATION.md` — Stack selection rationale
-- `docs/STACK-DECISION.md` — Full stack decision document
-- `spikes/` — Technology spikes and comparisons
-- `packages/frontend-kmp/README.md` — KMP-specific setup guide
+Full index: [`docs/README.md`](docs/README.md).
+
+- [`HOWTOCONTRIBUTE.md`](HOWTOCONTRIBUTE.md) — Add a connector, action, trigger or control node
+- [`docs/adr/`](docs/adr/) — Architecture Decision Records
+- [`docs/evidence/`](docs/evidence/) — Acceptance evidence for additional features
+- [`docs/FEATURE-STATUS.md`](docs/FEATURE-STATUS.md) — What is actually implemented, with source links and known gaps
+- [`docs/decision/RECOMMENDATION.md`](docs/decision/RECOMMENDATION.md) — Stack selection rationale
+- [`docs/STACK-DECISION.md`](docs/STACK-DECISION.md) — Full stack decision document
+- [`docs/spikes/`](docs/spikes/) — Technology spikes and comparisons
+- [`packages/frontend-kmp/README.md`](packages/frontend-kmp/README.md) — KMP-specific setup guide
