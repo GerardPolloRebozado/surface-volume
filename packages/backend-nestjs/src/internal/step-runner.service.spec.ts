@@ -1,4 +1,5 @@
 import { CredentialDecryptError } from '../connections/connection-crypto.service';
+import type { AccessPolicy } from '../admin/access-policy';
 import type { ConnectionsService } from '../connections/connections.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { WorkflowQueue } from '../queue/workflow.queue';
@@ -27,6 +28,7 @@ describe('StepRunnerService.claim with an unreadable credential', () => {
             id: 'run-1',
             versionId: 'version-1',
             workflowId: 'workflow-1',
+            userId: 'user-1',
             status: 'running',
           },
         }),
@@ -58,7 +60,9 @@ describe('StepRunnerService.claim with an unreadable credential', () => {
         .mockRejectedValue(new CredentialDecryptError(integrityMessage)),
     };
     const executor = { runAction: jest.fn() };
+    const access = { block: jest.fn().mockResolvedValue(null) };
     const service = new StepRunnerService(
+      access as unknown as AccessPolicy,
       prisma as unknown as PrismaService,
       contexts as unknown as RunContextService,
       executor as unknown as ExecutorService,
