@@ -157,8 +157,13 @@ export function statusBody(input: PostStatusInput): Record<string, unknown> {
   return body;
 }
 
-export function idempotencyKey(runId?: string, nodeId?: string): string {
-  return `${runId ?? 'manual'}:${nodeId ?? 'node'}`;
+export function idempotencyKey(
+  context: Pick<RunContext, 'runId' | 'nodeId' | 'idempotencyKey'>,
+): string {
+  return (
+    context.idempotencyKey ??
+    `${context.runId ?? 'manual'}:${context.nodeId ?? 'node'}`
+  );
 }
 
 export async function postStatus(

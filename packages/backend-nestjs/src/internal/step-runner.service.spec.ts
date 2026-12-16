@@ -1,3 +1,4 @@
+import type { ConfigService } from '@nestjs/config';
 import { CredentialDecryptError } from '../connections/connection-crypto.service';
 import type { AccessPolicy } from '../admin/access-policy';
 import type { ConnectionsService } from '../connections/connections.service';
@@ -69,6 +70,7 @@ describe('StepRunnerService.claim with an unreadable credential', () => {
       {} as WorkflowQueue,
       {} as RunsService,
       {} as ConnectionsService,
+      { get: () => undefined } as unknown as ConfigService,
     );
     const outcome: RunOutcome = {
       status: 'failed',

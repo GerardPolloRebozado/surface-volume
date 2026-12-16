@@ -275,7 +275,32 @@ mod config_tests {
     }
 }
 
+fn load_dotenv() {
+    for path in [".env", "../.env", "../../.env"] {
+        let Ok(contents) = std::fs::read_to_string(path) else {
+            continue;
+        };
+        for line in contents.lines() {
+            let trimmed = line.trim();
+            if trimmed.is_empty() || trimmed.starts_with('#') {
+                continue;
+            }
+            let Some((key, raw_val)) = trimmed.split_once('=') else {
+                continue;
+            };
+            let key = key.trim();
+            if key.is_empty() || env::var_os(key).is_some() {
+                continue;
+            }
+            let val = raw_val.trim().trim_matches('"').trim_matches('\'');
+            env::set_var(key, val);
+        }
+        break;
+    }
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    load_dotenv();
     work().await
 }

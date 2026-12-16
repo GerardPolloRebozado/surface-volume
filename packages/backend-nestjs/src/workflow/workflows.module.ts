@@ -6,6 +6,8 @@ import { ConnectionsModule } from '../connections/connections.module';
 import { PlanEgressService } from '../connections/plan-egress';
 import { CustomConnectorsModule } from '../custom-connectors/custom-connectors.module';
 import { ScheduleService } from '../scheduler/schedule.service';
+import { DeadLettersController } from './dead-letters.controller';
+import { DeadLettersService } from './dead-letters.service';
 import { WorkflowService } from './workflow.service';
 import { RunsService } from './runs.service';
 import { RunContextService } from './run-context';
@@ -23,9 +25,10 @@ import { WorkflowCrudService } from './workflow-crud.service';
     AccessPolicyModule,
     CustomConnectorsModule,
   ],
-  controllers: [RunsController, WorkflowsController],
+  controllers: [RunsController, WorkflowsController, DeadLettersController],
   providers: [
     ScheduleService,
+    DeadLettersService,
     WorkflowService,
     RunsService,
     WorkflowCrudService,
@@ -40,6 +43,7 @@ import { WorkflowCrudService } from './workflow-crud.service';
   ],
   exports: [
     RunsService,
+    DeadLettersService,
     RunContextService,
     ExecutorService,
     WorkflowCrudService,
