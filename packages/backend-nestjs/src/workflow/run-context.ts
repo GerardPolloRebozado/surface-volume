@@ -60,7 +60,10 @@ export class RunContextService {
   }
 
   private async credentialFor(connection: Connection): Promise<AppCredential> {
-    let credentials = this.crypto.decrypt(connection.credentialsEnc);
+    let credentials = this.crypto.decrypt(
+      connection.credentialsEnc,
+      connection.keyVersion,
+    );
     const app = findApp(connection.appId);
     const refresh = app?.auth.type === 'oauth2' ? app.auth.refresh : undefined;
     const refreshToken = credentials.refreshToken;

@@ -4,7 +4,10 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { findTrigger } from '../apps';
-import { ConnectionCryptoService } from '../connections/connection-crypto.service';
+import {
+  ConnectionCryptoService,
+  CredentialDecryptError,
+} from '../connections/connection-crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AccessPolicy } from '../admin/access-policy';
 import type { PlannerWindow } from '../workflow/planner';
@@ -88,7 +91,10 @@ export class HooksService {
 
     let signingSecret: string | undefined;
     if (trigger.webhookSecretEnc) {
-      const secret = this.crypto.decrypt(trigger.webhookSecretEnc);
+      const secret = this.webhookSecret(
+        trigger.webhookSecretEnc,
+        trigger.keyVersion,
+      );
       signingSecret =
         typeof secret.secret === 'string' ? secret.secret : undefined;
     }
@@ -128,5 +134,19 @@ export class HooksService {
       events,
       version.definition as unknown as PlannerWindow,
     );
+  }
+
+  private webhookSecret(
+    blob: Uint8Array,
+    keyVersion: number | null,
+  ): Record<string, unknown> {
+    try {
+      return this.crypto.decrypt(blob, keyVersion);
+    } catch (error) {
+      if (error instanceof CredentialDecryptError) {
+        throw new UnauthorizedException();
+      }
+      throw error;
+    }
   }
 }

@@ -193,6 +193,7 @@ helpers, not stack variables, and are deliberately absent from `.env.example`.
 | `INTERNAL_SERVICE_TOKEN` | required | Runner → internal API |
 | `CONNECTION_KEY` | required | 32-byte base64 AES key |
 | `CONNECTION_KEY_VERSION` | `1` | Stored with each encrypted blob |
+| `CONNECTION_KEYS_PREVIOUS` | empty | `version:key,...` retired keys, decrypt only; see `docs/security/encryption-at-rest.md` |
 | `APP_URL` | `http://localhost:8080` | Verification link base |
 | `SMTP_URL` | unset | If unset, mail is logged, links included |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | placeholders | Gmail, Drive and Calendar connect and refresh. Redirect URI: `${APP_URL}/connections/oauth/callback` |

@@ -160,7 +160,10 @@ export class OidcService {
       throw new OidcUnauthorizedError('Redirect URI does not match');
     }
 
-    const { verifier } = this.crypto.decrypt(oauthState.codeVerifierEnc) as {
+    const { verifier } = this.crypto.decrypt(
+      oauthState.codeVerifierEnc,
+      oauthState.keyVersion,
+    ) as {
       verifier?: unknown;
     };
     if (typeof verifier !== 'string') {
