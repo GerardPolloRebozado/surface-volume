@@ -67,6 +67,7 @@ internal fun WorkflowsPage(
     onToggle: (String, Boolean) -> Unit,
     onRun: (Workflow) -> Unit,
     onCreate: () -> Unit,
+    onOpen: (Workflow) -> Unit,
     onUseTemplate: (Template) -> Unit,
 ) {
     val colors = LocalAppColors.current
@@ -115,6 +116,7 @@ internal fun WorkflowsPage(
             onToggle = onToggle,
             onRun = onRun,
             onCreate = onCreate,
+            onOpen = onOpen,
         )
 
         TemplatesSection(onUse = onUseTemplate)
@@ -259,6 +261,7 @@ private fun WorkflowListCard(
     onToggle: (String, Boolean) -> Unit,
     onRun: (Workflow) -> Unit,
     onCreate: () -> Unit,
+    onOpen: (Workflow) -> Unit,
 ) {
     val colors = LocalAppColors.current
     val needle = query.trim().lowercase()
@@ -335,6 +338,7 @@ private fun WorkflowListCard(
                         workflow = workflow,
                         onToggle = { enabled -> onToggle(workflow.id, enabled) },
                         onRun = { onRun(workflow) },
+                        onOpen = { onOpen(workflow) },
                     )
                 }
             }
@@ -347,6 +351,7 @@ private fun WorkflowRow(
     workflow: Workflow,
     onToggle: (Boolean) -> Unit,
     onRun: () -> Unit,
+    onOpen: () -> Unit,
 ) {
     val colors = LocalAppColors.current
     val stepsLabel = tPlural(S.WorkflowsStepOne, S.WorkflowsStepOther, workflow.steps)
@@ -357,6 +362,7 @@ private fun WorkflowRow(
         val compact = maxWidth < 560.dp
         ListRow(
             modifier = Modifier.padding(horizontal = 4.dp),
+            onClick = onOpen,
             leading = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     workflow.services.take(if (compact) 2 else 3).forEach { service ->
