@@ -1,5 +1,13 @@
 import { CurrentUser } from '@nestjs/authentication';
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiCreatedResponse,
   ApiOkResponse,
@@ -10,6 +18,9 @@ import { TemplatesService } from './templates.service';
 import {
   ExportTemplateDto,
   ImportTemplateDto,
+  ListTemplatesDto,
+  SetTemplateVisibilityDto,
+  TemplateDetailDto,
   TemplateEntryDto,
   TemplateFileDto,
   UseTemplateDto,
@@ -21,10 +32,33 @@ export class TemplatesController {
   constructor(private readonly templates: TemplatesService) {}
 
   @Get()
-  @ApiOperation({ summary: 'List available workflow templates' })
+  @ApiOperation({ summary: 'List marketplace and personal templates' })
   @ApiOkResponse({ type: [TemplateEntryDto] })
-  list(@CurrentUser() user: { id: string }): Promise<TemplateEntryDto[]> {
-    return this.templates.list(user.id);
+  list(
+    @CurrentUser() user: { id: string },
+    @Query() query: ListTemplatesDto,
+  ): Promise<TemplateEntryDto[]> {
+    return this.templates.list(user.id, query);
+  }
+
+  @Get('shared/:token')
+  @ApiOperation({ summary: 'Read an unlisted template with its share token' })
+  @ApiOkResponse({ type: TemplateDetailDto })
+  shared(
+    @CurrentUser() user: { id: string },
+    @Param('token') token: string,
+  ): Promise<TemplateDetailDto> {
+    return this.templates.shared(user.id, token);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Read a template and its graph preview' })
+  @ApiOkResponse({ type: TemplateDetailDto })
+  detail(
+    @CurrentUser() user: { id: string },
+    @Param('id') id: string,
+  ): Promise<TemplateDetailDto> {
+    return this.templates.detail(user.id, id);
   }
 
   @Post('export')
@@ -47,6 +81,17 @@ export class TemplatesController {
     return this.templates.import(user.id, body.file);
   }
 
+  @Patch(':id/visibility')
+  @ApiOperation({ summary: 'Publish, unlist or hide one of your templates' })
+  @ApiOkResponse({ type: TemplateEntryDto })
+  visibility(
+    @CurrentUser() user: { id: string },
+    @Param('id') id: string,
+    @Body() body: SetTemplateVisibilityDto,
+  ): Promise<TemplateEntryDto> {
+    return this.templates.setVisibility(user.id, id, body.visibility);
+  }
+
   @Post(':id/use')
   @ApiOperation({ summary: 'Create a workflow from a template' })
   @ApiCreatedResponse()
@@ -55,6 +100,6 @@ export class TemplatesController {
     @Param('id') id: string,
     @Body() body: UseTemplateDto,
   ) {
-    return this.templates.use(user.id, id, body.connections);
+    return this.templates.use(user.id, id, body.connections, body.token);
   }
 }

@@ -4,7 +4,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { OPENAPI_UI_PATH, setupOpenApi } from '../src/openapi';
 
-type HttpMethod = 'get' | 'post' | 'put' | 'delete';
+type HttpMethod = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
 const MVP_ROUTES: ReadonlyArray<readonly [HttpMethod, string]> = [
   ['post', '/auth/sign-up'],
@@ -45,6 +45,9 @@ const MVP_ROUTES: ReadonlyArray<readonly [HttpMethod, string]> = [
   ['get', '/templates'],
   ['post', '/templates/export'],
   ['post', '/templates/import'],
+  ['get', '/templates/{id}'],
+  ['get', '/templates/shared/{token}'],
+  ['patch', '/templates/{id}/visibility'],
   ['post', '/templates/{id}/use'],
 ];
 
