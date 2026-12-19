@@ -46,6 +46,8 @@ data class AppColors(
     val bad: Color,
     val badSoft: Color,
     val focus: Color,
+    val canvas: Color,
+    val canvasDot: Color,
 )
 
 private val LightAppColors = AppColors(
@@ -70,6 +72,8 @@ private val LightAppColors = AppColors(
     bad = Color(0xFFBB1D28),
     badSoft = Color(0x1ABB1D28),
     focus = Color(0xFF1B6FC4),
+    canvas = Color(0xFFF1EFEB),
+    canvasDot = Color(0x261D1B21),
 )
 
 private val DarkAppColors = AppColors(
@@ -94,6 +98,8 @@ private val DarkAppColors = AppColors(
     bad = Color(0xFFFF8D80),
     badSoft = Color(0x24FF8D80),
     focus = Color(0xFF8DBCF5),
+    canvas = Color(0xFF19181B),
+    canvasDot = Color(0x21FFFFFF),
 )
 
 val LocalAppColors = staticCompositionLocalOf { LightAppColors }

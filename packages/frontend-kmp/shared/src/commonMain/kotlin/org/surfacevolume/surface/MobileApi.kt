@@ -21,6 +21,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import org.surfacevolume.core.AppCatalogueEntry
 import org.surfacevolume.core.ConnectionResource
 import org.surfacevolume.core.WorkflowListItem
@@ -71,33 +72,23 @@ data class ApiRunNow(val runId: String)
 data class ApiConnectionTest(val ok: Boolean, val message: String? = null)
 
 @Serializable
-data class TriggerPayload(
-    val id: String = "trigger",
-    val appId: String,
-    val triggerKey: String,
-    val credentialId: String? = null,
-    val inputs: Map<String, JsonElement> = emptyMap(),
+data class ApiRunStep(
+    val nodeId: String,
+    val status: String,
 )
 
 @Serializable
-data class ActionPayload(
+data class ApiRunDetail(
     val id: String,
-    val type: String = "action",
-    val appId: String,
-    val actionKey: String,
-    val credentialId: String? = null,
-    val inputs: Map<String, String> = emptyMap(),
+    val status: String,
+    val steps: List<ApiRunStep> = emptyList(),
 )
 
 @Serializable
-data class LinkPayload(val id: String, val from: String, val to: String)
+data class PreviewActionPayload(val inputs: Map<String, String>)
 
 @Serializable
-data class DefinitionPayload(
-    val trigger: TriggerPayload,
-    val nodes: List<ActionPayload>,
-    val links: List<LinkPayload>,
-)
+data class ApiActionPreview(val request: JsonElement)
 
 @Serializable
 data class CreateWorkflowPayload(val name: String)
@@ -106,7 +97,7 @@ data class CreateWorkflowPayload(val name: String)
 data class CreateConnectionPayload(val appId: String, val credentials: Map<String, String>)
 
 @Serializable
-data class SaveWorkflowPayload(val name: String, val definition: DefinitionPayload)
+data class SaveWorkflowPayload(val name: String, val definition: JsonObject)
 
 const val OIDC_REDIRECT_URI = "surfacevolume://auth/callback"
 
@@ -290,7 +281,7 @@ object MobileApi {
     suspend fun workflow(config: ApiConfig, id: String): ApiWorkflowDetail =
         call(config, "/workflows/$id")
 
-    suspend fun saveWorkflow(config: ApiConfig, id: String, name: String, definition: DefinitionPayload): ApiWorkflowInfo =
+    suspend fun saveWorkflow(config: ApiConfig, id: String, name: String, definition: JsonObject): ApiWorkflowInfo =
         call(config, "/workflows/$id", HttpMethod.Put, serializerJson.encodeToString(SaveWorkflowPayload(name, definition)))
 
     suspend fun enableWorkflow(config: ApiConfig, id: String): ApiWorkflowInfo =
@@ -301,6 +292,17 @@ object MobileApi {
 
     suspend fun runWorkflow(config: ApiConfig, id: String): ApiRunNow =
         call(config, "/workflows/$id/run", HttpMethod.Post)
+
+    suspend fun runDetail(config: ApiConfig, id: String): ApiRunDetail =
+        call(config, "/runs/${id.encodeURLParameter()}")
+
+    suspend fun previewAction(config: ApiConfig, appId: String, actionKey: String, inputs: Map<String, String>): ApiActionPreview =
+        call(
+            config,
+            "/apps/${appId.encodeURLParameter()}/actions/${actionKey.encodeURLParameter()}/preview",
+            HttpMethod.Post,
+            serializerJson.encodeToString(PreviewActionPayload(inputs)),
+        )
 
     suspend fun deleteWorkflow(config: ApiConfig, id: String) {
         call<Unit>(config, "/workflows/$id", HttpMethod.Delete)

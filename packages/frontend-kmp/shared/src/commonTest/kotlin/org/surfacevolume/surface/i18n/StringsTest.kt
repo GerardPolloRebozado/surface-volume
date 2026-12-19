@@ -39,7 +39,7 @@ class StringsTest {
     fun argumentsAreSubstituted() {
         assertEquals("Connecter Mastodon", translate(Language.FR, S.ServicesConnectApp, "Mastodon"))
         assertEquals("2 of 3 connected", translate(Language.EN, S.ServicesConnectedCount, 2, 3))
-        assertEquals("Thanks {{ trigger.account }}", translate(Language.EN, S.BuilderStatusPlaceholder))
+        assertEquals("{{ trigger.statusContent }}", translate(Language.EN, S.BuilderLeftPlaceholder))
     }
 
     @Test

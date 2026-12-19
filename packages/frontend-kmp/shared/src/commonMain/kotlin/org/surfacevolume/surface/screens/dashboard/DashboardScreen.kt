@@ -174,8 +174,7 @@ fun DashboardScreen(
             workflowId = building,
             apps = apps,
             connections = connections.toList(),
-            onBack = { building = null },
-            onSaved = { building = null; refresh() },
+            onBack = { building = null; refresh() },
         )
         return
     }
@@ -244,6 +243,7 @@ fun DashboardScreen(
                             }
                         }
                     },
+                    onOpen = { workflow -> building = workflow.id },
                     onUseTemplate = {},
                 )
                 DashboardTab.Runs -> RunsPage(
