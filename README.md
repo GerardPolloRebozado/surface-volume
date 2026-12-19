@@ -588,6 +588,7 @@ Web through Ingress: http://localhost:8090. API: http://localhost:8080/health. T
 
 ## Documentation
 
+Full index: [`docs/README.md`](docs/README.md).
 Every Markdown document is built into a searchable documentation site with
 grouped navigation, light/dark themes and links back to the source:
 
