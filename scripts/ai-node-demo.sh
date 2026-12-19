@@ -6,6 +6,8 @@
 #   bash scripts/ai-node-demo.sh quota     # API started with AI_DAILY_CALLS_PER_USER=2
 #   bash scripts/ai-node-demo.sh timeout   # API started with AI_PROVIDER=anthropic, AI_TIMEOUT_MS=500,
 #                                          # ANTHROPIC_BASE_URL=http://127.0.0.1:9555 (scripts/ai-hanging-provider.mjs)
+#   bash scripts/ai-node-demo.sh prompts   # AI-PROMPT: bad version live, rollback in active.json, node pin.
+#                                          # Edits PROMPTS_DIR/active.json and restores it on exit.
 #
 # Each mode signs up a fresh user, so quotas and caches never leak between modes.
 set -euo pipefail
@@ -170,10 +172,66 @@ limit_run() {
   done
 }
 
+PROMPTS_DIR="${PROMPTS_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/packages/backend-nestjs/prompts}"
+
+set_active_classify() {
+  jq --arg v "$1" '.classify = $v' "$PROMPTS_DIR/active.json.demo-backup" > "$PROMPTS_DIR/active.json"
+  echo "active.json -> classify: $(jq -r .classify "$PROMPTS_DIR/active.json")"
+}
+
+classify_only() {
+  local connection="$1" pin="$2"
+  jq -n --arg c "$connection" --arg pin "$pin" '{
+    trigger: { id: "trigger", appId: "timer", triggerKey: "every_interval", inputs: { interval_minutes: "60" } },
+    nodes: [
+      { id: "classify_1", type: "action", appId: "ai", actionKey: "classify", credentialId: $c,
+        inputs: { text: "The builder crashes every time I drop a second node.",
+                  categories: "question, bug, praise, spam", useCache: false, promptVersion: $pin } }
+    ],
+    links: [ { id: "l1", from: "trigger", to: "classify_1" } ]
+  }'
+}
+
+classify_result() {
+  api GET "/runs/$1" | jq -c '.steps[] | select(.nodeId == "classify_1") | {status, promptVersion: .outputs.meta.promptVersion, category: .outputs.category, reason: .outputs.reason}'
+}
+
+prompts() {
+  cp "$PROMPTS_DIR/active.json" "$PROMPTS_DIR/active.json.demo-backup"
+  trap 'mv "$PROMPTS_DIR/active.json.demo-backup" "$PROMPTS_DIR/active.json"; echo "active.json restored"' EXIT
+  sign_up
+  local connection workflow run
+  connection="$(connect_ai)"
+  workflow="$(new_workflow 'AI prompt rollback')"
+  save "$workflow" 'AI prompt rollback' "$(classify_only "$connection" "")"
+
+  say "1. The bad prompt change is live (no pin on the node)"
+  set_active_classify classify@3
+  run="$(run_and_wait "$workflow")"; echo "run $run: $(classify_result "$run")"
+
+  say "2. Rollback: active.json points back to classify@2; same API process, no source change"
+  set_active_classify classify@2
+  run="$(run_and_wait "$workflow")"; echo "run $run: $(classify_result "$run")"
+
+  say "3. Per-node pin: promptVersion = classify@1 saved on the node (new workflow version)"
+  save "$workflow" 'AI prompt rollback' "$(classify_only "$connection" classify@1)"
+  run="$(run_and_wait "$workflow")"; echo "run $run: $(classify_result "$run")"
+
+  say "4. Unknown version pinned: the step fails before any call"
+  save "$workflow" 'AI prompt rollback' "$(classify_only "$connection" classify@9)"
+  run="$(run_and_wait "$workflow")"
+  api GET "/runs/$run" | jq -c '.steps[] | select(.nodeId == "classify_1") | {status, errorKind, errorMessage}'
+
+  say "5. Recorded version of every outbound call (ai_invocations.request)"
+  docker exec "$PG_CONTAINER" psql -U postgres -d surface_volume -c \
+    "select i.created_at, i.request->>'promptVersion' as prompt_version, i.response->>'category' as category from ai_invocations i join run_steps s on s.id = i.step_id join workflow_runs r on r.id = s.run_id where r.user_id = '$USER_ID' order by i.created_at" 2>/dev/null || echo "n/a"
+}
+
 case "$MODE" in
   core) core ;;
   size) say "Size limit (AI_MAX_INPUT_CHARS)"; limit_run 'AI size' "This text is long enough to cross a fifty character limit." 1 ;;
   quota) say "Daily call quota (AI_DAILY_CALLS_PER_USER)"; limit_run 'AI quota' "Is there a way to export my data? question" 3 ;;
   timeout) say "Timeout (AI_TIMEOUT_MS)"; limit_run 'AI timeout' "A bug report" 1 ;;
-  *) echo "usage: $0 core|size|quota|timeout" >&2; exit 2 ;;
+  prompts) prompts ;;
+  *) echo "usage: $0 core|size|quota|timeout|prompts" >&2; exit 2 ;;
 esac

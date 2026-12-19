@@ -5,7 +5,7 @@ import {
 } from '@anthropic-ai/sdk';
 import { ActionError } from '../../../workflow/actions.types';
 import { readAiConfig } from '../ai.config';
-import { buildRequest } from '../ai.request';
+import { requestFor as buildRequest } from '../ai.testing-spec';
 import { classifyTask } from '../actions/classify';
 import {
   AnthropicModel,

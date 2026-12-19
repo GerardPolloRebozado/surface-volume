@@ -2,6 +2,7 @@ import { Module, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { readAiConfig } from '../apps/ai/ai.config';
 import { AiRuntime, setAiRuntime } from '../apps/ai/ai.runtime';
 import { languageModels } from '../apps/ai/models/model-factory';
+import { PromptLibrary } from '../apps/ai/prompt-library';
 import { UsersModule } from '../users/users.module';
 import { PrismaAiCacheStore, PrismaAiUsageStore } from './ai.stores';
 
@@ -28,8 +29,18 @@ export class AiModule implements OnModuleInit, OnModuleDestroy {
       AI_DAILY_TOKENS_PER_USER: process.env.AI_DAILY_TOKENS_PER_USER,
       AI_CACHE_TTL_SEC: process.env.AI_CACHE_TTL_SEC,
     });
+    const prompts = new PromptLibrary(
+      process.env.AI_PROMPTS_DIR?.trim() || undefined,
+    );
+    prompts.checkActive();
     setAiRuntime(
-      new AiRuntime(config, languageModels(config), this.cache, this.usage),
+      new AiRuntime(
+        config,
+        languageModels(config),
+        this.cache,
+        this.usage,
+        prompts,
+      ),
     );
   }
 
