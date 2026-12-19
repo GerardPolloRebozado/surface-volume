@@ -51,6 +51,16 @@ export class TemplatesController {
     return this.templates.shared(user.id, token);
   }
 
+  @Post('shared/:token/import')
+  @ApiOperation({ summary: 'Copy an unlisted template into your own library' })
+  @ApiCreatedResponse({ type: TemplateEntryDto })
+  importShared(
+    @CurrentUser() user: { id: string },
+    @Param('token') token: string,
+  ): Promise<TemplateEntryDto> {
+    return this.templates.importShared(user.id, token);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Read a template and its graph preview' })
   @ApiOkResponse({ type: TemplateDetailDto })

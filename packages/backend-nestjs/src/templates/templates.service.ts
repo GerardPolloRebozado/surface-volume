@@ -347,6 +347,29 @@ export class TemplatesService {
     return rows.map((row) => toEntry(row as TemplateRow, userId));
   }
 
+  async importShared(userId: string, token: string): Promise<TemplateEntryDto> {
+    const source = await this.prisma.template.findUnique({
+      where: { shareToken: token },
+    });
+    if (!source || source.visibility !== TemplateVisibility.unlisted) {
+      throw new NotFoundException('Template not found');
+    }
+    const created = await this.prisma.template.create({
+      data: {
+        slug: `imported-${randomUUID().slice(0, 8)}`,
+        authorId: userId,
+        visibility: TemplateVisibility.private,
+        title: source.title,
+        description: source.description,
+        definition: source.definition,
+        schemaVersion: source.schemaVersion,
+        requiredApps: source.requiredApps,
+      },
+      include: { author: { select: { username: true, email: true } } },
+    });
+    return toEntry(created as TemplateRow, userId);
+  }
+
   async detail(userId: string, id: string): Promise<TemplateDetailDto> {
     const row = await this.prisma.template.findUnique({
       where: { id },

@@ -47,6 +47,7 @@ const MVP_ROUTES: ReadonlyArray<readonly [HttpMethod, string]> = [
   ['post', '/templates/import'],
   ['get', '/templates/{id}'],
   ['get', '/templates/shared/{token}'],
+  ['post', '/templates/shared/{token}/import'],
   ['patch', '/templates/{id}/visibility'],
   ['post', '/templates/{id}/use'],
 ];
