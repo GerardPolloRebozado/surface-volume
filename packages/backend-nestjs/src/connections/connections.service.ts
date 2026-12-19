@@ -13,7 +13,7 @@ import { ActionError } from '../workflow';
 import { assertSafeBaseUrl } from './egress';
 import {
   ConnectionCryptoService,
-  CredentialDecryptError,
+  isCredentialReadError,
 } from './connection-crypto.service';
 import type {
   ConnectionResourceDto,
@@ -179,8 +179,7 @@ export class ConnectionsService {
     try {
       credentials = this.decrypt(row);
     } catch (error) {
-      if (!(error instanceof CredentialDecryptError)) throw error;
-      await this.markCredentialRejected(id, error.message);
+      if (!isCredentialReadError(error)) throw error;
       return { ok: false, account: row.displayName, message: error.message };
     }
 

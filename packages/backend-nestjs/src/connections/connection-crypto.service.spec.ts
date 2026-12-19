@@ -1,6 +1,8 @@
 import {
   ConnectionCryptoService,
   CredentialDecryptError,
+  CredentialKeyringError,
+  isCredentialReadError,
   loadKeyring,
 } from './connection-crypto.service';
 import { planRotation } from './key-rotation';
@@ -50,7 +52,7 @@ describe('ConnectionCryptoService', () => {
       }
       expect(caught).toBeInstanceOf(CredentialDecryptError);
       expect((caught as Error).message).toBe(
-        'Stored credentials failed the integrity check; reconnect the account',
+        'Stored credentials failed the integrity check; verify the configured keys before reconnecting the account',
       );
       expect((caught as Error).message).not.toContain(token);
     }
@@ -72,7 +74,7 @@ describe('ConnectionCryptoService', () => {
     expect(crypto.encrypt({ accessToken: token }).keyVersion).toBe(2);
   });
 
-  it('refuses a blob whose key version was retired', () => {
+  it('reports a missing key as an operator keyring error, not a dead credential', () => {
     withEnv({ CONNECTION_KEY: oldKey, CONNECTION_KEY_VERSION: '1' });
     const old = crypto.encrypt({ accessToken: token });
 
@@ -83,10 +85,20 @@ describe('ConnectionCryptoService', () => {
     });
 
     expect(() => crypto.decrypt(old.credentialsEnc, old.keyVersion)).toThrow(
-      new CredentialDecryptError(
-        'No decryption key is configured for key version 1',
+      new CredentialKeyringError(
+        'No decryption key is configured for key version 1; restore it in CONNECTION_KEYS_PREVIOUS',
       ),
     );
+  });
+
+  it('distinguishes keyring errors from integrity failures', () => {
+    expect(isCredentialReadError(new CredentialKeyringError('missing'))).toBe(
+      true,
+    );
+    expect(isCredentialReadError(new CredentialDecryptError('tampered'))).toBe(
+      true,
+    );
+    expect(isCredentialReadError(new Error('provider 401'))).toBe(false);
   });
 
   it('does not decrypt a version-1 blob with the version-2 key', () => {
@@ -107,10 +119,14 @@ describe('ConnectionCryptoService', () => {
 
 describe('loadKeyring', () => {
   it('requires CONNECTION_KEY', () => {
+    expect(() => loadKeyring({})).toThrow(CredentialKeyringError);
     expect(() => loadKeyring({})).toThrow('CONNECTION_KEY is not set');
   });
 
   it('rejects a short key', () => {
+    expect(() =>
+      loadKeyring({ CONNECTION_KEY: Buffer.alloc(16).toString('base64') }),
+    ).toThrow(CredentialKeyringError);
     expect(() =>
       loadKeyring({ CONNECTION_KEY: Buffer.alloc(16).toString('base64') }),
     ).toThrow('CONNECTION_KEY must be 32 bytes');
@@ -119,7 +135,7 @@ describe('loadKeyring', () => {
   it('rejects a malformed previous key entry', () => {
     expect(() =>
       loadKeyring({ CONNECTION_KEY: newKey, CONNECTION_KEYS_PREVIOUS: oldKey }),
-    ).toThrow('CONNECTION_KEYS_PREVIOUS entries must be version:key');
+    ).toThrow(CredentialKeyringError);
   });
 
   it('lets the current key win over a previous entry with the same version', () => {
@@ -173,7 +189,7 @@ describe('planRotation', () => {
       {
         id: 'tampered',
         message:
-          'Stored credentials failed the integrity check; reconnect the account',
+          'Stored credentials failed the integrity check; verify the configured keys before reconnecting the account',
       },
     ]);
 

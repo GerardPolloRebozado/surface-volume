@@ -25,10 +25,13 @@ detected and refused.
   decrypt.
 - `decrypt(blob, keyVersion)` selects the key by the row's `key_version`. Every
   caller passes it.
-- A GCM failure or an unknown version raises `CredentialDecryptError` with a fixed
-  message. Callers treat it as a dead credential, the same as invariant 8
-  (`auth_expired`): the step fails, the connection is rejected and its triggers
-  stop. A webhook whose secret cannot be read gets `401`.
+- A GCM failure raises `CredentialDecryptError`; a missing key version or bad key
+  configuration raises `CredentialKeyringError`. Both carry a fixed message that
+  never contains the value. Neither maps to `auth_expired`: the step fails as
+  `fatal`, a poll backs off and stays enabled, and `test()` returns `ok: false`
+  without disabling the connection. A webhook whose secret cannot be read gets
+  `401`. Only a provider `401` (or genuine missing permission) rejects a
+  connection, per invariant 8.
 - `scripts/rotate-connection-key.ts` (`pnpm run rotate:key`) re-encrypts every
   `*_enc` column with the current key. It uses a compare-and-set on
   `key_version`, so a concurrent OAuth refresh wins.
@@ -40,8 +43,12 @@ migration is needed.
 
 - Rotation runs online: deploy with both keys, re-encrypt, then drop the old key.
   The procedure is in `docs/security/encryption-at-rest.md`.
-- Dropping a previous key before re-encryption finishes disables the connections
-  still on it. Users must reconnect; nothing leaks.
+- Dropping a previous key before re-encryption finishes makes the rows still on it
+  unreadable: runs fail `fatal` and polls back off, but no connection is disabled.
+  Restoring the key and restarting the API is enough; users do not reconnect.
+  Nothing leaks. Reconnecting is a last resort for a genuinely unusable blob.
+- An operator key error is visible in `RunStep.errorMessage` and
+  `WorkflowTrigger.lastError`; there is no health alert for it yet.
 - The key still sits in the API's environment. A KMS with envelope encryption, and
   binding the row id as GCM associated data, remain possible later changes. Both
   would change the blob format and need their own record.

@@ -6,7 +6,7 @@ import {
 import { findTrigger } from '../apps';
 import {
   ConnectionCryptoService,
-  CredentialDecryptError,
+  isCredentialReadError,
 } from '../connections/connection-crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AccessPolicy } from '../admin/access-policy';
@@ -143,7 +143,7 @@ export class HooksService {
     try {
       return this.crypto.decrypt(blob, keyVersion);
     } catch (error) {
-      if (error instanceof CredentialDecryptError) {
+      if (isCredentialReadError(error)) {
         throw new UnauthorizedException();
       }
       throw error;

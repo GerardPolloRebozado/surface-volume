@@ -202,13 +202,13 @@ psql_q "select 'byte 40 after:  ' || get_byte(credentials_enc, 40) from connecti
 RUNNER_CALLS_BEFORE="$(grep -c '"call.id"' "$OUT/runner.log" || true)"
 probe run | tee "$OUT/run-2.txt"
 check "run 2 step refused by the API before a plan is built" \
-  "$(grep -c 'step post failed auth_expired Stored credentials failed the integrity check' "$OUT/run-2.txt" || true)" 1
+  "$(grep -c 'step post failed fatal Stored credentials failed the integrity check' "$OUT/run-2.txt" || true)" 1
 check "runner made no provider call for run 2" \
   "$(grep -c '"call.id"' "$OUT/runner.log" || true)" "$RUNNER_CALLS_BEFORE"
 psql_q "select 'connection status ' || status || ': ' || last_error from connections" \
   | tee "$OUT/tamper-status.txt"
-check "connection disabled after tamper" \
-  "$(grep -c '^connection status error' "$OUT/tamper-status.txt" || true)" 1
+check "connection stays active after tamper (no mass-disconnect)" \
+  "$(grep -c '^connection status active:' "$OUT/tamper-status.txt" || true)" 1
 probe test | tee "$OUT/tamper-test.txt"
 check "connection test refuses the tampered credential" \
   "$(grep -c 'failed the integrity check' "$OUT/tamper-test.txt" || true)" 1

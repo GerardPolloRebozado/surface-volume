@@ -1,11 +1,30 @@
 import { Injectable } from '@nestjs/common';
 import { decryptJson, encryptJson } from './connection-cipher';
 
+export class CredentialKeyringError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'CredentialKeyringError';
+  }
+}
+
 export class CredentialDecryptError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'CredentialDecryptError';
   }
+}
+
+export type CredentialReadError =
+  CredentialKeyringError | CredentialDecryptError;
+
+export function isCredentialReadError(
+  error: unknown,
+): error is CredentialReadError {
+  return (
+    error instanceof CredentialKeyringError ||
+    error instanceof CredentialDecryptError
+  );
 }
 
 export interface ConnectionKeyring {
@@ -15,21 +34,22 @@ export interface ConnectionKeyring {
 
 function parseKey(value: string, name: string): Buffer {
   const key = Buffer.from(value, 'base64');
-  if (key.length !== 32) throw new Error(`${name} must be 32 bytes`);
+  if (key.length !== 32)
+    throw new CredentialKeyringError(`${name} must be 32 bytes`);
   return key;
 }
 
 function parseVersion(value: string, name: string): number {
   const version = Number(value);
   if (!Number.isInteger(version) || version < 1) {
-    throw new Error(`${name} must be a positive integer`);
+    throw new CredentialKeyringError(`${name} must be a positive integer`);
   }
   return version;
 }
 
 export function loadKeyring(env: NodeJS.ProcessEnv): ConnectionKeyring {
   const current = env.CONNECTION_KEY;
-  if (!current) throw new Error('CONNECTION_KEY is not set');
+  if (!current) throw new CredentialKeyringError('CONNECTION_KEY is not set');
 
   const currentVersion = parseVersion(
     env.CONNECTION_KEY_VERSION ?? '1',
@@ -42,7 +62,9 @@ export function loadKeyring(env: NodeJS.ProcessEnv): ConnectionKeyring {
     if (!trimmed) continue;
     const separator = trimmed.indexOf(':');
     if (separator < 1) {
-      throw new Error('CONNECTION_KEYS_PREVIOUS entries must be version:key');
+      throw new CredentialKeyringError(
+        'CONNECTION_KEYS_PREVIOUS entries must be version:key',
+      );
     }
     const version = parseVersion(
       trimmed.slice(0, separator),
@@ -84,8 +106,8 @@ export class ConnectionCryptoService {
     const version = keyVersion ?? currentVersion;
     const key = keys.get(version);
     if (!key) {
-      throw new CredentialDecryptError(
-        `No decryption key is configured for key version ${version}`,
+      throw new CredentialKeyringError(
+        `No decryption key is configured for key version ${version}; restore it in CONNECTION_KEYS_PREVIOUS`,
       );
     }
 
@@ -93,7 +115,7 @@ export class ConnectionCryptoService {
       return decryptJson(key, blob);
     } catch {
       throw new CredentialDecryptError(
-        'Stored credentials failed the integrity check; reconnect the account',
+        'Stored credentials failed the integrity check; verify the configured keys before reconnecting the account',
       );
     }
   }

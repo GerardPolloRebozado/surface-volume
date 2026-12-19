@@ -119,8 +119,12 @@ update connections
 
 Next, press **Test** on the connection in Services, or run any workflow that uses
 it. The test returns `ok: false` with "Stored credentials failed the integrity
-check; reconnect the account". The connection moves to `error`, and its triggers
-are disabled.
+check; verify the configured keys before reconnecting the account". A run fails
+the step as `fatal`, without building a plan for the runner. The connection stays
+`active` and its triggers stay enabled: a local key or integrity failure is not a
+dead provider credential (invariant 8). To recover, restore the correct key, undo
+the byte change (or restore a clean backup) and retry. Only reconnect the account
+if the key is confirmed correct and the blob is genuinely unusable.
 
 ## Observed evidence
 
@@ -163,12 +167,12 @@ byte 40 before: 213
 byte 40 after:  212
 run 01a274f6-f05f-75da-ab81-312f0942d5fd status failed
   step trigger succeeded
-  step post failed auth_expired Stored credentials failed the integrity check; reconnect the account
+  step post failed fatal Stored credentials failed the integrity check; verify the configured keys before reconnecting the account
 PASS  run 2 step refused by the API before a plan is built (1)
 PASS  runner made no provider call for run 2 (6)
-connection status error: Stored credentials failed the integrity check; reconnect the account
-PASS  connection disabled after tamper (1)
-POST /connections/:id/test -> 200 {"ok":false,"account":"seccrypto-probe display name","message":"Stored credentials failed the integrity check; reconnect the account"}
+connection status active: null
+PASS  connection stays active after tamper (1)
+POST /connections/:id/test -> 200 {"ok":false,"account":"seccrypto-probe display name","message":"Stored credentials failed the integrity check; verify the configured keys before reconnecting the account"}
 PASS  connection test refuses the tampered credential (1)
 
 === 8. logs again, after rotation and tamper ===
@@ -182,20 +186,23 @@ The ciphertext row shows the stored layout: a 12-byte IV, a 16-byte GCM tag, the
 the ciphertext. The 118-byte blob for a 90-byte JSON object is 28 bytes of IV and
 tag plus ciphertext of the same length as the plaintext.
 
-Unit tests (`jest src/connections src/internal`, 2026-12-14): 7 suites, 39 tests
-passed. They include:
+Unit tests (`jest src/connections src/internal src/triggers`, 2026-12-19): 4 suites,
+17 tests passed. They include:
 
 - `connection-crypto.service.spec.ts`: the ciphertext does not contain the token;
   a flipped byte in the IV, the tag or the ciphertext is refused, and the error
   does not echo the token; a v1 blob still decrypts after rotation to v2 while
-  v1 is listed in `CONNECTION_KEYS_PREVIOUS`; a v1 blob is refused once v1 is
-  retired; key parsing errors.
+  v1 is listed in `CONNECTION_KEYS_PREVIOUS`; a missing v1 key raises the distinct
+  `CredentialKeyringError`; key parsing errors.
 - `planRotation`: old rows are re-encrypted, rows already current are skipped, and
   a tampered row is reported, not rewritten.
-- `connections.service.spec.ts`: `test()` on a tampered blob returns `ok: false`
-  and disables the connection.
+- `connections.service.spec.ts`: `test()` on a tampered blob or a missing key
+  returns `ok: false` and does **not** disable the connection.
 - `step-runner.service.spec.ts`: a claim whose credential cannot be decrypted
-  fails the step as `auth_expired` and does not call the executor.
+  fails the step as `fatal`, does not call the executor and does not reject the
+  connection.
+- `triggers.service.spec.ts`: a poll whose credential cannot be decrypted backs
+  off and is re-enqueued; the trigger stays enabled.
 
 ## Protection
 
@@ -203,10 +210,10 @@ passed. They include:
 |---|---|
 | AES-256-GCM, 96-bit random IV per encryption, 128-bit tag; blob = `iv ‖ tag ‖ ciphertext` | `packages/backend-nestjs/src/connections/connection-cipher.ts` |
 | Keyring: current key + version, retired keys for decrypt only; the row's `key_version` selects the key | `src/connections/connection-crypto.service.ts` (`loadKeyring`, `decrypt(blob, keyVersion)`) |
-| A failed tag check or an unknown key version raises `CredentialDecryptError` with a fixed message that never contains the value | same file |
-| Run path: the step fails as `auth_expired`, the connection moves to `error`, its triggers stop; no plan is built, so the runner never sees the blob | `src/internal/step-runner.service.ts` (`claimInner`) |
-| Poll path: the connection is rejected and the trigger lease released | `src/triggers/triggers.service.ts` (`triggerContext`) |
-| Connection test: `ok: false`, connection rejected | `src/connections/connections.service.ts` (`test`) |
+| A failed tag check raises `CredentialDecryptError`; a missing key or bad key config raises `CredentialKeyringError`. Both have fixed messages that never contain the value, and neither is a provider auth failure | same file |
+| Run path: the step fails as `fatal`, the connection stays `active`; no plan is built, so the runner never sees the blob | `src/internal/step-runner.service.ts` (`claimInner`) |
+| Poll path: the trigger backs off with `lastError` and is re-enqueued; it stays enabled and recovers when the key is restored | `src/triggers/triggers.service.ts` (`triggerContext`, `fail`) |
+| Connection test: `ok: false` with an operator-actionable message, connection stays `active` | `src/connections/connections.service.ts` (`test`) |
 | Webhook secret that fails to decrypt: `401` | `src/hooks/hooks.service.ts` (`webhookSecret`) |
 | Re-encryption job for key rotation | `scripts/rotate-connection-key.ts`, `src/connections/key-rotation.ts` |
 | Credentials leave the API only inside a plan sent to the runner over the internal API, in request headers; they are never in Redis, `RunStep.inputs`, URLs or logs | `docs/agents/credentials.md`, runner `redaction.rs` |
@@ -266,12 +273,29 @@ leaves, or on a schedule.
 **Data still encrypted with a previous key.** It stays readable as long as that
 version is listed in `CONNECTION_KEYS_PREVIOUS`. If a version is removed too
 early, every row still on it fails with "No decryption key is configured for key
-version N". The application treats that the same as a tampered blob: the step
-fails, and the connection moves to `error`. The user must reconnect, so the data
-is unusable but nothing leaks. To recover, add the version back and re-run the
-script. Backups taken before the rotation still need the old key. Keep it, sealed,
-for the backup retention period, or accept that those backups can no longer be
-read.
+version N; restore it in CONNECTION_KEYS_PREVIOUS". Runs fail as `fatal` and polls
+back off, but no connection is disabled and no user has to reconnect. To recover,
+add the version back (or roll back `CONNECTION_KEY`/`CONNECTION_KEY_VERSION`),
+restart the API and re-run the rotation script. Backups taken before the rotation
+still need the old key. Keep it, sealed, for the backup retention period, or
+accept that those backups can no longer be read.
+
+### Non-destructive recovery path
+
+A local key problem is an operator incident, not a dead user credential. The
+distinction is deliberate so that one bad deployment cannot mass-disable healthy
+connections (invariant 8):
+
+| Symptom | Error | Effect | Recovery |
+|---|---|---|---|
+| Key version not in the keyring, missing or malformed `CONNECTION_KEY` | `CredentialKeyringError` | Step fails `fatal`; poll backs off; test returns `ok: false`; connection stays `active` | Restore the key/version in the environment, restart the API, retry. No reconnect. |
+| Valid key in the keyring but the GCM tag does not match (wrong key value, tampered blob) | `CredentialDecryptError` | Same as above | Confirm the configured key is the one that wrote the row; if it is, restore a clean copy of the blob. Reconnect only as a last resort. |
+| Provider answers `401` or a genuine missing-permission error | `ActionError('auth_expired')` | `markCredentialRejected` disables the connection and its triggers | The user reconnects. |
+
+The error is stored in `RunStep.errorMessage` and `WorkflowTrigger.lastError`, so
+an operator can see it without the value ever reaching a log or a job payload.
+Polls are retried with backoff, so once the key is restored the next poll resumes
+normally. There is no automatic health alert for a keyring problem yet.
 
 ## Verification
 
@@ -287,7 +311,8 @@ from a run that never happened:
   `debug` level, including `reqwest` and `hyper` connection logs.
 - The tamper is shown as a byte value before and after. After it, run 2 fails with
   the integrity message, the runner's provider-call count does not change, and
-  the connection row shows `error` with the same message.
+  the connection row stays `active` with no `last_error`. Provider failures and
+  local key failures are therefore distinguishable in the evidence.
 - Rotation is shown three ways: the `key_version` column, a successful decrypt
   with only the v2 key, and a refused decrypt with only the v1 key.
 

@@ -33,7 +33,7 @@ import {
 import { RunContextService } from '../workflow/run-context';
 import { RunsService } from '../workflow/runs.service';
 import { ConnectionsService } from '../connections/connections.service';
-import { CredentialDecryptError } from '../connections/connection-crypto.service';
+import { isCredentialReadError } from '../connections/connection-crypto.service';
 import type { RunContext } from '../workflow/context.types';
 import { AccessPolicy } from '../admin/access-policy';
 import { backendMetrics } from '../telemetry/metrics';
@@ -183,13 +183,13 @@ export class StepRunnerService {
         inputs,
       });
     } catch (error) {
-      if (!(error instanceof CredentialDecryptError)) throw error;
+      if (!isCredentialReadError(error)) throw error;
       return this.finish(
         prepared,
         {
           status: 'failed',
           outputs: {},
-          errorKind: 'auth_expired',
+          errorKind: 'fatal',
           errorMessage: error.message,
         },
         attempt,

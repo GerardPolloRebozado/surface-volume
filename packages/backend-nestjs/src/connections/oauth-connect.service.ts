@@ -197,7 +197,10 @@ export class OAuthConnectService {
     let verifier: string | undefined;
     if (outcome.row.codeVerifierEnc) {
       try {
-        const decrypted = this.crypto.decrypt(outcome.row.codeVerifierEnc) as {
+        const decrypted = this.crypto.decrypt(
+          outcome.row.codeVerifierEnc,
+          outcome.row.keyVersion,
+        ) as {
           verifier?: unknown;
         };
         if (
