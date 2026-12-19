@@ -5,7 +5,7 @@ import {
 } from '@anthropic-ai/sdk';
 import { ActionError } from '../../../workflow/actions.types';
 import { readAiConfig } from '../ai.config';
-import { buildRequest } from '../ai.request';
+import { requestFor as buildRequest } from '../ai.testing-spec';
 import { classifyTask } from '../actions/classify';
 import {
   AnthropicModel,
@@ -15,7 +15,7 @@ import {
 import { ModelTimeoutError } from './language-model';
 
 const API_KEY = 'sk-test-not-a-real-key';
-const config = readAiConfig({ AI_PROVIDER: 'anthropic' });
+const config = readAiConfig({ AI_PROVIDER: 'live' });
 const task = classifyTask({ text: 'a bug', categories: 'bug, question' });
 const call = { task, request: buildRequest(task, config), timeoutMs: 500 };
 

@@ -1,4 +1,6 @@
 import type { AppDefinition } from '../../workflow';
+import { createDatabaseItemAction } from './actions/create-database-item.action';
+import { updatePagePropertyAction } from './actions/update-page-property.action';
 import { verifyNotion } from './notion.client';
 import { databaseItemPropertyChanged } from './triggers/database-item-property-changed.trigger';
 import { newDatabaseItem } from './triggers/new-database-item.trigger';
@@ -18,5 +20,8 @@ export const notionApp: AppDefinition = {
     [newDatabaseItem.key]: newDatabaseItem,
     [databaseItemPropertyChanged.key]: databaseItemPropertyChanged,
   },
-  actions: {},
+  actions: {
+    [createDatabaseItemAction.key]: createDatabaseItemAction,
+    [updatePagePropertyAction.key]: updatePagePropertyAction,
+  },
 };

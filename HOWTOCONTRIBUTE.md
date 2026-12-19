@@ -212,3 +212,5 @@ express. Stop and add that capability to the interface first, with an ADR.
 Adding a control node is different: it is deliberately an engine change. Follow
 the ordered list above, keep the public discovery shape unchanged, and cover the
 new semantics with tests and an ADR.
+The web builder is a canvas rather than a form sequence; the choice and its
+rejected alternatives are recorded in [ADR 0021](docs/adr/0021-canvas-builder.md).

@@ -1,5 +1,5 @@
 import { ActionError } from '../../../workflow/actions.types';
-import type { AiProvider } from '../ai.config';
+import type { AiProvider } from '../ai.providers';
 import type { AiRequest, AiTask } from '../ai.request';
 
 export interface ModelCall {

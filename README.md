@@ -589,6 +589,18 @@ Web through Ingress: http://localhost:8090. API: http://localhost:8080/health. T
 ## Documentation
 
 Full index: [`docs/README.md`](docs/README.md).
+Every Markdown document is built into a searchable documentation site with
+grouped navigation, light/dark themes and links back to the source:
+
+```bash
+pnpm docs:site:preview   # builds into docs-site/ and serves on http://localhost:8088
+```
+
+The site is published to GitHub Pages from `main` by
+`.github/workflows/docs-site.yml` (enable Pages with "GitHub Actions" as the
+source in repository settings). Pull requests build it but do not publish.
+
+Source documents:
 
 - [`HOWTOCONTRIBUTE.md`](HOWTOCONTRIBUTE.md) — Add a connector, action, trigger or control node
 - [`docs/adr/`](docs/adr/) — Architecture Decision Records

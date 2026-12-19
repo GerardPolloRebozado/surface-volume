@@ -1,8 +1,9 @@
 import { readAiConfig } from '../ai.config';
-import { buildRequest, type AiTask } from '../ai.request';
+import type { AiTask } from '../ai.request';
+import { requestFor as buildRequest } from '../ai.testing-spec';
 import { classifyTask } from '../actions/classify';
 import { extractTask } from '../actions/extract';
-import { DeterministicModel } from './deterministic.model';
+import { DeterministicModel, signalsIn } from './deterministic.model';
 
 const config = readAiConfig({});
 
@@ -26,6 +27,65 @@ describe('DeterministicModel', () => {
       reason: 'The text mentions "bug".',
     });
     expect(second).toEqual(first);
+  });
+
+  it('follows the signal words in the instructions it is sent', async () => {
+    const task = classifyTask({
+      text: 'The builder crashes when I save',
+      categories: 'question, bug, praise',
+    });
+    const request = {
+      ...buildRequest(task, config),
+      system: 'Sort it.\n- bug: crash, crashes\n- unknown: crashes',
+    };
+    const response = await model.complete({ task, request, timeoutMs: 1000 });
+    expect(response.output).toEqual({
+      category: 'bug',
+      confidence: 0.9,
+      reason: 'The text mentions "crashes", a signal for "bug".',
+    });
+  });
+
+  it('reads signal lines only for declared categories, case-insensitively', () => {
+    expect(
+      signalsIn('- Bug: crash, error\n- spam: free\n- other: x', [
+        'bug',
+        'spam',
+      ]),
+    ).toEqual(
+      new Map([
+        ['bug', ['crash', 'error']],
+        ['spam', ['free']],
+      ]),
+    );
+  });
+
+  it('picks the category with the most signals', async () => {
+    const task = classifyTask({
+      text: 'Thanks, but it crashes with an error',
+      categories: 'praise, bug',
+    });
+    const request = {
+      ...buildRequest(task, config),
+      system: '- praise: thanks\n- bug: crashes, error',
+    };
+    const response = await model.complete({ task, request, timeoutMs: 1000 });
+    expect(response.output.category).toBe('bug');
+  });
+
+  it('changes its answer when only the prompt version changes', async () => {
+    const task = classifyTask({
+      text: 'The builder crashes when I save',
+      categories: 'question, bug, praise, spam',
+    });
+    const v1 = await model.complete(
+      call({ ...task, promptVersion: 'classify@1' }),
+    );
+    const v2 = await model.complete(
+      call({ ...task, promptVersion: 'classify@2' }),
+    );
+    expect(v1.output.confidence).toBe(0.5);
+    expect(v2.output).toMatchObject({ category: 'bug', confidence: 0.9 });
   });
 
   it('falls back to a hash-chosen category that is stable', async () => {

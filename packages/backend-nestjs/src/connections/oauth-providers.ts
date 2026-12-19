@@ -5,7 +5,7 @@ export interface OAuthProviderConfig {
   clientIdEnv: string;
   clientSecretEnv: string;
   authorizeParams: Record<string, string>;
-  tokenAuth: 'body' | 'basic';
+  tokenAuth: 'body' | 'basic' | 'pkce';
   tokenBody: 'form' | 'json';
 }
 
@@ -23,7 +23,7 @@ export const OAUTH_PROVIDERS: Record<OAuthProviderId, OAuthProviderConfig> = {
     clientIdEnv: 'SPOTIFY_CLIENT_ID',
     clientSecretEnv: 'SPOTIFY_CLIENT_SECRET',
     authorizeParams: {},
-    tokenAuth: 'body',
+    tokenAuth: 'pkce',
     tokenBody: 'form',
   },
   twitch: {

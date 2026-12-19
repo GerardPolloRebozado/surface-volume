@@ -54,6 +54,7 @@ RUN pnpm install --prod --frozen-lockfile=false && pnpm add -D prisma && pnpm pr
 # Copy compiled files from builder
 COPY --from=builder /app/packages/backend-nestjs/dist ./dist
 COPY --from=builder /app/packages/backend-nestjs/src/generated ./src/generated
+COPY packages/backend-nestjs/prompts ./prompts
 
 EXPOSE 8080
 
