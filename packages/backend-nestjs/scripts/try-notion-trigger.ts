@@ -12,26 +12,13 @@
  * Needs NOTION_TOKEN: an internal integration secret (ntn_...) or an OAuth access token.
  */
 import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { join } from 'node:path';
-import {
   databaseChoices,
   propertyChoices,
 } from '../src/apps/notion/notion.choices';
 import { databaseItemPropertyChanged } from '../src/apps/notion/triggers/database-item-property-changed.trigger';
 import { newDatabaseItem } from '../src/apps/notion/triggers/new-database-item.trigger';
-import type {
-  KeyValueStore,
-  PollingTrigger,
-  RunContext,
-} from '../src/workflow';
-
-const STATE_DIR = join(__dirname, '..', '.notion-trigger-state');
+import type { PollingTrigger } from '../src/workflow';
+import { probeContext, probeState, runProbe } from './trigger-probe';
 
 function usage(message?: string): never {
   if (message) console.error(`${message}\n`);
@@ -60,30 +47,16 @@ async function main() {
   const token = process.env.NOTION_TOKEN;
   if (!token && !flags.has('--reset')) usage('NOTION_TOKEN is not set.');
 
-  const stateFile = join(
-    STATE_DIR,
-    `${watch ? 'changed-' : ''}${databaseId ?? 'none'}.json`,
+  const state = probeState(
+    '.notion-trigger-state',
+    `${watch ? 'changed-' : ''}${databaseId ?? 'none'}`,
   );
-  const state: Record<string, unknown> = existsSync(stateFile)
-    ? JSON.parse(readFileSync(stateFile, 'utf8'))
-    : {};
-  const store: KeyValueStore = {
-    get: async <T>(key: string) => state[key] as T | undefined,
-    set: async (key, v) => void (state[key] = v),
-    delete: async (key) => void delete state[key],
-  };
-  const ctx: RunContext = {
-    inputs: { database_id: databaseId, property, value },
-    store,
-    credential: {
-      id: 'manual',
-      userId: 'manual',
-      appId: 'notion',
-      displayName: 'manual test',
-      credentials: { accessToken: token ?? '' },
-      status: 'active',
-    },
-  };
+  const ctx = probeContext(
+    'notion',
+    token ?? '',
+    { database_id: databaseId, property, value },
+    state.store,
+  );
 
   if (flags.has('--list')) {
     const choices = await databaseChoices(ctx);
@@ -106,8 +79,8 @@ async function main() {
   }
 
   if (flags.has('--reset')) {
-    rmSync(stateFile, { force: true });
-    console.log(`Forgot saved state in ${stateFile}.`);
+    state.reset();
+    console.log(`Forgot saved state in ${state.file}.`);
     return;
   }
 
@@ -116,11 +89,10 @@ async function main() {
     ? databaseItemPropertyChanged
     : newDatabaseItem;
   const stateKey = watch ? 'state' : 'cursor';
-  const before = JSON.stringify(state[stateKey] ?? null);
-  const firstRun = state[stateKey] === undefined;
+  const before = JSON.stringify(state.values[stateKey] ?? null);
+  const firstRun = state.values[stateKey] === undefined;
   const events = await trigger.poll(ctx);
-  mkdirSync(STATE_DIR, { recursive: true });
-  writeFileSync(stateFile, JSON.stringify(state, null, 2));
+  state.save();
 
   const rebaselined =
     watch &&
@@ -144,12 +116,7 @@ async function main() {
   for (const e of events) console.log(JSON.stringify(e.data, null, 2));
 }
 
-main().catch((err: { kind?: string; message?: string }) => {
-  console.error(`Error [${err.kind ?? 'unknown'}]: ${err.message}`);
-  if (err.kind === 'auth_expired') {
-    console.error(
-      'Token missing/invalid, or the database is not shared with the integration.',
-    );
-  }
-  process.exit(1);
-});
+runProbe(
+  main,
+  'Token missing/invalid, or the database is not shared with the integration.',
+);

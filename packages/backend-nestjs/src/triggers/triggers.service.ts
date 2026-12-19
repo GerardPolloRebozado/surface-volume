@@ -4,11 +4,13 @@ import { randomUUID } from 'node:crypto';
 import { findTrigger } from '../apps';
 import { PlanEgressService } from '../connections/plan-egress';
 import { PrismaService } from '../prisma/prisma.service';
+import { AccessPolicy } from '../admin/access-policy';
 import { WorkflowQueue } from '../queue/workflow.queue';
 import { withSpan } from '../telemetry/tracing';
 import { nextRunAt } from '../scheduler/next-run';
 import { RunContextService } from '../workflow/run-context';
 import { RunsService } from '../workflow/runs.service';
+import type { RunContext } from '../workflow/context.types';
 import type { PlannerWindow } from '../workflow/planner';
 import type {
   PollingPlan,
@@ -16,6 +18,7 @@ import type {
   TriggerEvent,
 } from '../workflow/triggers.types';
 import { externalIdForEvent } from './event-id';
+import { scheduledFire } from './schedule-fire';
 
 export type PollOutcome =
   | { events: number; nextRunAt: string }
@@ -33,6 +36,7 @@ export interface PollSubmit {
 @Injectable()
 export class TriggersService {
   constructor(
+    private readonly access: AccessPolicy,
     private readonly prisma: PrismaService,
     private readonly contexts: RunContextService,
     private readonly runs: RunsService,
@@ -55,9 +59,16 @@ export class TriggersService {
   ): Promise<PollClaim> {
     const trigger = await this.prisma.workflowTrigger.findUnique({
       where: { id: triggerId },
+      include: { workflow: { select: { userId: true } } },
     });
     if (!trigger) return { reason: 'not_found' };
     if (!trigger.enabled) return { reason: 'disabled' };
+    const block = await this.access.block({
+      userId: trigger.workflow.userId,
+      appId: trigger.appId,
+      connectionId: trigger.connectionId,
+    });
+    if (block) return { reason: 'disabled' };
 
     const claimed = await this.prisma.workflowTrigger.updateMany({
       where: {
@@ -72,6 +83,18 @@ export class TriggersService {
     if (claimed.count === 0) return { reason: 'leased' };
 
     const definition = findTrigger(trigger.appId, trigger.triggerKey);
+    if (definition?.type === 'schedule') {
+      span.setAttributes({
+        'trigger.app_id': trigger.appId,
+        'trigger.key': trigger.triggerKey,
+      });
+      try {
+        const fired = scheduledFire(definition, trigger, dueAt);
+        return await this.finish(trigger, [fired.event], fired.nextAfter);
+      } catch (error) {
+        return this.fail(trigger, error, dueAt);
+      }
+    }
     if (!definition || definition.type !== 'polling') {
       await this.prisma.workflowTrigger.update({
         where: { id: triggerId },
@@ -81,12 +104,12 @@ export class TriggersService {
     }
     const polling = definition as PollingTrigger;
 
-    const context = await this.contexts.build({
-      workflowId: trigger.workflowId,
-      nodeId: 'trigger',
-      connectionId: trigger.connectionId,
-      inputs: trigger.inputs as Record<string, unknown>,
-    });
+    let context: RunContext;
+    try {
+      context = await this.triggerContext(trigger);
+    } catch (error) {
+      return this.fail(trigger, error, dueAt);
+    }
 
     span.setAttributes({
       'trigger.app_id': trigger.appId,
@@ -161,12 +184,12 @@ export class TriggersService {
         : undefined;
     if (!polling?.map) return { reason: 'not_found' };
 
-    const context = await this.contexts.build({
-      workflowId: trigger.workflowId,
-      nodeId: 'trigger',
-      connectionId: trigger.connectionId,
-      inputs: trigger.inputs as Record<string, unknown>,
-    });
+    let context: RunContext;
+    try {
+      context = await this.triggerContext(trigger);
+    } catch (error) {
+      return this.fail(trigger, error, dueAt);
+    }
 
     span.setAttributes({
       'trigger.app_id': trigger.appId,
@@ -239,8 +262,10 @@ export class TriggersService {
       consecutiveFailures: number;
       cron: string | null;
       intervalSec: number | null;
+      timezone: string | null;
     },
     events: TriggerEvent[],
+    after: Date = new Date(),
   ): Promise<PollOutcome> {
     const version = await this.prisma.workflowVersion.findUniqueOrThrow({
       where: { id: trigger.versionId },
@@ -251,7 +276,7 @@ export class TriggersService {
       version.definition as unknown as PlannerWindow,
     );
 
-    const next = nextRunAt(trigger, new Date());
+    const next = nextRunAt(trigger, after);
     await this.prisma.workflowTrigger.update({
       where: { id: trigger.id },
       data: {
@@ -266,6 +291,19 @@ export class TriggersService {
     await this.queue.enqueuePoll(trigger.id, next);
 
     return { events: inserted, nextRunAt: next.toISOString() };
+  }
+
+  private triggerContext(trigger: {
+    workflowId: string;
+    connectionId: string | null;
+    inputs: unknown;
+  }): Promise<RunContext> {
+    return this.contexts.build({
+      workflowId: trigger.workflowId,
+      nodeId: 'trigger',
+      connectionId: trigger.connectionId,
+      inputs: trigger.inputs as Record<string, unknown>,
+    });
   }
 
   private async fail(

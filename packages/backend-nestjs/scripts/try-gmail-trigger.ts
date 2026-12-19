@@ -7,27 +7,15 @@
  *   npm run try:gmail -- search "subject:area-test" --test   # preview, no state change
  *   npm run try:gmail -- starred --reset                      # forget saved state
  */
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { join } from 'node:path';
 import { newEmailMatchingSearch } from '../src/apps/gmail/triggers/new-email-matching-search.trigger';
 import { newStarredEmail } from '../src/apps/gmail/triggers/new-starred-email.trigger';
-import type {
-  KeyValueStore,
-  PollingTrigger,
-  RunContext,
-} from '../src/workflow';
+import type { PollingTrigger } from '../src/workflow';
+import { probeContext, probeState, runProbe } from './trigger-probe';
 
 const TRIGGERS: Record<string, PollingTrigger> = {
   search: newEmailMatchingSearch,
   starred: newStarredEmail,
 };
-const STATE_DIR = join(__dirname, '..', '.gmail-trigger-state');
 
 function usage(message?: string): never {
   if (message) console.error(`${message}\n`);
@@ -53,9 +41,9 @@ async function main() {
   if (name === 'search' && !query.trim())
     usage('The search trigger needs a Gmail query.');
 
-  const stateFile = join(STATE_DIR, `${trigger.key}.json`);
+  const state = probeState('.gmail-trigger-state', trigger.key);
   if (flags.has('--reset')) {
-    rmSync(stateFile, { force: true });
+    state.reset();
     console.log(`Forgot saved state for ${trigger.key}.`);
     return;
   }
@@ -63,35 +51,13 @@ async function main() {
   const token = process.env.GMAIL_TOKEN;
   if (!token) usage('GMAIL_TOKEN is not set.');
 
-  const state: Record<string, unknown> = existsSync(stateFile)
-    ? JSON.parse(readFileSync(stateFile, 'utf8'))
-    : {};
-  const store: KeyValueStore = {
-    get: async <T>(key: string) => state[key] as T | undefined,
-    set: async (key, value) => void (state[key] = value),
-    delete: async (key) => void delete state[key],
-  };
-  const ctx: RunContext = {
-    inputs: { query },
-    store,
-    credential: {
-      id: 'manual',
-      userId: 'manual',
-      appId: 'gmail',
-      displayName: 'manual test',
-      credentials: { accessToken: token },
-      status: 'active',
-    },
-  };
+  const ctx = probeContext('gmail', token, { query }, state.store);
 
   const preview = flags.has('--test');
-  const firstRun = !preview && Object.keys(state).length === 0;
+  const firstRun = !preview && Object.keys(state.values).length === 0;
   const events = preview ? await trigger.test!(ctx) : await trigger.poll(ctx);
 
-  if (!preview) {
-    mkdirSync(STATE_DIR, { recursive: true });
-    writeFileSync(stateFile, JSON.stringify(state, null, 2));
-  }
+  if (!preview) state.save();
 
   if (firstRun) {
     console.log(
@@ -112,12 +78,7 @@ async function main() {
   }
 }
 
-main().catch((err: { kind?: string; message?: string }) => {
-  console.error(`Error [${err.kind ?? 'unknown'}]: ${err.message}`);
-  if (err.kind === 'auth_expired') {
-    console.error(
-      'Your token is missing or expired: get a new one (see src/apps/gmail/README.md).',
-    );
-  }
-  process.exit(1);
-});
+runProbe(
+  main,
+  'Your token is missing or expired: get a new one (see src/apps/gmail/README.md).',
+);

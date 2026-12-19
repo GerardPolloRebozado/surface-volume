@@ -1,26 +1,122 @@
 import { Injectable } from '@nestjs/common';
 import { decryptJson, encryptJson } from './connection-cipher';
 
+export class CredentialKeyringError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'CredentialKeyringError';
+  }
+}
+
+export class CredentialDecryptError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'CredentialDecryptError';
+  }
+}
+
+export type CredentialReadError =
+  CredentialKeyringError | CredentialDecryptError;
+
+export function isCredentialReadError(
+  error: unknown,
+): error is CredentialReadError {
+  return (
+    error instanceof CredentialKeyringError ||
+    error instanceof CredentialDecryptError
+  );
+}
+
+export interface ConnectionKeyring {
+  currentVersion: number;
+  keys: Map<number, Buffer>;
+}
+
+function parseKey(value: string, name: string): Buffer {
+  const key = Buffer.from(value, 'base64');
+  if (key.length !== 32)
+    throw new CredentialKeyringError(`${name} must be 32 bytes`);
+  return key;
+}
+
+function parseVersion(value: string, name: string): number {
+  const version = Number(value);
+  if (!Number.isInteger(version) || version < 1) {
+    throw new CredentialKeyringError(`${name} must be a positive integer`);
+  }
+  return version;
+}
+
+export function loadKeyring(env: NodeJS.ProcessEnv): ConnectionKeyring {
+  const current = env.CONNECTION_KEY;
+  if (!current) throw new CredentialKeyringError('CONNECTION_KEY is not set');
+
+  const currentVersion = parseVersion(
+    env.CONNECTION_KEY_VERSION ?? '1',
+    'CONNECTION_KEY_VERSION',
+  );
+  const keys = new Map<number, Buffer>();
+
+  for (const entry of (env.CONNECTION_KEYS_PREVIOUS ?? '').split(',')) {
+    const trimmed = entry.trim();
+    if (!trimmed) continue;
+    const separator = trimmed.indexOf(':');
+    if (separator < 1) {
+      throw new CredentialKeyringError(
+        'CONNECTION_KEYS_PREVIOUS entries must be version:key',
+      );
+    }
+    const version = parseVersion(
+      trimmed.slice(0, separator),
+      'CONNECTION_KEYS_PREVIOUS version',
+    );
+    keys.set(
+      version,
+      parseKey(trimmed.slice(separator + 1), 'CONNECTION_KEYS_PREVIOUS key'),
+    );
+  }
+
+  keys.set(currentVersion, parseKey(current, 'CONNECTION_KEY'));
+  return { currentVersion, keys };
+}
+
 @Injectable()
 export class ConnectionCryptoService {
-  private key(): Buffer {
-    const value = process.env.CONNECTION_KEY;
-    if (!value) throw new Error('CONNECTION_KEY is not set');
+  private keyring(): ConnectionKeyring {
+    return loadKeyring(process.env);
+  }
 
-    const key = Buffer.from(value, 'base64');
-    if (key.length !== 32) throw new Error('CONNECTION_KEY must be 32 bytes');
-
-    return key;
+  currentVersion(): number {
+    return this.keyring().currentVersion;
   }
 
   encrypt(value: unknown): { credentialsEnc: Buffer; keyVersion: number } {
+    const { currentVersion, keys } = this.keyring();
     return {
-      credentialsEnc: encryptJson(this.key(), value),
-      keyVersion: Number(process.env.CONNECTION_KEY_VERSION ?? '1'),
+      credentialsEnc: encryptJson(keys.get(currentVersion) as Buffer, value),
+      keyVersion: currentVersion,
     };
   }
 
-  decrypt(blob: Uint8Array): Record<string, unknown> {
-    return decryptJson(this.key(), blob);
+  decrypt(
+    blob: Uint8Array,
+    keyVersion?: number | null,
+  ): Record<string, unknown> {
+    const { currentVersion, keys } = this.keyring();
+    const version = keyVersion ?? currentVersion;
+    const key = keys.get(version);
+    if (!key) {
+      throw new CredentialKeyringError(
+        `No decryption key is configured for key version ${version}; restore it in CONNECTION_KEYS_PREVIOUS`,
+      );
+    }
+
+    try {
+      return decryptJson(key, blob);
+    } catch {
+      throw new CredentialDecryptError(
+        'Stored credentials failed the integrity check; verify the configured keys before reconnecting the account',
+      );
+    }
   }
 }

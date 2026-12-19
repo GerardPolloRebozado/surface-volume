@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { Icon } from '@/components/Icon'
+import { useT } from '@/i18n'
 
 export function Topbar({
   title,
@@ -13,6 +14,7 @@ export function Topbar({
   children?: ReactNode
   onOpenNav?: () => void
 }) {
+  const t = useT()
   return (
     <header className="flex h-[56px] shrink-0 items-center gap-3 border-b border-line bg-card px-4 sm:px-6">
       {onOpenNav ? (
@@ -20,7 +22,7 @@ export function Topbar({
           type="button"
           onClick={onOpenNav}
           className="btn btn-ghost btn-icon btn-sm -ml-1 lg:hidden"
-          aria-label="Open navigation"
+          aria-label={t('common.openNavigation')}
         >
           <Icon name="list" size={17} />
         </button>

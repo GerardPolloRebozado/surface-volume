@@ -18,6 +18,17 @@ The spikes compared **PostgreSQL**, **MongoDB** (spike 5) and **Cassandra** (spi
 
 Use **PostgreSQL** for all persistent data. Workflow configurations are stored in **JSONB columns** inside relational tables, not in a separate document database.
 
+### Alternatives rejected
+
+* **MongoDB as the primary store** — it scored 5/5 on dynamic JSON, and would be
+  a reasonable choice for a document-heavy product. Here it would remove the
+  foreign keys that stop a deleted user leaving orphan workflows and add a second
+  engine to operate. It is kept as a named contingency in ADR 0004, not rejected
+  universally.
+* **Cassandra** — the spike showed what a wide-column store costs us: the same
+  workflow in two tables synced by hand and JSON that could only be stored as
+  opaque text. That is integration work unrelated to the product.
+
 ## Consequences
 
 ### Positive

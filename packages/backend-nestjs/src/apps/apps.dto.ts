@@ -1,4 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsObject } from 'class-validator';
+
+export const CATALOGUE_SCHEMA_VERSION = '1.0';
 
 export class AppFieldDto {
   @ApiProperty()
@@ -101,4 +104,57 @@ export class AppCatalogueDto {
     additionalProperties: { type: 'object' },
   })
   actionOutputs: Record<string, AppFieldDto[]>;
+
+  @ApiProperty({
+    description:
+      'Actions whose published keys are declared per node: action key to the input key that holds the declaration',
+    type: 'object',
+    additionalProperties: { type: 'string' },
+  })
+  actionInstanceOutputs: Record<string, string>;
+
+  @ApiProperty({
+    description: 'Actions that can show the request they would send',
+    type: 'object',
+    additionalProperties: { type: 'boolean' },
+  })
+  actionPreview: Record<string, boolean>;
+}
+
+export class PreviewActionDto {
+  @ApiProperty({
+    description: 'The node inputs; {{ }} references are left unresolved',
+    example: { text: 'The app crashes on login', categories: 'bug, question' },
+  })
+  @IsObject()
+  inputs: Record<string, unknown>;
+}
+
+export class PreviewActionResponseDto {
+  @ApiProperty({
+    description: 'What the action would send, without sending it',
+    type: 'object',
+    additionalProperties: true,
+  })
+  request: Record<string, unknown>;
+}
+
+export class AboutDto {
+  @ApiProperty({
+    description: 'Version of the discovery payload schema',
+    example: CATALOGUE_SCHEMA_VERSION,
+  })
+  schema_version: string;
+
+  @ApiProperty({
+    description: 'Time the payload was generated',
+    format: 'date-time',
+  })
+  generated_at: string;
+
+  @ApiProperty({
+    type: () => [AppCatalogueDto],
+    description: 'Built-in services, actions, triggers and their field schemas',
+  })
+  services: AppCatalogueDto[];
 }

@@ -1,5 +1,7 @@
 # Surface Volume — Monorepo
 
+[![MAGIC ACTION](https://github.com/GerardPolloRebozado/surface-volume/actions/workflows/magic_action.yml/badge.svg?branch=main)](https://github.com/GerardPolloRebozado/surface-volume/actions/workflows/magic_action.yml?query=branch%3Amain)
+
 Automation platform: NestJS backend + Kotlin Multiplatform frontend, with a generated Kotlin API client from the NestJS OpenAPI spec.
 
 ```
@@ -19,8 +21,8 @@ surface-volume-monorepo/
 ├── spikes/                 # Timeboxed technology spikes
 └── .github/
     └── workflows/
-        ├── magic_action.yml          # PR CI: lint, tests, build, OpenAPI, APK
-        └── mirror.yml                # Repository mirror
+        ├── magic_action.yml          # PR CI, OpenAPI clients, images to GHCR
+        └── mirror.yml
 ```
 
 ---
@@ -33,7 +35,8 @@ surface-volume-monorepo/
 | Frontend | React for web; Kotlin Multiplatform + Compose for Android/desktop/iOS | `docs/adr/0002-kotlin-multiplatform-frontend.md` |
 | Database | PostgreSQL (JSONB for workflow configs) | `docs/adr/0003-postgresql-database.md` |
 | Contingency | MongoDB — deferred with explicit triggers | `docs/adr/0004-mongodb-workflow-json-future.md` |
-| Hosting | Azure, managed with Terraform | `docs/adr/0005-azure-terraform.md` |
+| Hosting | Google Cloud | `docs/adr/0016-google-cloud.md` |
+| Local runtime | Docker Compose (three projects) | `docs/adr/0018-compose-deployment.md` (supersedes `docs/adr/0005-azure-terraform.md`) |
 
 **Stack decision:** `decision/RECOMMENDATION.md`
 
@@ -89,15 +92,33 @@ docker --version     # 20.x+
 
 ```bash
 cd /path/to/surface-volume-monorepo
-
-# Install backend dependencies
-cd packages/backend-nestjs
 pnpm install
-
-# From root, install everything
-cd ../..
-pnpm install
+cp .env.example .env
 ```
+
+Generated Prisma and API clients are gitignored. A fresh clone needs them before
+the Compose images can build:
+
+```bash
+pnpm --filter backend-nestjs exec prisma generate
+bash scripts/generate-api-client.sh
+```
+
+Then start the datastores, the app stack and observability:
+
+```bash
+docker compose -f deploy/datastores/docker-compose.yml up -d
+docker compose -f deploy/app/docker-compose.yml up -d --build
+docker compose -f deploy/observability/docker-compose.yml up -d
+
+curl -fsS http://localhost:8080/health
+curl -fsS http://localhost:4321/
+```
+
+The backend image runs `prisma migrate deploy` in its entrypoint, so no local
+migration step is needed for the Compose stack. For a non-container API run, copy
+`.env.example` into `packages/backend-nestjs/.env` and point `DATABASE_URL` at the
+published port (`5433` for Compose, `5432` for devenv).
 
 ### 2. Backend (NestJS)
 
@@ -118,6 +139,34 @@ The backend serves:
 - REST API on `http://localhost:8080`
 - Swagger UI on `http://localhost:8080/api`
 - OpenAPI JSON on `http://localhost:8080/api-json` (written to `openapi.json` on startup)
+- Service discovery on `http://localhost:8080/about.json`
+
+### Service discovery
+
+`GET /about.json` is a public, machine-readable catalogue of the built-in
+services. It lists each service's id, name, auth fields, trigger and action ids
+with their names, and the input/output field schemas for every trigger and
+action. Clients use these ids and fields instead of hard-coding the catalogue.
+
+```bash
+curl -s http://localhost:8080/about.json | jq '{schema_version, services: [.services[].id]}'
+```
+
+The payload is `{"schema_version", "generated_at", "services"}`, where
+`services` is `AppCatalogueDto[]` — the same shape returned by `GET /apps`, so
+adding a node changes the data but not the payload shape. The shape is described
+by [`docs/api/catalogue.v1.schema.json`](docs/api/catalogue.v1.schema.json).
+
+| Endpoint | Auth | Contents |
+|---|---|---|
+| `GET /about.json` | public | Built-in services only |
+| `GET /apps` | bearer token | Built-in services plus the caller's custom connectors |
+
+A schema change bumps `CATALOGUE_SCHEMA_VERSION` in
+`packages/backend-nestjs/src/apps/apps.dto.ts`, the `const` in the JSON schema and
+the ADR under `docs/adr/`. Adding a service, action or trigger needs none of
+these: follow [`HOWTOCONTRIBUTE.md`](HOWTOCONTRIBUTE.md) and the change appears
+in both endpoints automatically.
 
 ### 3. Frontend
 
@@ -144,8 +193,86 @@ cd packages/frontend-kmp
 ./gradlew :androidApp:installDebug
 ```
 
+The server address is set inside the app, not only at build time: on the sign-in
+screen tap **Change** next to "Server: …" (or **Settings → Server address** once
+signed in). It is saved on the device and survives restarts. Use
+`http://10.0.2.2:8080` from the Android emulator, or `http://<LAN IP of the
+machine running the API>:8080` from a phone on the same network. The build-time
+`SURFACE_VOLUME_API_BASE_URL` only sets the default.
+
 Both UIs read the same API shape from `packages/contract` (types derived from the
 backend's graph) and the same demo JSON from `packages/contract/fixtures`.
+
+---
+
+## Android app (APK)
+
+The app stack builds an installable debug APK in a one-shot `mobile` container and
+the web serves it. Run from the repo root after the setup in §1:
+
+```bash
+# Whole stack, including the APK build
+docker compose -f deploy/app/docker-compose.yml up -d --build
+
+# APK only (rebuild after changing the app)
+docker compose -f deploy/app/docker-compose.yml run --rm --build mobile
+
+# Without Docker (JDK 17 + Android SDK)
+cd packages/frontend-kmp && ./gradlew :androidApp:assembleDebug
+```
+
+| What | Where |
+|---|---|
+| API | http://localhost:8080 (health: http://localhost:8080/health) |
+| Web | http://localhost:4321 |
+| APK download | http://localhost:4321/client.apk (also linked from http://localhost:4321/android) |
+| APK on the host (Compose) | `dist/android/client.apk` |
+| APK on the host (Gradle) | `packages/frontend-kmp/androidApp/build/outputs/apk/debug/androidApp-debug.apk` |
+
+The `mobile` image is built for `linux/amd64` because the Android build tools
+(`aapt2`) ship for x86_64 Linux only; on Apple Silicon Docker runs it under
+emulation. The container copies the APK and exits, so `docker compose ps` shows it as
+exited (code 0). Until the APK exists, `/client.apk` returns `404`.
+
+Measured on an Apple Silicon Mac (Docker with 8 CPUs, 3.8 GiB RAM): about 4.5 minutes
+with a warm Gradle cache. The first build also downloads Gradle, the dependencies and
+the Android SDK packages, so expect roughly twice that. The Gradle cache is a BuildKit
+cache mount, so later builds reuse it. The image caps Gradle at 2.5 GiB and two
+workers (`GRADLE_JVMARGS`, `GRADLE_MAX_WORKERS` build args), so Docker needs about
+4 GB of memory. With less, the build stops with `cannot allocate memory`.
+
+Install and point the app at your server:
+
+```bash
+adb install -r dist/android/client.apk
+```
+
+On Android 17 and later the app asks at startup to connect to nearby devices
+(`ACCESS_LOCAL_NETWORK`). Allow it: without it Android blocks connections to
+addresses on the device's own network, including `10.0.2.2` on the emulator and your
+computer's LAN address on a phone. If you denied it, enable it in the app's
+Android settings (Permissions → Nearby devices).
+
+On first launch, tap **Change** next to "Server: …" on the sign-in screen (later:
+**Settings → Server address**). The address is saved on the device.
+
+Each machine signs debug builds with its own key, so an APK built by Compose cannot
+replace one built by Gradle on your machine (or the other way round). Uninstall
+first: `adb uninstall org.surfacevolume.surface`.
+
+| Device | Server address |
+|---|---|
+| Android emulator | `http://10.0.2.2:8080` (the default baked into the APK) |
+| Phone on the same network | `http://<LAN IP of the machine running Compose>:8080` |
+
+To bake a different default address into the APK, set it for the build command
+(users can still change it in the app). The root `.env` is not read for build
+arguments when the compose file lives in `deploy/app/`:
+
+```bash
+SURFACE_VOLUME_API_BASE_URL=http://192.168.1.10:8080 \
+  docker compose -f deploy/app/docker-compose.yml run --rm --build mobile
+```
 
 ---
 
@@ -157,6 +284,51 @@ workflow graph from `packages/backend-nestjs/src/workflow/workflow.types.ts`, an
 `:core` decodes it into `@Serializable` DTOs with `ignoreUnknownKeys = false`.
 That decode runs in `:core:jvmTest`, so a fixture and a DTO cannot drift apart
 without failing the build.
+
+---
+
+## Authentication: local accounts and OIDC
+
+Local sign-up, email confirmation and username/password sign-in stay the default.
+OIDC is an additional login method for an external identity provider; it is
+disabled until an issuer and client id are configured. Delegated OAuth 2.0 for
+service connections is a separate flow with its own encrypted credential
+lifecycle ([persistence model](docs/persistence.md#2-connections-what-the-app-may-do-on-the-users-behalf)).
+
+Configure the provider in `packages/backend-nestjs/.env` (or the Compose root `.env`):
+
+```dotenv
+WEB_URL=http://localhost:4321
+OIDC_PROVIDER_ID=epitech
+OIDC_PROVIDER_NAME=Epitech
+OIDC_ISSUER=https://idp.example.com
+OIDC_CLIENT_ID=<client id>
+OIDC_CLIENT_SECRET=<client secret>
+OIDC_SCOPES=openid profile email
+OIDC_ALLOWED_REDIRECT_URIS=http://localhost:8080/auth/oidc/callback,surfacevolume://auth/callback
+```
+
+`OIDC_REDIRECT_URI` defaults to `${APP_URL}/auth/oidc/callback` and is always
+allow-listed. Every other callback must appear in `OIDC_ALLOWED_REDIRECT_URIS`
+exactly; the Android app uses `surfacevolume://auth/callback`. The provider must
+publish a discovery document and return a verified email address.
+
+Web flow: the sign-in page loads `GET /auth/oidc/providers`, calls
+`GET /auth/oidc/authorize` through the web proxy and opens the returned URL.
+The provider redirects to `GET /auth/oidc/callback`, which validates the
+single-use state and ID token, sets the same HttpOnly cookies as a local sign-in
+and redirects to `${WEB_URL}/workflows`. Android opens the same authorize URL
+and exchanges the code with `POST /auth/oidc/callback`, receiving the token pair
+in the body.
+
+An external identity is linked by its `(provider, sub)` pair, never by email. If
+the email already belongs to a local account, the callback returns a short-lived
+`LINK_REQUIRED` token; the user signs in locally and calls `POST /auth/oidc/link`
+before the link is created. A new verified email creates a passwordless account.
+`GET/DELETE /auth/oidc/identities` list and unlink identities; the last identity
+cannot be unlinked without a password. See
+[ADR 0017](docs/adr/0017-oidc-login.md) for the threat model, alternatives and
+limits.
 
 ---
 
@@ -332,6 +504,68 @@ decrypted.
 
 ---
 
+## Release images
+
+**MAGIC ACTION** generates the API clients, then builds `backend`, `web`, and `runner`. A pull request only builds. A push to `dev` or `main`, or **Run workflow**, publishes to GitHub Container Registry. `dev` is the pre-production channel. `main` is production. There is no version-number tag.
+
+| Event | Docker tags | Git tag |
+|---|---|---|
+| Push to `dev` | `dev`, short SHA | `dev` (moved) |
+| Push to `main` | `production`, `latest`, short SHA | `production` (moved), plus a GitHub Release named `production` (changelog and debug APK) |
+| Manual run | the extra tag you type (optional), short SHA | none |
+
+`GET /health` and the web `GET /api/health` return `commit` (short SHA) and `version` from the image. The runner logs the same pair.
+
+Images:
+
+```text
+ghcr.io/gerardpollorebozado/surface-volume/backend
+ghcr.io/gerardpollorebozado/surface-volume/web
+ghcr.io/gerardpollorebozado/surface-volume/runner
+```
+
+```bash
+docker network create surface-net
+docker compose -f deploy/datastores/docker-compose.yml up -d
+GHCR_TAG=dev docker compose \
+  -f deploy/app/docker-compose.yml \
+  -f deploy/app/docker-compose.ghcr.yml \
+  up -d --no-build
+```
+
+Open http://localhost:4321 (web) and http://localhost:8080/health (API). Images are currently linux/amd64; Docker Desktop on Apple Silicon runs them through emulation.
+
+Private packages need `docker login ghcr.io` with a GitHub token that can read packages. No GCP secret is required to publish.
+
+### Hosted stack (on only while `DEPLOY=true`)
+
+`deploy/gcp/` is Terraform for Cloud Run, Cloud SQL, Memorystore, and a VPC connector in `europe-west1`. It pulls GHCR tags. It does not build images.
+
+One-time, outside the destroy switch: a service account key in GitHub secret `GCP_SA_KEY`, and GitHub secrets `JWT_SECRET`, `INTERNAL_SERVICE_TOKEN`, `CONNECTION_KEY`. The workflow creates the state bucket `gs://light-scarab-516215-q1-tfstate` and does not delete it.
+
+Set the Actions variable `DEPLOY` to `true` or `false`, then:
+
+```bash
+gh workflow run deploy.yml --repo GerardPolloRebozado/surface-volume -f image_tag=production
+gh workflow run deploy.yml --repo GerardPolloRebozado/surface-volume
+```
+
+`false` destroys the paid resources. A failed health check after `true` sends Cloud Run traffic back to the previous revisions.
+
+Grafana on Google Cloud uses a second Actions variable, `OBSERVABILITY`. The VM is created only when `OBSERVABILITY` and `DEPLOY` are both `true`. The workflow prints the Grafana URL. The admin user is `admin` and the password is Secret Manager secret `surface-grafana-admin`. Local Grafana is unchanged: `docker compose -f deploy/observability/docker-compose.yml up -d` on port 3001.
+
+Details: `docs/evidence/SYS-RELEASE.md`.
+
+### Local Kubernetes
+
+```bash
+sh k8s/up.sh
+```
+
+Web through Ingress: http://localhost:8090. API: http://localhost:8080/health. The API has one replica. The runner has two: delete one runner pod and the other keeps consuming jobs. `sh k8s/break-redis.sh` is the broken component. Details: `docs/evidence/SYS-K8S.md`.
+
+---
+
 ## Commands reference
 
 | Command | Where | What it does |
@@ -348,16 +582,31 @@ decrypted.
 | `docker compose -f deploy/datastores/docker-compose.yml up -d` | root | Start Postgres + Redis for the app stack |
 | `docker compose -f deploy/observability/docker-compose.yml up -d` | root | Start Collector, Tempo, Prometheus, Loki and Grafana |
 | `docker compose -f deploy/app/docker-compose.yml up -d --scale runner=3` | root | Start the web app, backend and three runners |
+| `docker compose -f deploy/app/docker-compose.yml run --rm --build mobile` | root | Build the Android APK into `dist/android/client.apk` (served at http://localhost:4321/client.apk) |
 
 ---
 
 ## Documentation
 
-- `HOWTOCONTRIBUTE.md` — Add a service, action or trigger
-- `docs/adr/` — Architecture Decision Records
-- `docs/evidence/` — Acceptance evidence for additional features
-- `docs/FEATURE-STATUS.md` — What is actually implemented, with source links and known gaps
-- `decision/RECOMMENDATION.md` — Stack selection rationale
-- `docs/STACK-DECISION.md` — Full stack decision document
-- `spikes/` — Technology spikes and comparisons
-- `packages/frontend-kmp/README.md` — KMP-specific setup guide
+Full index: [`docs/README.md`](docs/README.md).
+Every Markdown document is built into a searchable documentation site with
+grouped navigation, light/dark themes and links back to the source:
+
+```bash
+pnpm docs:site:preview   # builds into docs-site/ and serves on http://localhost:8088
+```
+
+The site is published to GitHub Pages from `main` by
+`.github/workflows/docs-site.yml` (enable Pages with "GitHub Actions" as the
+source in repository settings). Pull requests build it but do not publish.
+
+Source documents:
+
+- [`HOWTOCONTRIBUTE.md`](HOWTOCONTRIBUTE.md) — Add a connector, action, trigger or control node
+- [`docs/adr/`](docs/adr/) — Architecture Decision Records
+- [`docs/evidence/`](docs/evidence/) — Acceptance evidence for additional features
+- [`docs/FEATURE-STATUS.md`](docs/FEATURE-STATUS.md) — What is actually implemented, with source links and known gaps
+- [`docs/decision/RECOMMENDATION.md`](docs/decision/RECOMMENDATION.md) — Stack selection rationale
+- [`docs/STACK-DECISION.md`](docs/STACK-DECISION.md) — Full stack decision document
+- [`docs/spikes/`](docs/spikes/) — Technology spikes and comparisons
+- [`packages/frontend-kmp/README.md`](packages/frontend-kmp/README.md) — KMP-specific setup guide

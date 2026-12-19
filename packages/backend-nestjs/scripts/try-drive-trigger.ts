@@ -8,19 +8,9 @@
  *   npm run try:drive -- <folder_id> --reset       # forget saved state
  *   npm run try:drive -- <folder_id> --updated [--file <file_id>]  # file_updated trigger
  */
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { join } from 'node:path';
 import { fileUpdated } from '../src/apps/drive/triggers/file-updated.trigger';
 import { newFileInFolder } from '../src/apps/drive/triggers/new-file-in-folder.trigger';
-import type { KeyValueStore, RunContext } from '../src/workflow';
-
-const STATE_DIR = join(__dirname, '..', '.drive-trigger-state');
+import { probeContext, probeState, runProbe } from './trigger-probe';
 
 function usage(message?: string): never {
   if (message) console.error(`${message}\n`);
@@ -50,12 +40,12 @@ async function main() {
   if (!folderId && !flags.has('--folders')) usage('Missing folder ID.');
   const trigger = flags.has('--updated') ? fileUpdated : newFileInFolder;
 
-  const stateFile = join(
-    STATE_DIR,
-    `${trigger.key}-${folderId}-${flags.has('--updated') ? fileId || 'all' : mime}.json`,
+  const state = probeState(
+    '.drive-trigger-state',
+    `${trigger.key}-${folderId}-${flags.has('--updated') ? fileId || 'all' : mime}`,
   );
   if (flags.has('--reset')) {
-    rmSync(stateFile, { force: true });
+    state.reset();
     console.log(`Forgot saved state for folder ${folderId} (${mime}).`);
     return;
   }
@@ -63,26 +53,12 @@ async function main() {
   const token = process.env.DRIVE_TOKEN;
   if (!token) usage('DRIVE_TOKEN is not set.');
 
-  const state: Record<string, unknown> = existsSync(stateFile)
-    ? JSON.parse(readFileSync(stateFile, 'utf8'))
-    : {};
-  const store: KeyValueStore = {
-    get: async <T>(key: string) => state[key] as T | undefined,
-    set: async (key, value) => void (state[key] = value),
-    delete: async (key) => void delete state[key],
-  };
-  const ctx: RunContext = {
-    inputs: { folder_id: folderId, mime_type: mime, file_id: fileId },
-    store,
-    credential: {
-      id: 'manual',
-      userId: 'manual',
-      appId: 'drive',
-      displayName: 'manual test',
-      credentials: { accessToken: token },
-      status: 'active',
-    },
-  };
+  const ctx = probeContext(
+    'drive',
+    token,
+    { folder_id: folderId, mime_type: mime, file_id: fileId },
+    state.store,
+  );
 
   if (flags.has('--folders')) {
     const choices = await trigger.inputFields[0].dynamicChoices!(ctx);
@@ -91,13 +67,10 @@ async function main() {
   }
 
   const preview = flags.has('--test');
-  const firstRun = !preview && Object.keys(state).length === 0;
+  const firstRun = !preview && Object.keys(state.values).length === 0;
   const events = preview ? await trigger.test!(ctx) : await trigger.poll(ctx);
 
-  if (!preview) {
-    mkdirSync(STATE_DIR, { recursive: true });
-    writeFileSync(stateFile, JSON.stringify(state, null, 2));
-  }
+  if (!preview) state.save();
 
   if (firstRun) {
     console.log('First run: saved a starting point. Nothing fires yet.');
@@ -110,10 +83,4 @@ async function main() {
   for (const e of events) console.log(JSON.stringify(e.data, null, 2));
 }
 
-main().catch((err: { kind?: string; message?: string }) => {
-  console.error(`Error [${err.kind ?? 'unknown'}]: ${err.message}`);
-  if (err.kind === 'auth_expired') {
-    console.error('Your token is missing or expired: get a new one.');
-  }
-  process.exit(1);
-});
+runProbe(main, 'Your token is missing or expired: get a new one.');

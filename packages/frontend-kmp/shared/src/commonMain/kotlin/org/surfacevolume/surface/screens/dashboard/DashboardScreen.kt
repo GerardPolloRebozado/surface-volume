@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,8 +43,11 @@ import org.surfacevolume.core.ConnectionResource
 import org.surfacevolume.core.WorkflowRun
 import org.surfacevolume.surface.ApiWorkflowListItem
 import org.surfacevolume.surface.AuthSession
+import org.surfacevolume.surface.ConnectionCallback
 import org.surfacevolume.surface.LocalApiConfig
+import org.surfacevolume.surface.DeadLetterEntry
 import org.surfacevolume.surface.MobileApi
+import org.surfacevolume.surface.openExternalUrl
 import kotlinx.coroutines.launch
 import org.surfacevolume.surface.LocalAppColors
 import org.surfacevolume.surface.components.AppBar
@@ -56,13 +60,20 @@ import org.surfacevolume.surface.components.Icon
 import org.surfacevolume.surface.components.IconButton
 import org.surfacevolume.surface.components.NavItem
 import org.surfacevolume.surface.components.TopRule
+import org.surfacevolume.surface.i18n.Language
+import org.surfacevolume.surface.i18n.LocalLanguage
+import org.surfacevolume.surface.i18n.S
+import org.surfacevolume.surface.i18n.messageIn
+import org.surfacevolume.surface.i18n.t
+import org.surfacevolume.surface.i18n.tPlural
+import org.surfacevolume.surface.i18n.translate
 
-enum class DashboardTab(val label: String, val icon: AppIcon) {
-    Workflows("Workflows", AppIcon.Bolt),
-    Runs("Runs", AppIcon.Activity),
-    Services("Services", AppIcon.Layers),
-    Templates("Templates", AppIcon.Grid),
-    Settings("Settings", AppIcon.Sliders),
+enum class DashboardTab(val label: S, val icon: AppIcon) {
+    Workflows(S.NavWorkflows, AppIcon.Bolt),
+    Runs(S.NavRuns, AppIcon.Activity),
+    Services(S.NavServices, AppIcon.Layers),
+    Templates(S.NavTemplates, AppIcon.Grid),
+    Settings(S.NavSettings, AppIcon.Sliders),
 }
 
 @Composable
@@ -73,9 +84,12 @@ fun DashboardScreen(
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
     initialTab: DashboardTab = DashboardTab.Workflows,
+    onLanguageChange: (Language) -> Unit = {},
 ) {
-    val name = remember(email) {
-        email.substringBefore('@').replaceFirstChar { it.uppercase() }.ifBlank { "there" }
+    val language = LocalLanguage.current
+    val name = remember(email, language) {
+        email.substringBefore('@').replaceFirstChar { it.uppercase() }
+            .ifBlank { translate(language, S.DashboardFallbackName) }
     }
     var tab by remember { mutableStateOf(initialTab) }
     var query by remember { mutableStateOf("") }
@@ -87,9 +101,12 @@ fun DashboardScreen(
     val connections = remember { mutableStateListOf<ConnectionResource>() }
     val workflowItems = remember { mutableStateListOf<ApiWorkflowListItem>() }
     val runItems = remember { mutableStateListOf<WorkflowRun>() }
+    val deadLetters = remember { mutableStateListOf<DeadLetterEntry>() }
+    var replayingId by remember { mutableStateOf<String?>(null) }
+    var replayNotice by remember { mutableStateOf<String?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
 
-    fun refresh() {
+    fun refresh(notice: String? = null) {
         scope.launch {
             try {
                 val loaded = MobileApi.apps(api)
@@ -100,19 +117,44 @@ fun DashboardScreen(
                 workflowItems.addAll(MobileApi.workflows(api))
                 runItems.clear()
                 runItems.addAll(MobileApi.runs(api))
-                loadError = null
+                deadLetters.clear()
+                deadLetters.addAll(MobileApi.deadLetters(api))
+                loadError = notice
             } catch (error: Exception) {
-                loadError = error.message ?: "Could not load data"
+                loadError = error.messageIn(language, S.CommonLoadFailed)
             }
         }
     }
 
-    LaunchedEffect(Unit) { refresh() }
+    fun oauthNotice(callback: ConnectionCallback): String? {
+        if (callback.status == "ok") return null
+        val key = when (callback.reason) {
+            "denied" -> S.ServicesOauthDenied
+            "expired" -> S.ServicesOauthExpired
+            else -> S.ServicesOauthFailed
+        }
+        return translate(language, key)
+    }
 
-    val workflows = workflowItems.toList().toRows(apps)
+    LaunchedEffect(Unit) {
+        val pending = AuthSession.consumeConnectionCallback()
+        if (pending != null) tab = DashboardTab.Services
+        refresh(pending?.let(::oauthNotice))
+    }
+
+    DisposableEffect(language) {
+        AuthSession.connectionCallbackListener = { callback ->
+            tab = DashboardTab.Services
+            refresh(oauthNotice(callback))
+        }
+        onDispose { AuthSession.connectionCallbackListener = null }
+    }
+
+    val workflows = workflowItems.toList().toRows(apps, language)
     val runs = runItems.toList().toRows(
         workflowItems.associate { it.workflow.id to it.workflow.name },
         workflowItems.associate { it.workflow.id to it.workflow.trigger.field("appId") },
+        language,
     )
     val serviceConnections = connections.toList().toRows()
 
@@ -122,7 +164,7 @@ fun DashboardScreen(
                 if (enabled) MobileApi.enableWorkflow(api, id) else MobileApi.disableWorkflow(api, id)
                 refresh()
             } catch (error: Exception) {
-                loadError = error.message
+                loadError = error.messageIn(language, S.CommonLoadFailed)
             }
         }
     }
@@ -132,8 +174,7 @@ fun DashboardScreen(
             workflowId = building,
             apps = apps,
             connections = connections.toList(),
-            onBack = { building = null },
-            onSaved = { building = null; refresh() },
+            onBack = { building = null; refresh() },
         )
         return
     }
@@ -155,17 +196,17 @@ fun DashboardScreen(
         },
         bar = {
             AppBar(
-                title = tab.label,
+                title = t(tab.label),
                 subtitle = subtitleFor(tab, workflows.size),
                 actions = {
                     IconButton(
                         icon = if (darkTheme) AppIcon.Sun else AppIcon.Moon,
-                        label = if (darkTheme) "Switch to light mode" else "Switch to dark mode",
+                        label = if (darkTheme) t(S.NavLightMode) else t(S.NavDarkMode),
                         onClick = onToggleTheme,
                     )
                     IconButton(
                         icon = AppIcon.Logout,
-                        label = "Sign out",
+                        label = t(S.NavSignOut),
                         onClick = onSignOut,
                     )
                 },
@@ -189,22 +230,42 @@ fun DashboardScreen(
                                 MobileApi.runWorkflow(api, workflow.id)
                                 refresh()
                             } catch (error: Exception) {
-                                loadError = error.message
+                                loadError = error.messageIn(language, S.CommonLoadFailed)
                             }
                         }
                     },
                     onCreate = {
                         scope.launch {
                             try {
-                                building = MobileApi.createWorkflow(api, "Untitled workflow").id
+                                building = MobileApi.createWorkflow(api, translate(language, S.WorkflowsUntitled)).id
                             } catch (error: Exception) {
-                                loadError = error.message
+                                loadError = error.messageIn(language, S.CommonLoadFailed)
                             }
                         }
                     },
+                    onOpen = { workflow -> building = workflow.id },
                     onUseTemplate = {},
                 )
-                DashboardTab.Runs -> RunsPage(runs = runs)
+                DashboardTab.Runs -> RunsPage(
+                    runs = runs,
+                    deadLetters = deadLetters.toList(),
+                    replayingId = replayingId,
+                    replayNotice = replayNotice,
+                    onReplay = { id ->
+                        replayingId = id
+                        scope.launch {
+                            try {
+                                val result = MobileApi.replayDeadLetter(api, id)
+                                replayNotice = translate(language, S.RunsReplayQueued, result.runId.take(8))
+                                refresh()
+                            } catch (error: Exception) {
+                                replayNotice = error.messageIn(language, S.RunsReplayFailed)
+                            } finally {
+                                replayingId = null
+                            }
+                        }
+                    },
+                )
                 DashboardTab.Services -> ServicesPage(
                     apps = apps,
                     connections = serviceConnections,
@@ -215,7 +276,16 @@ fun DashboardScreen(
                                 MobileApi.connect(api, appId, credentials)
                                 refresh()
                             } catch (error: Exception) {
-                                loadError = error.message
+                                loadError = error.messageIn(language, S.CommonLoadFailed)
+                            }
+                        }
+                    },
+                    onStartOAuth = { appId ->
+                        scope.launch {
+                            try {
+                                openExternalUrl(MobileApi.startOAuth(api, appId))
+                            } catch (error: Exception) {
+                                loadError = error.messageIn(language, S.CommonLoadFailed)
                             }
                         }
                     },
@@ -225,7 +295,7 @@ fun DashboardScreen(
                                 MobileApi.disconnect(api, id)
                                 refresh()
                             } catch (error: Exception) {
-                                loadError = error.message
+                                loadError = error.messageIn(language, S.CommonLoadFailed)
                             }
                         }
                     },
@@ -233,10 +303,10 @@ fun DashboardScreen(
                         scope.launch {
                             try {
                                 val result = MobileApi.testConnection(api, id)
-                                loadError = if (result.ok) null else result.message
+                                loadError = if (result.ok) null else result.message ?: translate(language, S.ServicesProviderRejected)
                                 refresh()
                             } catch (error: Exception) {
-                                loadError = error.message
+                                loadError = error.messageIn(language, S.CommonLoadFailed)
                             }
                         }
                     },
@@ -247,6 +317,7 @@ fun DashboardScreen(
                     email = email,
                     darkTheme = darkTheme,
                     onToggleTheme = onToggleTheme,
+                    onLanguageChange = onLanguageChange,
                     onSignOut = { AuthSession.clear(); onSignOut() },
                 )
             }
@@ -276,13 +347,13 @@ private fun ColumnScope.SidebarContent(
         }
 
         Eyebrow(
-            text = "Work",
+            text = t(S.NavWork),
             modifier = Modifier.padding(start = 10.dp, top = 8.dp, bottom = 4.dp),
         )
         listOf(DashboardTab.Workflows, DashboardTab.Runs, DashboardTab.Services, DashboardTab.Templates)
             .forEach { item ->
                 NavItem(
-                    label = item.label,
+                    label = t(item.label),
                     icon = item.icon,
                     selected = tab == item,
                     onClick = { onSelect(item) },
@@ -291,11 +362,11 @@ private fun ColumnScope.SidebarContent(
             }
 
         Eyebrow(
-            text = "Account",
+            text = t(S.NavAccount),
             modifier = Modifier.padding(start = 10.dp, top = 16.dp, bottom = 4.dp),
         )
         NavItem(
-            label = DashboardTab.Settings.label,
+            label = t(DashboardTab.Settings.label),
             icon = DashboardTab.Settings.icon,
             selected = tab == DashboardTab.Settings,
             onClick = { onSelect(DashboardTab.Settings) },
@@ -330,7 +401,7 @@ private fun ColumnScope.SidebarContent(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            IconButton(icon = AppIcon.Logout, label = "Sign out", onClick = onSignOut)
+            IconButton(icon = AppIcon.Logout, label = t(S.NavSignOut), onClick = onSignOut)
         }
     }
 }
@@ -348,7 +419,7 @@ private fun CompactNav(tab: DashboardTab, onSelect: (DashboardTab) -> Unit) {
         ) {
             DashboardTab.entries.forEach { item ->
                 CompactNavItem(
-                    label = item.label,
+                    label = t(item.label),
                     icon = item.icon,
                     selected = tab == item,
                     onClick = { onSelect(item) },
@@ -401,10 +472,11 @@ private fun CompactNavItem(
     }
 }
 
+@Composable
 private fun subtitleFor(tab: DashboardTab, workflowCount: Int): String = when (tab) {
-    DashboardTab.Workflows -> "$workflowCount workflows"
-    DashboardTab.Runs -> "Workflow runs"
-    DashboardTab.Services -> "Connections your workflows depend on"
-    DashboardTab.Templates -> "Ready-made workflows you can copy"
-    DashboardTab.Settings -> "Account and appearance"
+    DashboardTab.Workflows -> tPlural(S.SubtitleWorkflowsOne, S.SubtitleWorkflowsOther, workflowCount)
+    DashboardTab.Runs -> t(S.SubtitleRuns)
+    DashboardTab.Services -> t(S.SubtitleServices)
+    DashboardTab.Templates -> t(S.SubtitleTemplates)
+    DashboardTab.Settings -> t(S.SubtitleSettings)
 }

@@ -23,6 +23,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { isSuspended, suspensionMessage } from '../users/user-access.js';
 import {
   RefreshTokenDto,
   SignInDto,
@@ -86,6 +87,9 @@ export class AuthController {
     );
     if (!user) {
       throw new UnauthorizedException('Invalid email or password');
+    }
+    if (isSuspended(user)) {
+      throw new UnauthorizedException(suspensionMessage(user));
     }
     const tokens = await this.tokenService.generateTokens(user);
     this.setAuthCookies(res, tokens.accessToken, tokens.refreshToken);

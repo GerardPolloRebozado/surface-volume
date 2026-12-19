@@ -8,6 +8,7 @@ import { INestApplication } from '@nestjs/common';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
+import { OidcModule } from './auth/oidc/oidc.module';
 import {
   FileTemplateEngine,
   LogMailTransport,
@@ -26,6 +27,10 @@ import { InternalModule } from './internal/internal.module';
 import { HooksModule } from './hooks/hooks.module';
 import { TelemetryModule } from './telemetry/telemetry.module';
 import { HealthModule } from './health/health.module';
+import { AdminModule } from './admin/admin.module';
+import { AiModule } from './ai/ai.module';
+import { GdprModule } from './gdpr/gdpr.module';
+import { TemplatesModule } from './templates/templates.module';
 
 const crons =
   process.env.DISABLE_CRONS === '1' ? [] : [ScheduleModule.forRoot()];
@@ -63,6 +68,7 @@ const crons =
     }),
     UsersModule,
     AuthModule,
+    OidcModule,
     BullModule.forRoot({
       connection: {
         host: process.env.REDIS_HOST ?? 'localhost',
@@ -77,6 +83,10 @@ const crons =
     InternalModule,
     HooksModule,
     HealthModule,
+    AdminModule,
+    AiModule,
+    GdprModule,
+    TemplatesModule,
   ],
   controllers: [AppController, PingController],
   providers: [AppService],

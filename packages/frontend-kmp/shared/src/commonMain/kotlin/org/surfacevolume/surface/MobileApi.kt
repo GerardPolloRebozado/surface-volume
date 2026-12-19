@@ -1,5 +1,7 @@
 package org.surfacevolume.surface
 
+import org.surfacevolume.surface.i18n.LocalizedException
+import org.surfacevolume.surface.i18n.S
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -10,16 +12,23 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.http.encodeURLParameter
 import io.ktor.http.isSuccess
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import org.surfacevolume.core.AppCatalogueEntry
 import org.surfacevolume.core.ConnectionResource
 import org.surfacevolume.core.WorkflowListItem
 import org.surfacevolume.core.WorkflowRun
+
+@Serializable
+data class OAuthAuthorizeResponse(val url: String)
 
 @Serializable
 data class ApiWorkflowInfo(
@@ -63,33 +72,23 @@ data class ApiRunNow(val runId: String)
 data class ApiConnectionTest(val ok: Boolean, val message: String? = null)
 
 @Serializable
-data class TriggerPayload(
-    val id: String = "trigger",
-    val appId: String,
-    val triggerKey: String,
-    val credentialId: String? = null,
-    val inputs: Map<String, JsonElement> = emptyMap(),
+data class ApiRunStep(
+    val nodeId: String,
+    val status: String,
 )
 
 @Serializable
-data class ActionPayload(
+data class ApiRunDetail(
     val id: String,
-    val type: String = "action",
-    val appId: String,
-    val actionKey: String,
-    val credentialId: String? = null,
-    val inputs: Map<String, String> = emptyMap(),
+    val status: String,
+    val steps: List<ApiRunStep> = emptyList(),
 )
 
 @Serializable
-data class LinkPayload(val id: String, val from: String, val to: String)
+data class PreviewActionPayload(val inputs: Map<String, String>)
 
 @Serializable
-data class DefinitionPayload(
-    val trigger: TriggerPayload,
-    val nodes: List<ActionPayload>,
-    val links: List<LinkPayload>,
-)
+data class ApiActionPreview(val request: JsonElement)
 
 @Serializable
 data class CreateWorkflowPayload(val name: String)
@@ -98,7 +97,83 @@ data class CreateWorkflowPayload(val name: String)
 data class CreateConnectionPayload(val appId: String, val credentials: Map<String, String>)
 
 @Serializable
-data class SaveWorkflowPayload(val name: String, val definition: DefinitionPayload)
+data class SaveWorkflowPayload(val name: String, val definition: JsonObject)
+
+const val OIDC_REDIRECT_URI = "surfacevolume://auth/callback"
+
+@Serializable
+data class OidcProvider(val id: String, val name: String)
+
+@Serializable
+data class DeadLetterEntry(
+    val id: String,
+    val runId: String,
+    val workflowId: String,
+    val workflowName: String,
+    val nodeId: String,
+    val generation: Int = 1,
+    val attempts: Int,
+    val errorKind: String? = null,
+    val errorMessage: String? = null,
+    val status: String,
+    val deadLetteredAt: String,
+    val replayedAt: String? = null,
+    val replayRunId: String? = null,
+)
+
+@Serializable
+data class ReplayDeadLetterResult(
+    val runId: String,
+    val stepId: String,
+    val deadLetterId: String,
+)
+
+@Serializable
+data class OidcProvidersResponse(val providers: List<OidcProvider>)
+
+@Serializable
+data class OidcAuthorizeResponse(val url: String, val state: String)
+
+@Serializable
+data class OidcCallbackRequest(val code: String, val state: String, val redirectUri: String)
+
+@Serializable
+data class OidcCallbackUser(val id: String, val email: String, val username: String, val status: String)
+
+@Serializable
+data class OidcCallbackResponse(
+    val accessToken: String,
+    val refreshToken: String,
+    val user: OidcCallbackUser,
+)
+
+@Serializable
+data class OidcLinkRequiredResponse(val code: String, val linkToken: String, val email: String)
+
+@Serializable
+data class OidcLinkRequest(val linkToken: String)
+
+@Serializable
+data class OidcLinkResponse(val provider: String, val linked: Boolean)
+
+@Serializable
+data class OidcIdentity(
+    val provider: String,
+    val subject: String,
+    val emailAtLink: String? = null,
+    val linkedAt: String,
+)
+
+@Serializable
+data class OidcIdentitiesResponse(val identities: List<OidcIdentity>)
+
+@Serializable
+data class OidcUnlinkResponse(val success: Boolean)
+
+sealed interface OidcCallbackOutcome {
+    data class Success(val value: OidcCallbackResponse) : OidcCallbackOutcome
+    data class LinkRequired(val linkToken: String, val email: String) : OidcCallbackOutcome
+}
 
 object MobileApi {
     private val serializerJson = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -110,6 +185,24 @@ object MobileApi {
     private fun url(config: ApiConfig, path: String): String =
         "${config.baseUrl.trimEnd('/')}$path"
 
+    private suspend fun request(
+        config: ApiConfig,
+        path: String,
+        method: HttpMethod,
+        body: String?,
+        client: HttpClient,
+    ): HttpResponse {
+        val token = AuthSession.accessToken
+        return client.request(url(config, path)) {
+            this.method = method
+            if (token != null) header("Authorization", "Bearer $token")
+            if (body != null) {
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
+        }
+    }
+
     private suspend inline fun <reified T> call(
         config: ApiConfig,
         path: String,
@@ -118,19 +211,29 @@ object MobileApi {
     ): T {
         val client = client()
         try {
-            val token = AuthSession.accessToken
-            val response: HttpResponse = client.request(url(config, path)) {
-                this.method = method
-                if (token != null) header("Authorization", "Bearer $token")
-                if (body != null) {
-                    contentType(ContentType.Application.Json)
-                    setBody(body)
-                }
-            }
+            val response = request(config, path, method, body, client)
             if (!response.status.isSuccess()) {
-                throw Exception("Request failed (${response.status.value})")
+                throw LocalizedException(S.CommonRequestFailed, response.status.value)
             }
             return response.body<T>()
+        } finally {
+            client.close()
+        }
+    }
+
+    suspend fun health(config: ApiConfig): Result<Unit> {
+        val client = client()
+        return try {
+            val response = client.request(url(config, "/health")) { method = HttpMethod.Get }
+            if (response.status.isSuccess()) {
+                Result.success(Unit)
+            } else {
+                Result.failure(LocalizedException(S.ServerAddressAnswered, response.status.value))
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
         } finally {
             client.close()
         }
@@ -148,6 +251,12 @@ object MobileApi {
     suspend fun runs(config: ApiConfig): List<WorkflowRun> =
         call(config, "/runs")
 
+    suspend fun deadLetters(config: ApiConfig): List<DeadLetterEntry> =
+        call(config, "/dead-letters")
+
+    suspend fun replayDeadLetter(config: ApiConfig, id: String): ReplayDeadLetterResult =
+        call(config, "/dead-letters/$id/replay", HttpMethod.Post, "{}")
+
     suspend fun connect(config: ApiConfig, appId: String, credentials: Map<String, String>): ConnectionResource =
         call(config, "/connections", HttpMethod.Post, serializerJson.encodeToString(CreateConnectionPayload(appId, credentials)))
 
@@ -158,13 +267,21 @@ object MobileApi {
         call<Unit>(config, "/connections/$id", HttpMethod.Delete)
     }
 
+    suspend fun startOAuth(config: ApiConfig, appId: String): String {
+        val response = call<OAuthAuthorizeResponse>(
+            config,
+            "/connections/oauth/authorize?appId=${appId.encodeURLParameter()}&client=mobile",
+        )
+        return response.url
+    }
+
     suspend fun createWorkflow(config: ApiConfig, name: String): ApiWorkflowInfo =
         call(config, "/workflows", HttpMethod.Post, serializerJson.encodeToString(CreateWorkflowPayload(name)))
 
     suspend fun workflow(config: ApiConfig, id: String): ApiWorkflowDetail =
         call(config, "/workflows/$id")
 
-    suspend fun saveWorkflow(config: ApiConfig, id: String, name: String, definition: DefinitionPayload): ApiWorkflowInfo =
+    suspend fun saveWorkflow(config: ApiConfig, id: String, name: String, definition: JsonObject): ApiWorkflowInfo =
         call(config, "/workflows/$id", HttpMethod.Put, serializerJson.encodeToString(SaveWorkflowPayload(name, definition)))
 
     suspend fun enableWorkflow(config: ApiConfig, id: String): ApiWorkflowInfo =
@@ -176,7 +293,60 @@ object MobileApi {
     suspend fun runWorkflow(config: ApiConfig, id: String): ApiRunNow =
         call(config, "/workflows/$id/run", HttpMethod.Post)
 
+    suspend fun runDetail(config: ApiConfig, id: String): ApiRunDetail =
+        call(config, "/runs/${id.encodeURLParameter()}")
+
+    suspend fun previewAction(config: ApiConfig, appId: String, actionKey: String, inputs: Map<String, String>): ApiActionPreview =
+        call(
+            config,
+            "/apps/${appId.encodeURLParameter()}/actions/${actionKey.encodeURLParameter()}/preview",
+            HttpMethod.Post,
+            serializerJson.encodeToString(PreviewActionPayload(inputs)),
+        )
+
     suspend fun deleteWorkflow(config: ApiConfig, id: String) {
         call<Unit>(config, "/workflows/$id", HttpMethod.Delete)
     }
+
+    suspend fun oidcProviders(config: ApiConfig): OidcProvidersResponse =
+        call(config, "/auth/oidc/providers")
+
+    suspend fun oidcAuthorize(config: ApiConfig, provider: String?): OidcAuthorizeResponse {
+        val query = buildList {
+            if (provider != null) add("provider=${provider.encodeURLParameter()}")
+            add("redirectUri=${"${config.baseUrl.trimEnd('/')}/auth/oidc/callback".encodeURLParameter()}")
+            add("mobile=1")
+        }.joinToString("&")
+        return call(config, "/auth/oidc/authorize?$query")
+    }
+
+    suspend fun oidcCallback(config: ApiConfig, code: String, state: String): OidcCallbackOutcome {
+        val client = client()
+        try {
+            val redirectUri = "${config.baseUrl.trimEnd('/')}/auth/oidc/callback"
+            val body = serializerJson.encodeToString(OidcCallbackRequest(code, state, redirectUri))
+            val response = request(config, "/auth/oidc/callback", HttpMethod.Post, body, client)
+            if (response.status == HttpStatusCode.Conflict) {
+                val error = response.body<OidcLinkRequiredResponse>()
+                if (error.code == "LINK_REQUIRED") {
+                    return OidcCallbackOutcome.LinkRequired(error.linkToken, error.email)
+                }
+            }
+            if (!response.status.isSuccess()) {
+                throw LocalizedException(S.CommonRequestFailed, response.status.value)
+            }
+            return OidcCallbackOutcome.Success(response.body<OidcCallbackResponse>())
+        } finally {
+            client.close()
+        }
+    }
+
+    suspend fun oidcLink(config: ApiConfig, linkToken: String): OidcLinkResponse =
+        call(config, "/auth/oidc/link", HttpMethod.Post, serializerJson.encodeToString(OidcLinkRequest(linkToken)))
+
+    suspend fun oidcIdentities(config: ApiConfig): OidcIdentitiesResponse =
+        call(config, "/auth/oidc/identities")
+
+    suspend fun oidcUnlink(config: ApiConfig, provider: String): OidcUnlinkResponse =
+        call(config, "/auth/oidc/identities/${provider.encodeURLParameter()}", HttpMethod.Delete)
 }

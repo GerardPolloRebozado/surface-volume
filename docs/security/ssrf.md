@@ -1,91 +1,110 @@
 # SEC-SSRF — outbound plan URLs
 
-## Attack demonstration
+## Feature
 
-1. Create a directory with a file named `secret` and start a controlled target:
-   ```bash
-   mkdir -p /tmp/ssrf-target && printf 'SECRET' > /tmp/ssrf-target/secret
-   python3 -m http.server 9876 --bind 127.0.0.1 --directory /tmp/ssrf-target
-   ```
-2. With the guard removed from `src/connections/plan-egress.ts`, save a workflow whose
-   HTTP action URL is `http://127.0.0.1:9876/secret` and run it. The target log
-   shows the request and the run step stores the response.
-3. Restore the guard and repeat. The run fails, `security.ssrf.blocked` is written
-   to `audit_logs`, and the target log shows no request.
-
-## Claim
-A workflow definition cannot make the runner send an HTTP request to private,
-loopback, link-local or reserved addresses, and a provider redirect cannot turn
-an allowed request into one.
+- Identifier: `SEC-SSRF`.
+- Claim: a workflow definition cannot make the runner send an HTTP request to a
+  private, loopback, link-local or reserved address, and a provider redirect
+  cannot turn an allowed request into one.
 
 ## Attack scenario
 
-An authenticated user creates a workflow whose HTTP action calls
-`http://169.254.169.254/latest/meta-data/iam/security-credentials/` from the
-worker container. Without the guard, the runner would fetch instance metadata
-and the response would be written to `RunStep.outputs`, exposing credentials to
-the workflow author.
+An authenticated user saves an HTTP action whose URL is
+`http://169.254.169.254/latest/meta-data/iam/security-credentials/`. If the
+guard were absent, the worker would fetch instance metadata and the response
+would be stored in `RunStep.outputs`, exposing credentials to the workflow
+author. The same user can point a plan at `127.0.0.1` or a hostname that resolves
+to it. The asset at risk is the worker's network position, not the user's own
+account.
 
 ## Reproduction
 
-The validation is a pure function, so it can be run without the stack:
+One command runs both halves of the demonstration — the unprotected target and
+the guarded plan validation:
+
+```bash
+bash scripts/verify-ssrf.sh
+```
+
+With the stack running, the equivalent API call is saving a workflow whose HTTP
+action URL is `http://169.254.169.254/latest`; the save is rejected before a job
+is enqueued.
+
+The checks are pure functions, so they also run without the stack:
 
 ```bash
 cd packages/backend-nestjs
 pnpm exec jest src/connections/plan-egress.spec.ts --runInBand
+cd ../../packages/runner-rs
+cargo test executor::tests::blocks_private_addresses
 ```
-
-The suite tries `127.0.0.1`, `10.0.0.1`, `169.254.169.254`, `[::1]`,
-`localhost` and an `http` scheme. It also tries a template in the host
-position, which would let a trigger payload choose the target at run time.
-
-With the stack running, the equivalent API call is a workflow save whose HTTP
-action URL is `http://169.254.169.254/latest`. The save is rejected before any
-job is enqueued.
 
 ## Observed evidence
 
-`pnpm exec jest src/connections/plan-egress.spec.ts --runInBand` reports
-12 passing tests. A rejected plan also writes an `audit_logs` row with action
-`security.ssrf.blocked`, target type/id, the reason and the safe host/path of
-each attempted call. No credential or query string is stored in that row.
+`bash scripts/verify-ssrf.sh` on 2026-12-07:
+
+- without the plan guard the controlled target returned `SYNTHETIC_SECRET` —
+  the attacker's URL would have reached a file on the worker's loopback;
+- with the guard, `plan-egress.spec.ts` passed **17 tests**, including rejection
+  of `127.0.0.1`, `10.0.0.1`, `172.16.0.1`, `192.168.1.1`, `0.0.0.0`,
+  `169.254.169.254`, `[::1]`, `[fd00::1]`, `localhost`, `service.local`, a `http`
+  scheme and a `{{ }}` value in the host position;
+- `cargo test` passed **11 runner tests**, including
+  `blocks_private_addresses` over loopback, private, CGNAT, link-local,
+  multicast, reserved and IPv4-mapped IPv6 ranges, plus `caps_response_size`.
+
+A rejected plan also writes an `audit_logs` row with action
+`security.ssrf.blocked`, target type/id, a reason and the safe host+path of each
+attempted call. No credential or query string is stored in that row. Inspect it
+with:
+
+```sql
+select action, target_type, target_id, metadata
+from audit_logs
+where action = 'security.ssrf.blocked'
+order by created_at desc
+limit 5;
+```
 
 ## Protection
 
 - `src/connections/plan-egress.ts` validates every `calls[].url` in an action
-  plan and every polling-trigger plan before the plan leaves NestJS.
-- `assertSafeBaseUrl` (`src/connections/egress.ts`) rejects non-https schemes
-  unless `ALLOW_PRIVATE_EGRESS=1` is set locally, embedded credentials, local
-  names and private/link-local IPv4/IPv6 literals.
-- A `{{ ... }}` expression before the first slash after the scheme is rejected,
-  so a trigger value cannot choose the host.
-- Both HTTP clients in `packages/runner-rs/src/client.rs` use
-  `redirect::Policy::none()`, so a redirect to a private target is never
-  followed. Provider calls use `PROVIDER_TIMEOUT_MS` and a maximum response
-  body of `MAX_RESPONSE_BYTES`.
-- `PlanEgressService` records the rejection in `audit_logs` before throwing.
-- Before a call, the Rust runner resolves the host with a 5-second timeout and
-  rejects any resolved address in the private, loopback, link-local, multicast
-  and reserved ranges. A public hostname that resolves to `127.0.0.1` is
-  therefore refused even though its name is not on the literal block list.
-- The Discord action uses a stricter allowlist: https, host exactly `discord.com`
-  or `discordapp.com`, path `/api/webhooks/{id}/{token}`. It is checked on
-  connect and again in the action plan.
+  plan and every polling-trigger plan in NestJS before the plan leaves the API.
+- `assertSafeBaseUrl` (`src/connections/egress.ts`) accepts `https` only; `http`
+  is accepted solely when `ALLOW_PRIVATE_EGRESS=1` is set for local development.
+  It rejects embedded credentials, `localhost`/`.local` names and private,
+  loopback, link-local and reserved IPv4/IPv6 literals. A `{{ ... }}` expression
+  before the first slash after the scheme is rejected, so a trigger payload
+  cannot choose the host.
+- `PlanEgressService` writes the audit row before throwing, so a rejected call
+  is always inspectable.
+- The Rust runner rechecks the resolved host in `check_egress`
+  (`src/executor.rs`) with a 5-second `lookup_host` timeout, rejecting any
+  address in the private, loopback, link-local, multicast, reserved or
+  IPv4-mapped ranges. This covers a public hostname that resolves to a private
+  address even if the literal was not blocked in TypeScript.
+- Both runner HTTP clients use `redirect::Policy::none()` (`src/client.rs`). A
+  redirect is never followed, so there is no follow-up URL to revalidate; that
+  is the documented choice rather than rechecking each hop.
+- Outbound waits are bounded: `PROVIDER_TIMEOUT_MS` (30 s default),
+  `INTERNAL_API_TIMEOUT_MS` (120 s default), the 5 s DNS lookup and
+  `MAX_RESPONSE_BYTES` (5 MB default).
 
 ## Verification
 
-Add a private URL to an HTTP action and save the workflow: the request fails
-with a `DefinitionError`, no job appears in the `workflow` queue, and
-`security.ssrf.blocked` appears in the audit log. Re-running the suite after
-removing the guard fails the six rejection tests. The runner unit test
-`blocks_private_addresses` covers loopback, private and link-local literals.
+`scripts/verify-ssrf.sh` reproduces the attack against a controlled target,
+then shows the guard rejecting the same address. With the API running, adding a
+private URL to an HTTP action and saving the workflow returns a
+`DefinitionError`, enqueues no job, and writes `security.ssrf.blocked` to the
+audit log. Removing the guard from `assertSafePlanUrl` makes the rejection tests
+fail, so the evidence distinguishes an executed attack from an unexecuted one.
 
 ## Limits
 
-- DNS rebinding is checked at connect time but not pinned: a hostname that
-  resolves to a private address when the call is made is blocked, but a later
-  call may see a different answer. The mitigation is to keep
-  `ALLOW_PRIVATE_EGRESS` unset in production and to run workers in a network
+- DNS rebinding is checked at connect time but the resolved address is not
+  pinned for the actual request. A hostname that resolves to a private address
+  when checked is blocked; a later call may see a different answer. Keep
+  `ALLOW_PRIVATE_EGRESS` unset in production and run workers on a network
   without routes to instance metadata.
 - The guard checks URLs in plans. A connector that performs its own fetch in an
   in-process `run` implementation is not covered; production connectors should

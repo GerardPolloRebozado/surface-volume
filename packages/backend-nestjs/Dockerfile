@@ -17,14 +17,11 @@ WORKDIR /app/packages/backend-nestjs
 # Install dependencies (respecting root pnpm-workspace.yaml allowBuilds)
 RUN pnpm install --frozen-lockfile=false
 
-# Generate Prisma Client
-RUN pnpm prisma generate
-
 # Copy source and config
 COPY packages/backend-nestjs/tsconfig*.json packages/backend-nestjs/nest-cli.json ./
 COPY packages/backend-nestjs/src ./src
 
-# Build NestJS
+RUN pnpm prisma generate
 RUN pnpm run build
 
 # --- Runner stage ---
@@ -34,6 +31,10 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 ENV PORT=8080
+ARG GIT_SHA=unknown
+ARG GIT_VERSION=unknown
+ENV GIT_SHA=$GIT_SHA
+ENV GIT_VERSION=$GIT_VERSION
 
 RUN npm install -g pnpm@12
 
@@ -52,6 +53,8 @@ RUN pnpm install --prod --frozen-lockfile=false && pnpm add -D prisma && pnpm pr
 
 # Copy compiled files from builder
 COPY --from=builder /app/packages/backend-nestjs/dist ./dist
+COPY --from=builder /app/packages/backend-nestjs/src/generated ./src/generated
+COPY packages/backend-nestjs/prompts ./prompts
 
 EXPOSE 8080
 

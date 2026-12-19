@@ -15,6 +15,7 @@ interface BuildContextInput {
   workflowId: string;
   nodeId: string;
   runId?: string;
+  idempotencyKey?: string;
   connectionId?: string | null;
   inputs: Record<string, unknown>;
 }
@@ -52,13 +53,17 @@ export class RunContextService {
       inputs: input.inputs,
       runId: input.runId,
       nodeId: input.nodeId,
+      idempotencyKey: input.idempotencyKey,
       credential,
       store: createStore(this.prisma, input.workflowId, input.nodeId),
     };
   }
 
   private async credentialFor(connection: Connection): Promise<AppCredential> {
-    let credentials = this.crypto.decrypt(connection.credentialsEnc);
+    let credentials = this.crypto.decrypt(
+      connection.credentialsEnc,
+      connection.keyVersion,
+    );
     const app = findApp(connection.appId);
     const refresh = app?.auth.type === 'oauth2' ? app.auth.refresh : undefined;
     const refreshToken = credentials.refreshToken;

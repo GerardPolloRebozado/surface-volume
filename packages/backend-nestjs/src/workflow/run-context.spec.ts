@@ -7,6 +7,7 @@ const connection = {
   userId: 'user-1',
   appId: 'gmail',
   displayName: 'Gmail',
+  externalAccountId: 'gmail-account',
   status: 'active',
 } as Connection;
 
@@ -17,6 +18,7 @@ describe('toAppCredential', () => {
       userId: 'user-1',
       appId: 'gmail',
       displayName: 'Gmail',
+      externalAccountId: 'gmail-account',
       status: 'active',
       credentials: { accessToken: 'token' },
     });

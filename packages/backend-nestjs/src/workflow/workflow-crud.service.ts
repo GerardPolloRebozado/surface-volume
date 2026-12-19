@@ -1,5 +1,7 @@
 import {
+  BadGatewayException,
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -16,8 +18,20 @@ import {
   type ValidatedDefinition,
 } from './definition';
 import { nextRunAt } from '../scheduler/next-run';
+import { triggerSchedule } from '../scheduler/trigger-schedule';
+import {
+  TriggerInputError,
+  type TriggerDefinition,
+  type TriggerSchedule,
+} from './triggers.types';
 import type { Link, WorkflowNode } from './workflow.types';
 import { RunsService } from './runs.service';
+import { ActionError } from './actions.types';
+import {
+  subscriptionFailure,
+  WebhookSubscriptionsService,
+} from './webhook-subscriptions.service';
+import { AccessPolicy } from '../admin/access-policy';
 
 interface WorkflowRow {
   id: string;
@@ -54,11 +68,13 @@ const EMPTY_DEFINITION: DefinitionView = {
 @Injectable()
 export class WorkflowCrudService {
   constructor(
+    private readonly access: AccessPolicy,
     private readonly prisma: PrismaService,
     private readonly crypto: ConnectionCryptoService,
     private readonly queue: WorkflowQueue,
     private readonly runs: RunsService,
     private readonly custom: CustomConnectorService,
+    private readonly subscriptions: WebhookSubscriptionsService,
   ) {}
 
   async list(userId: string) {
@@ -196,27 +212,34 @@ export class WorkflowCrudService {
     if (!triggerDefinition) {
       throw new BadRequestException('The workflow trigger is not installed');
     }
-    if (triggerDefinition.type === 'schedule') {
-      throw new BadRequestException('Schedule triggers are not available yet');
+    const block = await this.access.block({
+      userId,
+      appId: definition.trigger.appId,
+    });
+    if (block) {
+      throw new ConflictException(block.message);
     }
-
-    const inputs = definition.trigger.inputs;
-    const intervalSec =
-      triggerDefinition.type === 'polling'
-        ? Math.max(
-            15,
-            Number(inputs.intervalSec) || triggerDefinition.defaultIntervalSec,
-          )
-        : undefined;
-    const cron =
-      triggerDefinition.type === 'polling' && typeof inputs.cron === 'string'
-        ? inputs.cron
-        : null;
-    const due = nextRunAt({ cron, intervalSec });
+    const owner = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { timezone: true },
+    });
+    const schedule = this.schedule(
+      triggerDefinition,
+      definition.trigger.inputs,
+      owner.timezone,
+    );
+    const due = schedule ? nextRunAt(schedule) : null;
 
     const existing = await this.prisma.workflowTrigger.findUnique({
       where: { workflowId: id },
     });
+    const managedEndpoint =
+      triggerDefinition.type === 'webhook' &&
+      this.subscriptions.managesEndpoint(
+        definition.trigger.appId,
+        definition.trigger.triggerKey,
+      );
+    if (existing) await this.subscriptions.unsubscribe(existing);
     const secret =
       triggerDefinition.type === 'webhook'
         ? randomBytes(32).toString('hex')
@@ -229,13 +252,16 @@ export class WorkflowCrudService {
       type: triggerDefinition.type,
       connectionId: definition.trigger.credentialId ?? null,
       inputs: definition.trigger.inputs as object,
-      intervalSec,
-      cron,
-      nextRunAt: triggerDefinition.type === 'polling' ? due : null,
+      intervalSec: schedule?.intervalSec ?? null,
+      cron: schedule?.cron ?? null,
+      timezone: schedule?.timezone ?? null,
+      nextRunAt: due,
       enabled: true,
-      webhookToken:
-        existing?.webhookToken ??
-        (secret ? randomBytes(24).toString('hex') : null),
+      webhookToken: managedEndpoint
+        ? randomBytes(24).toString('hex')
+        : (existing?.webhookToken ??
+          (secret ? randomBytes(24).toString('hex') : null)),
+      externalSubscriptionId: null,
       webhookSecretEnc: encrypted
         ? new Uint8Array(encrypted.credentialsEnc)
         : existing?.webhookSecretEnc,
@@ -253,12 +279,28 @@ export class WorkflowCrudService {
           data: { workflowId: id, ...data },
         });
 
+    if (managedEndpoint && secret) {
+      try {
+        await this.subscriptions.subscribe(trigger, secret);
+      } catch (error) {
+        const reason = subscriptionFailure(error);
+        await this.prisma.workflowTrigger.update({
+          where: { id: trigger.id },
+          data: { enabled: false, lastError: reason },
+        });
+        const message = `Could not subscribe the ${definition.trigger.appId} trigger: ${reason}`;
+        throw error instanceof ActionError && error.kind === 'fatal'
+          ? new BadRequestException(message)
+          : new BadGatewayException(message);
+      }
+    }
+
     await this.prisma.workflow.update({
       where: { id },
       data: { status: 'on', activeVersionId: version.id, statusReason: null },
     });
 
-    if (triggerDefinition.type === 'polling' && trigger.nextRunAt) {
+    if (trigger.nextRunAt) {
       await this.queue.enqueuePoll(trigger.id, trigger.nextRunAt);
     }
 
@@ -271,6 +313,10 @@ export class WorkflowCrudService {
 
   async disable(userId: string, id: string) {
     const workflow = await this.own(userId, id);
+    const trigger = await this.prisma.workflowTrigger.findUnique({
+      where: { workflowId: id },
+    });
+    if (trigger) await this.subscriptions.unsubscribe(trigger);
     await this.prisma.$transaction(async (tx) => {
       await tx.workflowTrigger.updateMany({
         where: { workflowId: id },
@@ -303,6 +349,8 @@ export class WorkflowCrudService {
     await this.assertCustomOwners(userId, definition);
     await this.assertCredentials(userId, definition);
 
+    const now = new Date();
+    const scheduled = await this.manualScheduleData(userId, definition, now);
     const run = await this.runs.createFromEvent({
       workflowId: id,
       versionId: version.id,
@@ -310,9 +358,9 @@ export class WorkflowCrudService {
       mode: 'manual',
       window: definition,
       event: {
-        id: `manual-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        data: { source: 'manual', at: new Date().toISOString() },
-        occurredAt: new Date().toISOString(),
+        id: `manual-${now.getTime()}-${Math.random().toString(36).slice(2, 8)}`,
+        data: { ...scheduled, source: 'manual', at: now.toISOString() },
+        occurredAt: now.toISOString(),
       },
     });
     await this.prisma.workflow.update({
@@ -324,7 +372,48 @@ export class WorkflowCrudService {
 
   async remove(userId: string, id: string): Promise<void> {
     const workflow = await this.own(userId, id);
+    const trigger = await this.prisma.workflowTrigger.findUnique({
+      where: { workflowId: workflow.id },
+    });
+    if (trigger) await this.subscriptions.unsubscribe(trigger);
     await this.prisma.workflow.delete({ where: { id: workflow.id } });
+  }
+
+  private async manualScheduleData(
+    userId: string,
+    definition: ValidatedDefinition,
+    now: Date,
+  ): Promise<Record<string, unknown>> {
+    const trigger = findTrigger(
+      definition.trigger.appId,
+      definition.trigger.triggerKey,
+    );
+    if (trigger?.type !== 'schedule') return {};
+    const owner = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { timezone: true },
+    });
+    const schedule = this.schedule(
+      trigger,
+      definition.trigger.inputs,
+      owner.timezone,
+    );
+    return schedule ? trigger.fire(now, schedule).data : {};
+  }
+
+  private schedule(
+    definition: TriggerDefinition,
+    inputs: Record<string, unknown>,
+    timezone: string,
+  ): TriggerSchedule | null {
+    try {
+      return triggerSchedule(definition, inputs, { timezone });
+    } catch (error) {
+      if (error instanceof TriggerInputError) {
+        throw new BadRequestException(error.message);
+      }
+      throw error;
+    }
   }
 
   private parsed(raw: unknown, runnable = true): ValidatedDefinition {

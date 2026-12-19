@@ -11,7 +11,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CustomConnectorService } from '../custom-connectors/custom-connector.service';
 import { ActionError } from '../workflow';
 import { assertSafeBaseUrl } from './egress';
-import { ConnectionCryptoService } from './connection-crypto.service';
+import {
+  ConnectionCryptoService,
+  isCredentialReadError,
+} from './connection-crypto.service';
 import type {
   ConnectionResourceDto,
   ConnectionTestDto,
@@ -111,10 +114,74 @@ export class ConnectionsService {
     return this.resource(created);
   }
 
+  async grant(
+    userId: string,
+    appId: string,
+    credentials: Record<string, string>,
+    tokenExpiresAt?: Date,
+  ): Promise<ConnectionResourceDto> {
+    const app = findApp(appId);
+    if (!app || !(await this.custom.owns(userId, appId))) {
+      throw new UnprocessableEntityException(`Unknown app ${appId}`);
+    }
+    if (!app.verify) {
+      throw new UnprocessableEntityException(
+        `${app.name} cannot verify an OAuth account`,
+      );
+    }
+
+    const identity = await this.verify(app.verify, credentials);
+    const encrypted = this.crypto.encrypt(credentials);
+    const expiresAt = identity.expiresAt ?? tokenExpiresAt ?? null;
+    const existing = await this.prisma.connection.findFirst({
+      where: { userId, appId, externalAccountId: identity.externalAccountId },
+    });
+    if (existing) {
+      const updated = await this.prisma.connection.update({
+        where: { id: existing.id },
+        data: {
+          displayName: identity.displayName,
+          authType: app.auth.type,
+          credentialsEnc: new Uint8Array(encrypted.credentialsEnc),
+          keyVersion: encrypted.keyVersion,
+          scopes: identity.scopes ?? [],
+          expiresAt,
+          status: 'active',
+          lastError: null,
+          lastRefreshedAt: new Date(),
+        },
+      });
+      return this.resource(updated);
+    }
+
+    const created = await this.prisma.connection.create({
+      data: {
+        userId,
+        appId,
+        displayName: identity.displayName,
+        externalAccountId: identity.externalAccountId,
+        authType: app.auth.type,
+        credentialsEnc: new Uint8Array(encrypted.credentialsEnc),
+        keyVersion: encrypted.keyVersion,
+        scopes: identity.scopes ?? [],
+        expiresAt,
+        status: 'active',
+        lastRefreshedAt: new Date(),
+      },
+    });
+    return this.resource(created);
+  }
+
   async test(userId: string, id: string): Promise<ConnectionTestDto> {
     const row = await this.own(userId, id);
     const app = findApp(row.appId);
-    const credentials = this.decrypt(row);
+    let credentials: Record<string, unknown>;
+    try {
+      credentials = this.decrypt(row);
+    } catch (error) {
+      if (!isCredentialReadError(error)) throw error;
+      return { ok: false, account: row.displayName, message: error.message };
+    }
 
     if (typeof credentials.instanceUrl === 'string') {
       try {
@@ -269,8 +336,8 @@ export class ConnectionsService {
     return 'Could not verify the credentials';
   }
 
-  private decrypt(row: { credentialsEnc: Uint8Array }) {
-    return this.crypto.decrypt(row.credentialsEnc);
+  private decrypt(row: { credentialsEnc: Uint8Array; keyVersion: number }) {
+    return this.crypto.decrypt(row.credentialsEnc, row.keyVersion);
   }
 
   private async own(userId: string, id: string) {
@@ -287,6 +354,7 @@ export class ConnectionsService {
     displayName: string;
     status: string;
     lastError: string | null;
+    disabledByAdminAt?: Date | null;
   }): ConnectionResourceDto {
     return {
       id: row.id,
@@ -294,7 +362,9 @@ export class ConnectionsService {
       appName: findApp(row.appId)?.name ?? row.appId,
       account: row.displayName,
       status: row.status,
-      lastError: row.lastError,
+      lastError: row.disabledByAdminAt
+        ? 'Disabled by an administrator'
+        : row.lastError,
     };
   }
 }

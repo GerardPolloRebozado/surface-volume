@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "astro dev --port 4321",
     "build": "astro build",
-    "preview": "astro preview --port 4321"
+    "preview": "astro preview --port 4321",
+    "test": "node --experimental-strip-types --test src/lib/public-path.spec.ts"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",

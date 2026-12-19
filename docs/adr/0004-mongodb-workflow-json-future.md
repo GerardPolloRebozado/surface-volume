@@ -16,6 +16,17 @@ Workflow configurations are arbitrary JSON. MongoDB scored 5/5 on dynamic JSON s
 2. Workflow JSON volume or change rate makes single-primary PostgreSQL a measured bottleneck, not a hypothetical one,
 3. The relational core (users, services, ownership) stays in PostgreSQL - MongoDB would only hold workflow documents, with the workflow ID mirroring a Postgres row.
 
+### Alternatives rejected
+
+* **Adopt MongoDB now because it scored 5/5 on JSON.** That would pay the cost
+  before any of the three triggers is measured, and turn a reversible decision
+  into a migration with two engines.
+* **Keep workflow JSON as opaque `text` in PostgreSQL.** It would avoid the
+  second database but remove `->>` queries and GIN indexes, which are the very
+  capability that might justify a document store later.
+* **Split workflow configs into rows today.** ADR 0007 rejects that shape on
+  versioning and validation cost; it is not the answer to the JSON question.
+
 ## Consequences
 
 ### Positive

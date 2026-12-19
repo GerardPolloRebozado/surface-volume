@@ -110,7 +110,9 @@ pub fn init() -> Result<Telemetry> {
 
     let meter_handle: Meter = global::meter("surface-volume-runner");
     let _ = METRICS.set(RunnerMetrics {
-        jobs_active: meter_handle.i64_up_down_counter("runner.jobs.active").build(),
+        jobs_active: meter_handle
+            .i64_up_down_counter("runner.jobs.active")
+            .build(),
         jobs_total: meter_handle.u64_counter("runner.jobs.total").build(),
         job_duration: meter_handle.f64_histogram("runner.job.duration").build(),
         api_calls: meter_handle.u64_counter("runner.api.calls").build(),
@@ -118,15 +120,19 @@ pub fn init() -> Result<Telemetry> {
     });
 
     tracing_subscriber::registry()
-        .with(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
+        .with(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
         .with(tracing_subscriber::fmt::layer().json())
-        .with(OpenTelemetryLayer::new(global::tracer("surface-volume-runner")))
+        .with(OpenTelemetryLayer::new(global::tracer(
+            "surface-volume-runner",
+        )))
         .with(OpenTelemetryTracingBridge::new(&logger))
         .init();
 
-    Ok(Telemetry { tracer, meter, logger })
+    Ok(Telemetry {
+        tracer,
+        meter,
+        logger,
+    })
 }
 
 struct Carrier(HashMap<String, String>);

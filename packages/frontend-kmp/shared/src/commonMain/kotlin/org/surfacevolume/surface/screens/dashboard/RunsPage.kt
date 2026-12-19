@@ -19,7 +19,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.surfacevolume.surface.DeadLetterEntry
 import org.surfacevolume.surface.LocalAppColors
+import org.surfacevolume.surface.components.Button
+import org.surfacevolume.surface.components.ButtonVariant
 import org.surfacevolume.surface.components.AppIcon
 import org.surfacevolume.surface.components.Card
 import org.surfacevolume.surface.components.ListRow
@@ -29,23 +32,32 @@ import org.surfacevolume.surface.components.PillTone
 import org.surfacevolume.surface.components.Segmented
 import org.surfacevolume.surface.components.ServiceIcon
 import org.surfacevolume.surface.components.TopRule
+import org.surfacevolume.surface.i18n.S
+import org.surfacevolume.surface.i18n.t
+import org.surfacevolume.surface.i18n.tPlural
 
 @Composable
-internal fun RunsPage(runs: List<Run>) {
+internal fun RunsPage(
+    runs: List<Run>,
+    deadLetters: List<DeadLetterEntry> = emptyList(),
+    replayingId: String? = null,
+    replayNotice: String? = null,
+    onReplay: (String) -> Unit = {},
+) {
     var onlyFailed by remember { mutableStateOf(false) }
     val visible = if (onlyFailed) runs.filter { !it.ok } else runs
     Page {
         RunsSummary(runs)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                text = "Recent runs",
+                text = t(S.RunsRecent),
                 color = LocalAppColors.current.ink,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
             )
             Segmented(
-                options = listOf(false to "All", true to "Failed"),
+                options = listOf(false to t(S.RunsFilterAll), true to t(S.RunsFilterFailed)),
                 selected = onlyFailed,
                 onSelect = { onlyFailed = it },
             )
@@ -58,13 +70,13 @@ internal fun RunsPage(runs: List<Run>) {
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        text = "No failed runs",
+                        text = if (onlyFailed) t(S.RunsNoFailed) else t(S.RunsEmpty),
                         color = LocalAppColors.current.ink,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "Every run in the last seven days succeeded.",
+                        text = if (onlyFailed) t(S.RunsNoFailedHint) else t(S.RunsEmptyHint),
                         color = LocalAppColors.current.mute,
                         fontSize = 12.sp,
                     )
@@ -89,13 +101,90 @@ internal fun RunsPage(runs: List<Run>) {
                         },
                         trailing = {
                             Pill(
-                                text = if (run.ok) "Succeeded" else "Failed",
+                                text = if (run.ok) t(S.StatusSucceeded) else t(S.StatusFailed),
                                 tone = if (run.ok) PillTone.Ok else PillTone.Bad,
                                 icon = if (run.ok) AppIcon.Check else AppIcon.X,
                             )
                         },
                     )
                 }
+            }
+        }
+        DeadLetterSection(
+            deadLetters = deadLetters,
+            replayingId = replayingId,
+            replayNotice = replayNotice,
+            onReplay = onReplay,
+        )
+    }
+}
+
+@Composable
+private fun DeadLetterSection(
+    deadLetters: List<DeadLetterEntry>,
+    replayingId: String?,
+    replayNotice: String?,
+    onReplay: (String) -> Unit,
+) {
+    val colors = LocalAppColors.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = t(S.RunsDeadLetters),
+            color = colors.ink,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+        )
+        Text(text = "${deadLetters.size}", color = colors.mute, fontSize = 12.sp)
+    }
+    if (replayNotice != null) {
+        Text(text = replayNotice, color = colors.mute, fontSize = 12.sp)
+    }
+    Card(contentPadding = 8.dp, contentSpacing = 0.dp) {
+        if (deadLetters.isEmpty()) {
+            Text(
+                text = t(S.RunsDeadLettersEmpty),
+                color = colors.mute,
+                fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth().padding(24.dp),
+            )
+        } else {
+            deadLetters.forEachIndexed { index, entry ->
+                if (index > 0) TopRule()
+                ListRow(
+                    content = {
+                        Text(
+                            text = "${entry.workflowName} · ${entry.nodeId}",
+                            color = colors.ink,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            text = listOfNotNull(
+                                tPlural(S.RunsDeadLetterAttemptsOne, S.RunsDeadLetterAttemptsOther, entry.attempts),
+                                entry.errorKind,
+                            ).joinToString(" · "),
+                            color = colors.mute,
+                            fontSize = 11.5.sp,
+                        )
+                        entry.errorMessage?.let {
+                            Text(text = it, color = colors.bad, fontSize = 11.5.sp, maxLines = 2)
+                        }
+                    },
+                    trailing = {
+                        when (entry.status) {
+                            "dead" -> Button(
+                                text = if (replayingId == entry.id) t(S.RunsReplaying) else t(S.RunsReplay),
+                                onClick = { onReplay(entry.id) },
+                                variant = ButtonVariant.Accent,
+                                small = true,
+                                enabled = replayingId == null,
+                            )
+                            "replaying" -> Pill(text = t(S.RunsDeadLetterStatusReplaying), tone = PillTone.Warn)
+                            else -> Pill(text = t(S.RunsDeadLetterStatusReplayed), tone = PillTone.Ok)
+                        }
+                    },
+                )
             }
         }
     }
@@ -110,10 +199,10 @@ private fun RunsSummary(runs: List<Run>) {
     Card(contentPadding = 18.dp, contentSpacing = 0.dp) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val stats = listOf(
-                Triple("${runs.size}", "runs", colors.ink),
-                Triple(rate, "success rate", colors.ink),
-                Triple("$failed", "failed", colors.bad),
-                Triple("—", "average run", colors.ink),
+                Triple("${runs.size}", t(S.RunsCount), colors.ink),
+                Triple(rate, t(S.RunsSuccessRate), colors.ink),
+                Triple("$failed", t(S.RunsFailed), colors.bad),
+                Triple("—", t(S.RunsAverage), colors.ink),
             )
             if (maxWidth >= 520.dp) {
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {

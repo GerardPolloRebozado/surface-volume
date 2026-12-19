@@ -6,6 +6,7 @@ import cookieParser from 'cookie-parser';
 import { Logger, LoggerErrorInterceptor } from 'nestjs-pino';
 import { TelemetryRouteInterceptor } from './telemetry/route.interceptor';
 import { setupOpenApi } from './openapi';
+import { corsOrigins } from './cors-origins';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { rawBody: true });
@@ -28,16 +29,7 @@ async function bootstrap() {
 
   // CORS for KMP frontend (Android emulator + web)
   app.enableCors({
-    origin: [
-      'http://localhost:4321',
-      'http://127.0.0.1:4321',
-      'http://localhost:8081',
-      'http://localhost:3000',
-      'http://localhost:4321',
-      'http://10.0.2.2:8080',
-      'http://10.0.2.2:8081',
-      '*',
-    ],
+    origin: corsOrigins(process.env.WEB_URL),
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   });

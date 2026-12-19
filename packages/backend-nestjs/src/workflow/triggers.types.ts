@@ -30,11 +30,22 @@ export interface IncomingWebhook {
   receivedAt: string;
 }
 
+export interface WebhookEndpoint {
+  url: string;
+  secret: string;
+}
+
+export interface WebhookResponse {
+  status: number;
+  body: unknown;
+  contentType?: string;
+}
+
 export interface WebhookTrigger extends TriggerBase {
   type: 'webhook';
   subscribe?: (
     ctx: RunContext,
-    webhookUrl: string,
+    endpoint: WebhookEndpoint,
   ) => Promise<{ subscriptionId: string }>;
   unsubscribe?: (ctx: RunContext, subscriptionId: string) => Promise<void>;
   verify?: (
@@ -42,9 +53,7 @@ export interface WebhookTrigger extends TriggerBase {
     secrets: { signingSecret?: string },
   ) => boolean | Promise<boolean>;
   parse: (req: IncomingWebhook, ctx: RunContext) => Promise<TriggerEvent[]>;
-  handshake?: (
-    req: IncomingWebhook,
-  ) => { status: number; body: unknown } | null;
+  handshake?: (req: IncomingWebhook) => WebhookResponse | null;
 }
 
 export interface PollingTrigger extends TriggerBase {
@@ -58,8 +67,21 @@ export interface PollingTrigger extends TriggerBase {
   ) => Promise<TriggerEvent[]> | TriggerEvent[];
 }
 
+export class TriggerInputError extends Error {}
+
+export interface TriggerSchedule {
+  cron: string | null;
+  intervalSec: number | null;
+  timezone: string | null;
+}
+
 export interface ScheduleTrigger extends TriggerBase {
   type: 'schedule';
+  schedule: (
+    inputs: Record<string, unknown>,
+    defaults: { timezone: string },
+  ) => TriggerSchedule;
+  fire: (firedAt: Date, schedule: TriggerSchedule) => TriggerEvent;
 }
 
 export type TriggerDefinition =

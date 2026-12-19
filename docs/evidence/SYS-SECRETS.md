@@ -28,8 +28,21 @@ tokens, call the internal API, or decrypt stored connections.
 
 ```bash
 nix-shell -p gitleaks --run 'bash scripts/scan-secrets.sh'
+# without nix, run the same two gitleaks commands from a container:
+docker run --rm -v "$PWD":/repo -v /tmp/opencode/sec-secrets:/out -w /repo \
+  zricethezav/gitleaks:latest detect --no-git --config .gitleaks.toml \
+  --no-banner --redact --report-format json --report-path /out/gitleaks-tree.json
+docker run --rm -v "$PWD":/repo -v /tmp/opencode/sec-secrets:/out -w /repo \
+  --security-opt=label=disable zricethezav/gitleaks:latest detect \
+  --config .gitleaks.toml --no-banner --redact --log-opts=--all \
+  --report-format json --report-path /out/gitleaks-history.json
 bash scripts/check-logs-for-secrets.sh
+bash scripts/check-env-example.sh
 ```
+
+A fresh clone additionally needs `pnpm --filter backend-nestjs exec prisma generate`
+and `bash scripts/generate-api-client.sh` before Compose can build; README §1 now
+documents that order.
 
 The first command scans the working tree and all commits with `.gitleaks.toml`.
 The second derives an env file from `.env.example`, replaces the secret values with
@@ -42,12 +55,14 @@ for the marker. It tears the stacks down afterwards.
 
 | Check | Result |
 |---|---|
-| `scan-secrets.sh`, working tree | `no leaks found` (423 MB scanned) |
-| `scan-secrets.sh`, history | `no leaks found` (130 commits scanned) |
+| `scan-secrets.sh`, working tree | `no leaks found` (837.15 MB scanned, 2026-12-07) |
+| `scan-secrets.sh`, history | `no leaks found` (201 commits scanned, 2026-12-07) |
 | Backend `GET /health` | `200` with the example env plus dummy secrets |
+| Web `GET /` | `200` on the same fresh clone |
 | Backend `GET /health` | `200` with the unmodified `.env.example` as the only env file |
 | Marker in container environment | present in backend, web, runner and Grafana |
-| `check-logs-for-secrets.sh`, logs | `0` matches in 575 lines across all three stacks |
+| `check-logs-for-secrets.sh`, logs | `0` matches in 564 lines across all three stacks (2026-12-07) |
+| `check-env-example.sh` | `clean: every environment variable read by the source is documented in .env.example` |
 
 Findings from the first scan and their disposition:
 
@@ -68,8 +83,11 @@ no deployment or CI reference.
 ## Protection
 
 - `.env.example` documents every variable the product reads from the environment
-  with a one-line comment and a harmless local placeholder. `CONNECTION_KEY` is a
-  valid 32-byte all-zero base64 value so a fresh clone boots; its comment gives the
+  with a one-line comment and a harmless local placeholder. The 2026-12-07 audit
+  added `OIDC_REDIRECT_URI`, `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`, which
+  the code reads but the root example omitted; a script comparing `process.env`
+  references against the example now reports no gaps. `CONNECTION_KEY` is a valid
+  32-byte all-zero base64 value so a fresh clone boots; its comment gives the
   command for a real key.
 - `packages/backend-nestjs/.env.example` mirrors the API variables for a local,
   non-container run. `docs/agents/commands.md` lists the same variables by runtime.
@@ -100,8 +118,12 @@ report `no leaks found`.
 
 | Check | Where it belongs | Requirement |
 |---|---|---|
-| `scan-secrets.sh` | PR and push gate (#121) | `actions/checkout` with `fetch-depth: 0`, gitleaks on `PATH`; full history is needed for the commit allowlist |
+| `scan-secrets.sh` | intended PR and push gate | `actions/checkout` with `fetch-depth: 0`, gitleaks on `PATH`; full history is needed for the commit allowlist |
 | `check-logs-for-secrets.sh` | `workflow_dispatch` or nightly | Docker + Compose v2 on the runner; builds the three images and needs the stack ports free |
+
+Neither check is currently wired into `.github/workflows/magic_action.yml`; both
+are local/manual commands. The CI gate remains an open item, not a claim of
+automation.
 
 The log check creates `surface-net` if it is missing, so a fresh runner needs no
 manual setup. Keeping it out of the PR gate avoids rebuilding three images on every
@@ -109,6 +131,10 @@ push; the tree-and-history scan is the fast check that fails a PR.
 
 ## Limits
 
+- The 2026-12-07 log check ran in a fresh clone with renamed Compose projects and
+  non-default host ports so it would not disturb the running development stacks.
+  The images, env files and entrypoints were unchanged; only project names, host
+  port mappings and one local collector port were overridden.
 - Gitleaks is pattern-based. A secret in a new file type or with low entropy can be
   missed, and a new high-entropy non-secret can be reported. The allowlist entries
   are limited to the specific commits, paths and patterns listed above; adding a

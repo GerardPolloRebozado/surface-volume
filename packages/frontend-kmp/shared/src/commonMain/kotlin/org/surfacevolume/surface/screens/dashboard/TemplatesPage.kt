@@ -15,25 +15,27 @@ import org.surfacevolume.surface.components.Button
 import org.surfacevolume.surface.components.Card
 import org.surfacevolume.surface.components.Page
 import org.surfacevolume.surface.components.ServiceIcon
+import org.surfacevolume.surface.i18n.S
+import org.surfacevolume.surface.i18n.t
 
 @Composable
 internal fun TemplatesPage(onUse: (Template) -> Unit) {
     val colors = LocalAppColors.current
     Page(contentMaxWidth = 900.dp) {
         Text(
-            text = "Ready-made workflows",
+            text = t(S.TemplatesTitle),
             color = colors.ink,
             fontSize = 20.sp,
             fontWeight = FontWeight.SemiBold,
         )
         Text(
-            text = "Copy a template, then change the trigger and the steps. Nothing runs until it is enabled.",
+            text = t(S.TemplatesLead),
             color = colors.mute,
             fontSize = 13.sp,
             lineHeight = 19.sp,
         )
         Text(
-            text = "No templates available yet.",
+            text = t(S.TemplatesEmpty),
             color = colors.mute,
             fontSize = 12.sp,
         )
@@ -56,7 +58,7 @@ internal fun TemplatesPage(onUse: (Template) -> Unit) {
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f),
                     )
-                    Button(text = "Use template", onClick = { onUse(template) }, small = true)
+                    Button(text = t(S.TemplatesUse), onClick = { onUse(template) }, small = true)
                 }
                 Text(
                     text = template.body,

@@ -22,12 +22,16 @@
     "try:gmail": "ts-node -P tsconfig.json --transpile-only scripts/try-gmail-trigger.ts",
     "try:notion": "ts-node -P tsconfig.json --transpile-only scripts/try-notion-trigger.ts",
     "try:drive": "ts-node -P tsconfig.json --transpile-only scripts/try-drive-trigger.ts",
+    "try:calendar": "ts-node -P tsconfig.json --transpile-only scripts/try-calendar-trigger.ts",
     "lint:check": "eslint \"{src,test}/**/*.ts\"",
     "test:openapi": "NODE_OPTIONS=--experimental-vm-modules jest --config ./test/jest-openapi.json --forceExit",
     "fake:http": "ts-node -P tsconfig.json --transpile-only scripts/fake-http-server.ts",
-    "seed:observability": "ts-node -P tsconfig.json --transpile-only scripts/seed-observability.ts"
+    "seed:observability": "ts-node -P tsconfig.json --transpile-only scripts/seed-observability.ts",
+    "rotate:key": "ts-node -P tsconfig.json --transpile-only scripts/rotate-connection-key.ts",
+    "prompts:compare": "ts-node -P tsconfig.json --transpile-only scripts/prompt-compare.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@nestjs/authentication": "0.1.6",
     "@nestjs/bullmq": "^12.0.2",
     "@nestjs/common": "12.5.1",
@@ -67,7 +71,7 @@
     "rxjs": "7.8.2"
   },
   "devDependencies": {
-    "@nestjs/cli": "12.0.13",
+    "@nestjs/cli": "12.0.15",
     "@nestjs/schematics": "12.0.13",
     "@nestjs/testing": "12.5.1",
     "@types/bcryptjs": "3.0.0",

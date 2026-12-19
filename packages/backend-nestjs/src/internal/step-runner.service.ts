@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { ActionPlan } from '../workflow/action-plan';
 import { PrismaService } from '../prisma/prisma.service';
 import { WorkflowQueue } from '../queue/workflow.queue';
@@ -8,15 +9,33 @@ import {
   jsonValue,
   type ActionResult,
 } from '../workflow/execution-result';
+import {
+  allEffectsRecorded,
+  receiptOutputs,
+  storedEffects,
+  withIdempotencyHeaders,
+  type EffectReceiptView,
+} from '../workflow/idempotency';
+import { settleReplayedLetter } from '../workflow/dead-letter-settlement';
 import { resolveInputs } from '../workflow/inputs';
 import {
   findNode,
   planContinuations,
   type PlannerWindow,
 } from '../workflow/planner';
+import {
+  resolveRetryPolicy,
+  retryDelayMs,
+  retryDefaultsFromEnv,
+  shouldRetry,
+  type RetryDefaults,
+} from '../workflow/retry-policy';
 import { RunContextService } from '../workflow/run-context';
 import { RunsService } from '../workflow/runs.service';
 import { ConnectionsService } from '../connections/connections.service';
+import { isCredentialReadError } from '../connections/connection-crypto.service';
+import type { RunContext } from '../workflow/context.types';
+import { AccessPolicy } from '../admin/access-policy';
 import { backendMetrics } from '../telemetry/metrics';
 import { withSpan } from '../telemetry/tracing';
 
@@ -39,33 +58,55 @@ export interface StepResultBody {
   retryAfterMs?: number;
 }
 
-interface Prepared {
-  step: {
+interface StepWithRun {
+  id: string;
+  runId: string;
+  nodeId: string;
+  seq: number;
+  iteration: number;
+  attempts: number;
+  inputs: unknown;
+  status: string;
+  idempotencyScope?: string | null;
+  effectKeys?: unknown;
+  run: {
     id: string;
-    runId: string;
-    nodeId: string;
-    seq: number;
-    iteration: number;
-    attempts: number;
-    inputs: unknown;
+    versionId: string;
+    workflowId: string;
+    userId: string;
     status: string;
-    run: { id: string; versionId: string; workflowId: string; status: string };
   };
+}
+
+interface Prepared {
+  step: StepWithRun;
   node: ReturnType<typeof findNode>;
   window: PlannerWindow;
   outputsByNode: Record<string, Record<string, unknown>>;
+  scope: string;
 }
 
 @Injectable()
 export class StepRunnerService {
+  private readonly retryDefaults: RetryDefaults;
+
   constructor(
+    private readonly access: AccessPolicy,
     private readonly prisma: PrismaService,
     private readonly contexts: RunContextService,
     private readonly executor: ExecutorService,
     private readonly queue: WorkflowQueue,
     private readonly runs: RunsService,
     private readonly connections: ConnectionsService,
-  ) {}
+    config: ConfigService,
+  ) {
+    this.retryDefaults = retryDefaultsFromEnv({
+      RETRY_MAX_RETRIES: config.get<string>('RETRY_MAX_RETRIES'),
+      RETRY_BASE_DELAY_MS: config.get<string>('RETRY_BASE_DELAY_MS'),
+      RETRY_MAX_DELAY_MS: config.get<string>('RETRY_MAX_DELAY_MS'),
+      RETRY_MULTIPLIER: config.get<string>('RETRY_MULTIPLIER'),
+    });
+  }
 
   async claim(stepId: string, attempt: number): Promise<ClaimOutcome> {
     return withSpan(
@@ -96,6 +137,8 @@ export class StepRunnerService {
         status: 'running',
         attempts: { increment: 1 },
         startedAt: new Date(),
+        nextAttemptAt: null,
+        idempotencyScope: step.idempotencyScope ?? step.id,
       },
     });
     if (claimed.count === 0) return { reason: 'already_running' };
@@ -109,15 +152,49 @@ export class StepRunnerService {
 
     const prepared = await this.prepare(step);
     const node = prepared.node;
-    const inputs = this.resolveInputs(prepared);
-    const context = await this.contexts.build({
-      workflowId: step.run.workflowId,
-      nodeId: step.nodeId,
-      runId: step.runId,
+    const block = await this.access.block({
+      userId: step.run.userId,
+      appId: node?.type === 'action' ? node.appId : undefined,
       connectionId:
         node && 'credentialId' in node ? node.credentialId : undefined,
-      inputs,
     });
+    if (block) {
+      return this.finish(
+        prepared,
+        {
+          status: 'failed',
+          outputs: {},
+          errorKind: 'fatal',
+          errorMessage: block.message,
+        },
+        attempt,
+      );
+    }
+    const inputs = this.resolveInputs(prepared);
+    let context: RunContext;
+    try {
+      context = await this.contexts.build({
+        workflowId: step.run.workflowId,
+        nodeId: step.nodeId,
+        runId: step.runId,
+        idempotencyKey: prepared.scope,
+        connectionId:
+          node && 'credentialId' in node ? node.credentialId : undefined,
+        inputs,
+      });
+    } catch (error) {
+      if (!isCredentialReadError(error)) throw error;
+      return this.finish(
+        prepared,
+        {
+          status: 'failed',
+          outputs: {},
+          errorKind: 'fatal',
+          errorMessage: error.message,
+        },
+        attempt,
+      );
+    }
 
     const result: ActionResult =
       node?.type === 'action'
@@ -125,7 +202,37 @@ export class StepRunnerService {
         : { status: 'succeeded', outputs: {} };
 
     if (result.status === 'planned' && result.plan) {
-      return { stepId, plan: result.plan };
+      const { plan, effects } = withIdempotencyHeaders(
+        result.plan,
+        prepared.scope,
+      );
+      if (effects.length > 0) {
+        const recorded = await this.prisma.effectReceipt.findMany({
+          where: { key: { in: effects.map((effect) => effect.key) } },
+        });
+        const views: EffectReceiptView[] = recorded.map((receipt) => ({
+          callId: receipt.callId,
+          key: receipt.key,
+          outputs:
+            receipt.outputs &&
+            typeof receipt.outputs === 'object' &&
+            !Array.isArray(receipt.outputs)
+              ? (receipt.outputs as Record<string, unknown>)
+              : {},
+        }));
+        if (allEffectsRecorded(effects, views)) {
+          return this.finish(
+            prepared,
+            { status: 'succeeded', outputs: receiptOutputs(views) },
+            attempt,
+          );
+        }
+        await this.prisma.runStep.update({
+          where: { id: step.id },
+          data: { effectKeys: jsonValue(effects) },
+        });
+      }
+      return { stepId, plan };
     }
 
     return this.finish(prepared, result, attempt);
@@ -173,17 +280,7 @@ export class StepRunnerService {
     return this.finish(await this.prepare(step), result, attempt);
   }
 
-  private async prepare(step: {
-    id: string;
-    runId: string;
-    nodeId: string;
-    seq: number;
-    iteration: number;
-    attempts: number;
-    inputs: unknown;
-    status: string;
-    run: { id: string; versionId: string; workflowId: string; status: string };
-  }): Promise<Prepared> {
+  private async prepare(step: StepWithRun): Promise<Prepared> {
     const version = await this.prisma.workflowVersion.findUniqueOrThrow({
       where: { id: step.run.versionId },
     });
@@ -208,6 +305,7 @@ export class StepRunnerService {
       node: findNode(window, step.nodeId),
       window,
       outputsByNode,
+      scope: step.idempotencyScope ?? step.id,
     };
   }
 
@@ -281,27 +379,20 @@ export class StepRunnerService {
       );
     }
 
-    const onError = node && 'onError' in node ? node.onError : undefined;
-    const strategy =
-      result.status === 'failed' ? (onError?.strategy ?? 'stop') : 'stop';
-    const safeToRepeat =
-      result.errorKind === 'retryable' || result.errorKind === 'rate_limited';
-    const shouldRetry =
-      result.status === 'failed' &&
-      safeToRepeat &&
-      strategy === 'retry' &&
-      attempt < (onError?.maxRetries ?? 3);
-    const retryDelayMs = Math.min(
-      result.retryAfterMs ?? 1000 * 2 ** (attempt - 1),
-      30_000,
+    const policy = resolveRetryPolicy(
+      node && 'onError' in node ? node.onError : undefined,
+      this.retryDefaults,
     );
+    const strategy = result.status === 'failed' ? policy.strategy : 'stop';
+    const retry = shouldRetry(result, policy, attempt);
+    const delayMs = retryDelayMs(attempt, policy, result.retryAfterMs);
     const effectiveStatus: 'succeeded' | 'failed' =
       result.status === 'failed' && strategy === 'continue'
         ? 'succeeded'
         : result.status;
 
     const continuations =
-      effectiveStatus === 'succeeded' && !shouldRetry
+      effectiveStatus === 'succeeded' && !retry
         ? planContinuations(window, step.nodeId, {
             iteration: step.iteration,
             values: outputsByNode,
@@ -320,18 +411,19 @@ export class StepRunnerService {
           status: result.status === 'succeeded' ? 'succeeded' : 'failed',
           errorKind: result.errorKind,
           errorMessage: result.errorMessage,
-          retryAfter: shouldRetry ? new Date(Date.now() + retryDelayMs) : null,
+          retryAfter: retry ? new Date(Date.now() + delayMs) : null,
           finishedAt: new Date(),
         },
       });
 
-      if (shouldRetry) {
+      if (retry) {
         await tx.runStep.update({
           where: { id: step.id },
           data: {
             status: 'pending',
             errorKind: result.errorKind,
             errorMessage: result.errorMessage,
+            nextAttemptAt: new Date(Date.now() + delayMs),
             finishedAt: new Date(),
           },
         });
@@ -351,11 +443,58 @@ export class StepRunnerService {
           branchTaken: branchTaken ?? null,
           conditionEval:
             conditionEval === undefined ? undefined : jsonValue(conditionEval),
+          nextAttemptAt: null,
           finishedAt: new Date(),
         },
       });
 
-      if (effectiveStatus === 'failed' && strategy === 'stop') {
+      await settleReplayedLetter(tx, step.runId, step.nodeId);
+
+      if (effectiveStatus === 'succeeded') {
+        for (const effect of storedEffects(step.effectKeys)) {
+          await tx.effectReceipt.upsert({
+            where: {
+              scope_callId: { scope: prepared.scope, callId: effect.callId },
+            },
+            create: {
+              stepId: step.id,
+              scope: prepared.scope,
+              callId: effect.callId,
+              key: effect.key,
+              outputs: jsonOutputs(result.outputs),
+            },
+            update: { key: effect.key, outputs: jsonOutputs(result.outputs) },
+          });
+        }
+      }
+
+      if (effectiveStatus === 'failed') {
+        const previous = await tx.deadLetter.findFirst({
+          where: { stepId: step.id },
+          orderBy: { generation: 'desc' },
+        });
+        const generation = (previous?.generation ?? 0) + 1;
+        await tx.deadLetter.upsert({
+          where: {
+            stepId_generation: { stepId: step.id, generation },
+          },
+          create: {
+            stepId: step.id,
+            runId: step.runId,
+            workflowId: step.run.workflowId,
+            userId: step.run.userId,
+            nodeId: step.nodeId,
+            generation,
+            attempts: attempt,
+            errorKind: result.errorKind,
+            errorMessage: result.errorMessage,
+            inputs: jsonOutputs(inputs),
+          },
+          update: {},
+        });
+      }
+
+      if (effectiveStatus === 'failed') {
         await tx.runStep.updateMany({
           where: { runId: step.runId, status: 'pending' },
           data: { status: 'not_reached' },
@@ -390,11 +529,11 @@ export class StepRunnerService {
       return steps;
     });
 
-    if (shouldRetry) {
+    if (retry) {
       await this.queue.enqueueStep({
         stepId: step.id,
         attempt: attempt + 1,
-        delayMs: retryDelayMs,
+        delayMs,
       });
       return {
         status: 'failed',
