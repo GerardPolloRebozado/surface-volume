@@ -11,7 +11,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CustomConnectorService } from '../custom-connectors/custom-connector.service';
 import { ActionError } from '../workflow';
 import { assertSafeBaseUrl } from './egress';
-import { ConnectionCryptoService } from './connection-crypto.service';
+import {
+  ConnectionCryptoService,
+  isCredentialReadError,
+} from './connection-crypto.service';
 import type {
   ConnectionResourceDto,
   ConnectionTestDto,
@@ -172,7 +175,13 @@ export class ConnectionsService {
   async test(userId: string, id: string): Promise<ConnectionTestDto> {
     const row = await this.own(userId, id);
     const app = findApp(row.appId);
-    const credentials = this.decrypt(row);
+    let credentials: Record<string, unknown>;
+    try {
+      credentials = this.decrypt(row);
+    } catch (error) {
+      if (!isCredentialReadError(error)) throw error;
+      return { ok: false, account: row.displayName, message: error.message };
+    }
 
     if (typeof credentials.instanceUrl === 'string') {
       try {
@@ -327,8 +336,8 @@ export class ConnectionsService {
     return 'Could not verify the credentials';
   }
 
-  private decrypt(row: { credentialsEnc: Uint8Array }) {
-    return this.crypto.decrypt(row.credentialsEnc);
+  private decrypt(row: { credentialsEnc: Uint8Array; keyVersion: number }) {
+    return this.crypto.decrypt(row.credentialsEnc, row.keyVersion);
   }
 
   private async own(userId: string, id: string) {

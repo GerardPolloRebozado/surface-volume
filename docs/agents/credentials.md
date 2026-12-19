@@ -35,8 +35,24 @@ blob = iv (12 bytes) || auth tag (16 bytes) || ciphertext
 ```
 
 `CONNECTION_KEY` is 32 random bytes, base64 (`openssl rand -base64 32`). A short,
-missing or non-base64 key throws at use. `CONNECTION_KEY_VERSION` is stored on the row so
-a rotation can re-encrypt old blobs; there is no automatic rotation job yet.
+missing or non-base64 key throws at use. `CONNECTION_KEY_VERSION` is stored on the
+row, and `decrypt(blob, keyVersion)` picks the key by that version. Retired keys go in
+`CONNECTION_KEYS_PREVIOUS` (`1:<key>,2:<key>`) and only decrypt;
+`pnpm --filter backend-nestjs run rotate:key` re-encrypts every `*_enc` column with
+the current key. The rotation procedure is in `docs/security/encryption-at-rest.md`.
+
+A blob that fails the GCM tag check raises `CredentialDecryptError`; a version
+with no key or a malformed key configuration raises `CredentialKeyringError`.
+Neither is a provider auth failure: a step fails as `fatal`, a poll backs off and
+stays enabled, and `POST /connections/:id/test` returns `ok: false`. The
+connection is never disabled by a local key or integrity failure, so a bad
+deployment cannot mass-disconnect users. The error message is fixed and never
+contains the value.
+
+Recovery is non-destructive: restore the key in `CONNECTION_KEY` /
+`CONNECTION_KEYS_PREVIOUS`, restart the API and retry. Reconnect the account only
+if the key is confirmed correct and the stored blob is genuinely unusable. See
+`docs/security/encryption-at-rest.md`.
 
 Rules:
 
@@ -93,7 +109,9 @@ throttle into "your account is disconnected" for every workflow on that connecti
 - re-applies `assertSafeBaseUrl` to `instanceUrl`;
 - calls `app.verify`;
 - on success updates `displayName`, `scopes`, `lastRefreshedAt`, `status: active`;
-- on failure sets `status: error`, `lastError`, and returns `{ ok: false, message }`.
+- on a provider failure sets `status: error`, `lastError`, and returns `{ ok: false, message }`;
+- on a local decrypt/keyring failure only returns `{ ok: false, message }` — the
+  connection stays `active` until an operator restores the key.
 
 If `app.verify` is absent the endpoint returns `{ ok: true }` without calling the
 provider. That is a known gap, not a feature. A new connector with an API should

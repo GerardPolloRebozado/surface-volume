@@ -10,6 +10,7 @@ import { withSpan } from '../telemetry/tracing';
 import { nextRunAt } from '../scheduler/next-run';
 import { RunContextService } from '../workflow/run-context';
 import { RunsService } from '../workflow/runs.service';
+import type { RunContext } from '../workflow/context.types';
 import type { PlannerWindow } from '../workflow/planner';
 import type {
   PollingPlan,
@@ -103,12 +104,12 @@ export class TriggersService {
     }
     const polling = definition as PollingTrigger;
 
-    const context = await this.contexts.build({
-      workflowId: trigger.workflowId,
-      nodeId: 'trigger',
-      connectionId: trigger.connectionId,
-      inputs: trigger.inputs as Record<string, unknown>,
-    });
+    let context: RunContext;
+    try {
+      context = await this.triggerContext(trigger);
+    } catch (error) {
+      return this.fail(trigger, error, dueAt);
+    }
 
     span.setAttributes({
       'trigger.app_id': trigger.appId,
@@ -183,12 +184,12 @@ export class TriggersService {
         : undefined;
     if (!polling?.map) return { reason: 'not_found' };
 
-    const context = await this.contexts.build({
-      workflowId: trigger.workflowId,
-      nodeId: 'trigger',
-      connectionId: trigger.connectionId,
-      inputs: trigger.inputs as Record<string, unknown>,
-    });
+    let context: RunContext;
+    try {
+      context = await this.triggerContext(trigger);
+    } catch (error) {
+      return this.fail(trigger, error, dueAt);
+    }
 
     span.setAttributes({
       'trigger.app_id': trigger.appId,
@@ -290,6 +291,19 @@ export class TriggersService {
     await this.queue.enqueuePoll(trigger.id, next);
 
     return { events: inserted, nextRunAt: next.toISOString() };
+  }
+
+  private triggerContext(trigger: {
+    workflowId: string;
+    connectionId: string | null;
+    inputs: unknown;
+  }): Promise<RunContext> {
+    return this.contexts.build({
+      workflowId: trigger.workflowId,
+      nodeId: 'trigger',
+      connectionId: trigger.connectionId,
+      inputs: trigger.inputs as Record<string, unknown>,
+    });
   }
 
   private async fail(
