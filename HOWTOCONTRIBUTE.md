@@ -128,3 +128,6 @@ no engine, schema, client or payload-shape file changed.
 If adding a connector requires editing a file outside `src/apps/` and
 `src/apps/index.ts`, the connector is using a capability the catalogue does not
 express. Stop and add that capability to the interface first, with an ADR.
+
+The web builder is a canvas rather than a form sequence; the choice and its
+rejected alternatives are recorded in [ADR 0021](docs/adr/0021-canvas-builder.md).

@@ -153,6 +153,7 @@ export const en = {
   'services.yourConnections': 'Your connections · {active} of {total} active',
   'services.noAccountLabel': 'No account label',
   'services.test': 'Test',
+  'services.chooseOption': 'Choose…',
   'services.disconnect': 'Disconnect',
   'services.emptyTitle': 'No connections yet',
   'services.emptyBody': 'Connect a service below to use it in a workflow.',

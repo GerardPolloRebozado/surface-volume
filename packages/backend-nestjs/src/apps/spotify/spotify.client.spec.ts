@@ -67,6 +67,7 @@ describe('spotify verify and refresh', () => {
     expect(body).toContain('grant_type=refresh_token');
     expect(body).toContain('refresh_token=refresh');
     expect(body).toContain('client_id=client');
+    expect(body).not.toContain('client_secret');
     expect(tokens.accessToken).toBe('next-access');
     expect(tokens.refreshToken).toBe('refresh');
     expect(tokens.expiresAt).toBeGreaterThanOrEqual(before + 3600 * 1000);

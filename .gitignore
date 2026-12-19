@@ -70,6 +70,9 @@ debug/
 # ---------- Generated code (OpenAPI) ----------
 .openapi-generator/
 
+# ---------- Generated documentation site ----------
+/docs-site/
+
 # ---------- Dev environment (devenv / direnv) ----------
 .devenv*
 devenv.local.nix

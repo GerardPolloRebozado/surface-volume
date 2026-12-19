@@ -155,6 +155,7 @@ export const fr: Record<keyof typeof en, string> = {
   'services.yourConnections': 'Vos connexions · {active} sur {total} actives',
   'services.noAccountLabel': 'Aucun libellé de compte',
   'services.test': 'Tester',
+  'services.chooseOption': 'Choisir…',
   'services.disconnect': 'Déconnecter',
   'services.emptyTitle': 'Aucune connexion pour l’instant',
   'services.emptyBody': 'Connectez un service ci-dessous pour l’utiliser dans un workflow.',

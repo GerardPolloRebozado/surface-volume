@@ -1,0 +1,22 @@
+{
+  "name": "classify-support",
+  "task": "classify",
+  "measure": "accuracy",
+  "categories": ["question", "bug", "praise", "spam"],
+  "cases": [
+    { "id": "q-export", "text": "How do I export my workflows to a file?", "expected": "question" },
+    { "id": "q-timezone", "text": "Can I change the timezone of a timer trigger?", "expected": "question" },
+    { "id": "q-limit", "text": "Is it possible to run more than 100 AI calls a day?", "expected": "question" },
+    { "id": "q-word", "text": "Quick question: where are the run logs kept?", "expected": "question" },
+    { "id": "b-crash", "text": "The builder crashes every time I drop a second node.", "expected": "bug" },
+    { "id": "b-500", "text": "Saving a workflow returns an error 500 since this morning.", "expected": "bug" },
+    { "id": "b-broken", "text": "The Gmail trigger is broken, it never fires anymore.", "expected": "bug" },
+    { "id": "b-word", "text": "Found a bug: the logout button does nothing.", "expected": "bug" },
+    { "id": "b-sarcasm", "text": "Wow, thanks for deleting all my workflows with the last update.", "expected": "bug" },
+    { "id": "p-thanks", "text": "Thank you, the new run history is great!", "expected": "praise" },
+    { "id": "p-love", "text": "Love the Mastodon integration, it saves me hours every week.", "expected": "praise" },
+    { "id": "p-word", "text": "Just wanted to praise the team for the dark mode.", "expected": "praise" },
+    { "id": "s-crypto", "text": "Earn 5000 dollars a week with this crypto plan, click here.", "expected": "spam" },
+    { "id": "s-winner", "text": "Congratulations, you are the winner of a free phone, claim now.", "expected": "spam" }
+  ]
+}

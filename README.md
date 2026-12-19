@@ -588,11 +588,24 @@ Web through Ingress: http://localhost:8090. API: http://localhost:8080/health. T
 
 ## Documentation
 
-- `HOWTOCONTRIBUTE.md` — Add a service, action or trigger
-- `docs/adr/` — Architecture Decision Records
-- `docs/evidence/` — Acceptance evidence for additional features
-- `docs/FEATURE-STATUS.md` — What is actually implemented, with source links and known gaps
-- `decision/RECOMMENDATION.md` — Stack selection rationale
-- `docs/STACK-DECISION.md` — Full stack decision document
-- `spikes/` — Technology spikes and comparisons
-- `packages/frontend-kmp/README.md` — KMP-specific setup guide
+Every Markdown document is built into a searchable documentation site with
+grouped navigation, light/dark themes and links back to the source:
+
+```bash
+pnpm docs:site:preview   # builds into docs-site/ and serves on http://localhost:8088
+```
+
+The site is published to GitHub Pages from `main` by
+`.github/workflows/docs-site.yml` (enable Pages with "GitHub Actions" as the
+source in repository settings). Pull requests build it but do not publish.
+
+Source documents:
+
+- [`HOWTOCONTRIBUTE.md`](HOWTOCONTRIBUTE.md) — Add a connector, action, trigger or control node
+- [`docs/adr/`](docs/adr/) — Architecture Decision Records
+- [`docs/evidence/`](docs/evidence/) — Acceptance evidence for additional features
+- [`docs/FEATURE-STATUS.md`](docs/FEATURE-STATUS.md) — What is actually implemented, with source links and known gaps
+- [`docs/decision/RECOMMENDATION.md`](docs/decision/RECOMMENDATION.md) — Stack selection rationale
+- [`docs/STACK-DECISION.md`](docs/STACK-DECISION.md) — Full stack decision document
+- [`docs/spikes/`](docs/spikes/) — Technology spikes and comparisons
+- [`packages/frontend-kmp/README.md`](packages/frontend-kmp/README.md) — KMP-specific setup guide

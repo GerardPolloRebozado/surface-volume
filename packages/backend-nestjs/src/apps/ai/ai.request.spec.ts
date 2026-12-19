@@ -1,5 +1,6 @@
 import { readAiConfig } from './ai.config';
-import { buildRequest, cacheKey, type AiTask } from './ai.request';
+import { cacheKey, type AiTask } from './ai.request';
+import { requestFor as buildRequest } from './ai.testing-spec';
 import { classifyTask } from './actions/classify';
 
 const config = readAiConfig({});
@@ -31,9 +32,26 @@ describe('AI requests', () => {
     expect(
       cacheKey(buildRequest(task, { ...config, model: 'claude-haiku-5-5' })),
     ).not.toBe(base);
-    expect(
-      cacheKey(buildRequest(task, { ...config, provider: 'anthropic' })),
-    ).not.toBe(base);
+    expect(cacheKey(buildRequest(task, { ...config, mode: 'live' }))).not.toBe(
+      base,
+    );
+  });
+
+  it('takes the provider and model from the connection when live', () => {
+    const live = { ...config, mode: 'live' as const };
+    const openai = buildRequest(task, live, {
+      provider: 'openai',
+      apiKey: 'sk-test-not-a-real-key',
+      model: 'gpt-test',
+      baseUrl: 'https://api.openai.com/v1',
+    });
+    expect(openai).toMatchObject({ provider: 'openai', model: 'gpt-test' });
+    expect(JSON.stringify(openai)).not.toContain('sk-test');
+    expect(cacheKey(openai)).not.toBe(cacheKey(buildRequest(task, live)));
+    expect(buildRequest(task, live)).toMatchObject({
+      provider: 'anthropic',
+      model: 'claude-opus-5-5',
+    });
   });
 
   it('keeps the text inside a data block and lists the categories', () => {

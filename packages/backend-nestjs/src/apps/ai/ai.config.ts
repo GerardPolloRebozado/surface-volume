@@ -1,9 +1,9 @@
-export type AiProvider = 'deterministic' | 'anthropic';
+export type AiMode = 'deterministic' | 'live';
 
 export interface AiConfig {
-  provider: AiProvider;
+  mode: AiMode;
   model: string;
-  baseUrl?: string;
+  anthropicBaseUrl?: string;
   timeoutMs: number;
   maxInputChars: number;
   maxOutputTokens: number;
@@ -33,11 +33,12 @@ export function readAiConfig(
   env: Record<string, string | undefined>,
 ): AiConfig {
   const provider = (env.AI_PROVIDER ?? 'deterministic').trim();
-  if (provider !== 'deterministic' && provider !== 'anthropic') {
+  if (!['deterministic', 'live', 'anthropic'].includes(provider)) {
     throw new Error(
-      `AI_PROVIDER must be "deterministic" or "anthropic", got "${provider}"`,
+      `AI_PROVIDER must be "deterministic" or "live", got "${provider}"`,
     );
   }
+  const mode: AiMode = provider === 'deterministic' ? 'deterministic' : 'live';
 
   const timeoutMs = positiveInteger(env, 'AI_TIMEOUT_MS', 30_000);
   const runnerTimeoutMs = positiveInteger(
@@ -52,9 +53,9 @@ export function readAiConfig(
   }
 
   return {
-    provider,
+    mode,
     model: env.AI_MODEL?.trim() || DEFAULT_MODEL,
-    baseUrl: env.ANTHROPIC_BASE_URL?.trim() || undefined,
+    anthropicBaseUrl: env.ANTHROPIC_BASE_URL?.trim() || undefined,
     timeoutMs,
     maxInputChars: positiveInteger(env, 'AI_MAX_INPUT_CHARS', 20_000),
     maxOutputTokens: positiveInteger(env, 'AI_MAX_OUTPUT_TOKENS', 1024),

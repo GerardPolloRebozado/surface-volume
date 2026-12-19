@@ -3,13 +3,20 @@ import type { RunContext } from '../../workflow/context.types';
 import { backendMetrics } from '../../telemetry/metrics';
 import type { AiConfig } from './ai.config';
 import {
+  readConnection,
+  type AiConnection,
+  type AiProvider,
+} from './ai.providers';
+import {
   buildRequest,
   cacheKey,
   type AiRequest,
   type AiTask,
 } from './ai.request';
 import { checkOutput, emptyValue, META_KEY } from './ai.shape';
-import { ModelTimeoutError, type LanguageModel } from './models/language-model';
+import { ModelTimeoutError } from './models/language-model';
+import type { ModelFor } from './models/model-factory';
+import type { PromptLibrary } from './prompt-library';
 
 export interface CachedAiResponse {
   output: Record<string, unknown>;
@@ -56,6 +63,7 @@ export interface AiUsageStore {
 export interface AiMeta {
   provider: string;
   model: string;
+  promptVersion: string;
   cached: boolean;
   dryRun: boolean;
   inputTokens: number;
@@ -86,24 +94,50 @@ function apiKeyOf(ctx: RunContext): string | undefined {
 export class AiRuntime {
   constructor(
     readonly config: AiConfig,
-    readonly model: LanguageModel,
+    readonly modelFor: ModelFor,
     private readonly cache: AiCacheStore,
     private readonly usage: AiUsageStore,
+    readonly prompts: PromptLibrary,
     private readonly clock: () => Date = () => new Date(),
   ) {}
 
   preview(task: AiTask): AiRequest {
-    return buildRequest(task, this.config);
+    return buildRequest(task, this.config, this.prompts.render(task));
+  }
+
+  connectionOf(
+    credentials: Record<string, unknown> | undefined,
+  ): AiConnection | undefined {
+    if (this.config.mode === 'deterministic' || !credentials) return undefined;
+    return readConnection(credentials, this.config);
+  }
+
+  async verify(
+    credentials: Record<string, unknown>,
+  ): Promise<AiConnection | undefined> {
+    const connection = this.connectionOf(credentials);
+    if (connection) {
+      await this.modelFor(connection).verify(connection.apiKey);
+    }
+    return connection;
   }
 
   async execute(
     task: AiTask,
     ctx: RunContext,
   ): Promise<Record<string, unknown>> {
-    const request = buildRequest(task, this.config);
+    const connection = this.connectionOf(ctx.credential?.credentials);
+    const request = buildRequest(
+      task,
+      this.config,
+      this.prompts.render(task),
+      connection,
+    );
+    const provider = request.provider;
     const meta: AiMeta = {
       provider: request.provider,
       model: request.model,
+      promptVersion: request.promptVersion,
       cached: false,
       dryRun: false,
       inputTokens: 0,
@@ -111,7 +145,7 @@ export class AiRuntime {
     };
 
     if (request.prompt.length > this.config.maxInputChars) {
-      this.count('refused_size');
+      this.count('refused_size', provider);
       throw new ActionError(
         `AI input is ${request.prompt.length} characters; the limit is ${this.config.maxInputChars}`,
         'fatal',
@@ -119,7 +153,7 @@ export class AiRuntime {
     }
 
     if (task.dryRun) {
-      this.count('dry_run');
+      this.count('dry_run', provider);
       return {
         ...Object.fromEntries(
           task.fields.map((field) => [field.key, emptyValue(field.type)]),
@@ -138,7 +172,7 @@ export class AiRuntime {
     if (task.useCache) {
       const hit = await this.cache.get(userId, key, now);
       if (hit) {
-        this.count('cached');
+        this.count('cached', provider);
         return {
           ...checkOutput(task.fields, hit.output),
           [META_KEY]: {
@@ -154,14 +188,14 @@ export class AiRuntime {
     const day = utcDay(now);
     const used = await this.usage.today(userId, day);
     if (used.calls >= this.config.dailyCallsPerUser) {
-      this.count('refused_quota');
+      this.count('refused_quota', provider);
       throw new ActionError(
         `Daily AI quota reached: ${used.calls}/${this.config.dailyCallsPerUser} calls. It resets at 00:00 UTC.`,
         'fatal',
       );
     }
     if (used.tokens >= this.config.dailyTokensPerUser) {
-      this.count('refused_quota');
+      this.count('refused_quota', provider);
       throw new ActionError(
         `Daily AI quota reached: ${used.tokens}/${this.config.dailyTokensPerUser} tokens. It resets at 00:00 UTC.`,
         'fatal',
@@ -172,9 +206,9 @@ export class AiRuntime {
     const startedAt = Date.now();
     let response;
     try {
-      response = await this.model.complete(
+      response = await this.modelFor(connection).complete(
         { task, request, timeoutMs: this.config.timeoutMs },
-        apiKeyOf(ctx),
+        connection?.apiKey ?? apiKeyOf(ctx),
       );
     } catch (error) {
       await this.usage.record({
@@ -184,7 +218,10 @@ export class AiRuntime {
         outputTokens: 0,
         latencyMs: Date.now() - startedAt,
       });
-      this.count(error instanceof ModelTimeoutError ? 'timeout' : 'failed');
+      this.count(
+        error instanceof ModelTimeoutError ? 'timeout' : 'failed',
+        provider,
+      );
       throw error;
     }
 
@@ -217,7 +254,7 @@ export class AiRuntime {
         new Date(now.getTime() + this.config.cacheTtlSec * 1000),
       );
     }
-    this.count('sent');
+    this.count('sent', provider);
 
     return {
       ...output,
@@ -229,9 +266,9 @@ export class AiRuntime {
     };
   }
 
-  private count(outcome: Outcome): void {
+  private count(outcome: Outcome, provider: AiProvider): void {
     backendMetrics.aiRequests.add(1, {
-      provider: this.config.provider,
+      provider,
       outcome,
     });
   }

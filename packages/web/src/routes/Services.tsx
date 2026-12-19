@@ -12,6 +12,33 @@ import { useI18n, type Locale, type MessageKey } from '@/i18n'
 import { connectApp, createCustomConnector, deleteConnection, deleteCustomConnector, disconnect, startOAuth, testConnection } from '@/lib/services'
 
 type Tone = 'ok' | 'bad' | 'warn'
+type AuthField = AppCatalogueEntry['auth']['fields'][number]
+
+function choiceEntries(choices: unknown): [string, string][] {
+  if (Array.isArray(choices)) {
+    return choices.flatMap((choice: unknown) => {
+      if (!choice || typeof choice !== 'object') return []
+      const { value, label } = choice as { value?: unknown; label?: unknown }
+      return typeof value === 'string' ? [[value, typeof label === 'string' ? label : value] as [string, string]] : []
+    })
+  }
+  if (choices && typeof choices === 'object') {
+    return Object.entries(choices).map(([value, label]) => [value, typeof label === 'string' ? label : value])
+  }
+  return []
+}
+
+function defaultValue(field: AuthField): string {
+  return typeof field.default === 'string' ? field.default : ''
+}
+
+function withDefaults(fields: AuthField[], values: Record<string, string>): Record<string, string> {
+  const filled = { ...values }
+  for (const field of fields) {
+    if (filled[field.key] === undefined && defaultValue(field) !== '') filled[field.key] = defaultValue(field)
+  }
+  return filled
+}
 
 function oauthErrorKey(reason: string): MessageKey {
   if (reason === 'denied') return 'services.oauthError.denied'
@@ -88,11 +115,11 @@ function Services({
     }
   }
 
-  async function save(appId: string) {
+  async function save(appId: string, fields: AuthField[]) {
     setBusy(true)
     setError('')
     try {
-      await connectApp(appId, values)
+      await connectApp(appId, withDefaults(fields, values))
       window.location.reload()
     } catch (err) {
       setError((err as Error).message)
@@ -310,15 +337,32 @@ function Services({
                       {fields.map((field) => (
                         <label key={field.key} className="mb-3 block">
                           <span className="label">{field.label}</span>
-                          <input
-                            className="input mt-1"
-                            type={field.secret ? 'password' : 'text'}
-                            value={values[field.key] ?? field.default ?? ''}
-                            placeholder={field.key === 'instanceUrl' ? 'https://mastodon.social' : ''}
-                            onChange={(event) =>
-                              setValues((current) => ({ ...current, [field.key]: event.target.value }))
-                            }
-                          />
+                          {field.type === 'select' && choiceEntries(field.choices).length > 0 ? (
+                            <select
+                              className="select mt-1 w-full"
+                              value={values[field.key] ?? defaultValue(field)}
+                              onChange={(event) =>
+                                setValues((current) => ({ ...current, [field.key]: event.target.value }))
+                              }
+                            >
+                              {field.required || defaultValue(field) !== '' ? null : <option value="">{t('services.chooseOption')}</option>}
+                              {choiceEntries(field.choices).map(([value, label]) => (
+                                <option key={value} value={value}>
+                                  {label}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              className="input mt-1"
+                              type={field.secret ? 'password' : 'text'}
+                              value={values[field.key] ?? defaultValue(field)}
+                              placeholder={field.key === 'instanceUrl' ? 'https://mastodon.social' : ''}
+                              onChange={(event) =>
+                                setValues((current) => ({ ...current, [field.key]: event.target.value }))
+                              }
+                            />
+                          )}
                           {field.helpText ? <span className="hint mt-1 block">{field.helpText}</span> : null}
                         </label>
                       ))}
@@ -327,7 +371,7 @@ function Services({
                         type="button"
                         className="btn btn-accent btn-sm"
                         disabled={busy}
-                        onClick={() => save(app.id)}
+                        onClick={() => save(app.id, fields)}
                       >
                         {busy ? t('services.connecting') : t('services.connectApp', { name: app.name })}
                       </button>

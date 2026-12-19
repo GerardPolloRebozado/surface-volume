@@ -50,20 +50,63 @@ function convert(field: DeclaredField, raw: string | undefined): unknown {
   }
 }
 
+function mentions(lower: string, term: string): boolean {
+  return new RegExp(`(?:^|\\W)${escapeRegex(term)}(?:$|\\W)`).test(lower);
+}
+
+export function signalsIn(
+  system: string,
+  categories: string[],
+): Map<string, string[]> {
+  const declared = new Map(
+    categories.map((category) => [category.toLowerCase(), category]),
+  );
+  const signals = new Map<string, string[]>();
+  for (const line of system.split('\n')) {
+    const entry = /^\s*-\s*([^:]+):\s*(.+)$/.exec(line);
+    const category = entry && declared.get(entry[1].trim().toLowerCase());
+    if (!entry || !category) continue;
+    const terms = entry[2]
+      .split(',')
+      .map((term) => term.trim().toLowerCase())
+      .filter((term) => term.length > 0);
+    signals.set(category, [...(signals.get(category) ?? []), ...terms]);
+  }
+  return signals;
+}
+
+interface Score {
+  category: string;
+  named: boolean;
+  terms: string[];
+}
+
 function classify(
   text: string,
   categories: string[],
+  system: string,
   digest: string,
 ): Record<string, unknown> {
   const lower = text.toLowerCase();
-  const matched = categories.find((category) =>
-    new RegExp(`\\b${escapeRegex(category.toLowerCase())}\\b`).test(lower),
+  const signals = signalsIn(system, categories);
+  const scores: Score[] = categories.map((category) => ({
+    category,
+    named: mentions(lower, category.toLowerCase()),
+    terms: (signals.get(category) ?? []).filter((term) =>
+      mentions(lower, term),
+    ),
+  }));
+  const points = (score: Score) => (score.named ? 1 : 0) + score.terms.length;
+  const best = scores.reduce((top, score) =>
+    points(score) > points(top) ? score : top,
   );
-  if (matched) {
+  if (points(best) > 0) {
     return {
-      category: matched,
+      category: best.category,
       confidence: 0.9,
-      reason: `The text mentions "${matched}".`,
+      reason: best.named
+        ? `The text mentions "${best.category}".`
+        : `The text mentions "${best.terms[0]}", a signal for "${best.category}".`,
     };
   }
   const index = parseInt(digest.slice(0, 8), 16) % categories.length;
@@ -87,6 +130,7 @@ export class DeterministicModel implements LanguageModel {
             call.task.text,
             call.task.fields.find((field) => field.key === 'category')
               ?.choices ?? [],
+            call.request.system,
             digest,
           )
         : Object.fromEntries(

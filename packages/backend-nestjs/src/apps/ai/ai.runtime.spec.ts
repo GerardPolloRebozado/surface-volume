@@ -10,7 +10,9 @@ import {
 import { classifyTask } from './actions/classify';
 import { extractTask } from './actions/extract';
 import { DeterministicModel } from './models/deterministic.model';
+import type { AiConnection } from './ai.providers';
 import { ModelTimeoutError, type LanguageModel } from './models/language-model';
+import { committedPrompts } from './ai.testing-spec';
 
 class MemoryCache implements AiCacheStore {
   rows = new Map<string, { value: CachedAiResponse; expiresAt: Date }>();
@@ -75,9 +77,10 @@ function runtimeWith(overrides: Partial<AiConfig> = {}) {
   const usage = new MemoryUsage();
   const runtime = new AiRuntime(
     { ...readAiConfig({}), ...overrides },
-    model,
+    () => model,
     cache,
     usage,
+    committedPrompts,
     () => new Date('2026-12-12T10:00:00Z'),
   );
   return { runtime, complete, cache, usage };
@@ -94,6 +97,7 @@ describe('AiRuntime', () => {
       meta: {
         provider: 'deterministic',
         model: 'claude-opus-5-5',
+        promptVersion: committedPrompts.active('classify'),
         cached: false,
         dryRun: false,
         inputTokens: expect.any(Number),
@@ -150,6 +154,49 @@ describe('AiRuntime', () => {
     });
   });
 
+  it('sends the instructions of the version pinned on the node', async () => {
+    const { runtime, usage } = runtimeWith();
+    const outputs = await runtime.execute(
+      classifyTask({ ...classifyInputs, promptVersion: 'classify@1' }),
+      ctx,
+    );
+    expect(outputs.meta).toMatchObject({ promptVersion: 'classify@1' });
+    expect(usage.records[0].request).toMatchObject({
+      promptVersion: 'classify@1',
+      system: committedPrompts.get('classify@1').system,
+    });
+  });
+
+  it('does not serve one version from the cache of another', async () => {
+    const { runtime, complete } = runtimeWith();
+    await runtime.execute(
+      classifyTask({ ...classifyInputs, promptVersion: 'classify@1' }),
+      ctx,
+    );
+    const second = await runtime.execute(
+      classifyTask({ ...classifyInputs, promptVersion: 'classify@2' }),
+      ctx,
+    );
+    expect(complete).toHaveBeenCalledTimes(2);
+    expect(second.meta).toMatchObject({ cached: false });
+  });
+
+  it('fails the step for an unknown prompt version, before calling', async () => {
+    const { runtime, complete } = runtimeWith();
+    await expect(
+      runtime.execute(
+        classifyTask({ ...classifyInputs, promptVersion: 'classify@99' }),
+        ctx,
+      ),
+    ).rejects.toMatchObject({
+      kind: 'fatal',
+      message: expect.stringMatching(
+        /^Unknown prompt version classify@99; available: classify@1, classify@2/,
+      ),
+    });
+    expect(complete).not.toHaveBeenCalled();
+  });
+
   it('refuses an input over the size limit before calling', async () => {
     const { runtime, complete } = runtimeWith({ maxInputChars: 50 });
     await expect(
@@ -198,10 +245,11 @@ describe('AiRuntime', () => {
     };
     const usage = new MemoryUsage();
     const runtime = new AiRuntime(
-      readAiConfig({ AI_PROVIDER: 'anthropic', AI_TIMEOUT_MS: '500' }),
-      model,
+      readAiConfig({ AI_PROVIDER: 'live', AI_TIMEOUT_MS: '500' }),
+      () => model,
       new MemoryCache(),
       usage,
+      committedPrompts,
     );
     await expect(
       runtime.execute(classifyTask(classifyInputs), ctx),
@@ -229,9 +277,10 @@ describe('AiRuntime', () => {
     };
     const runtime = new AiRuntime(
       readAiConfig({}),
-      model,
+      () => model,
       new MemoryCache(),
       new MemoryUsage(),
+      committedPrompts,
     );
     await expect(
       runtime.execute(
@@ -242,5 +291,100 @@ describe('AiRuntime', () => {
         ctx,
       ),
     ).rejects.toThrow('amount must be a number');
+  });
+
+  describe('live mode', () => {
+    function liveRuntime() {
+      const seen: (AiConnection | undefined)[] = [];
+      const model: LanguageModel = {
+        provider: 'openai',
+        complete: jest.fn().mockResolvedValue({
+          output: { category: 'bug', confidence: 0.7, reason: 'r' },
+          inputTokens: 3,
+          outputTokens: 2,
+        }),
+        verify: jest.fn().mockResolvedValue(undefined),
+      };
+      const runtime = new AiRuntime(
+        readAiConfig({ AI_PROVIDER: 'live' }),
+        (connection) => {
+          seen.push(connection);
+          return model;
+        },
+        new MemoryCache(),
+        new MemoryUsage(),
+        committedPrompts,
+      );
+      return { runtime, seen, model };
+    }
+
+    function withCredentials(credentials: Record<string, string>): RunContext {
+      return { ...ctx, credential: { ...ctx.credential!, credentials } };
+    }
+
+    it("calls the model of the connection's provider with its key", async () => {
+      const { runtime, seen, model } = liveRuntime();
+      const outputs = await runtime.execute(
+        classifyTask(classifyInputs),
+        withCredentials({
+          provider: 'openai',
+          apiKey: 'sk-test-not-a-real-key',
+          model: 'gpt-test',
+        }),
+      );
+
+      expect(seen).toEqual([
+        {
+          provider: 'openai',
+          apiKey: 'sk-test-not-a-real-key',
+          model: 'gpt-test',
+          baseUrl: 'https://api.openai.com/v1',
+        },
+      ]);
+      expect(model.complete).toHaveBeenCalledWith(
+        expect.objectContaining({
+          request: expect.objectContaining({
+            provider: 'openai',
+            model: 'gpt-test',
+          }),
+        }),
+        'sk-test-not-a-real-key',
+      );
+      expect(outputs.meta).toMatchObject({
+        provider: 'openai',
+        model: 'gpt-test',
+      });
+    });
+
+    it('reads a connection saved before providers existed as Anthropic', async () => {
+      const { runtime, seen } = liveRuntime();
+      await runtime.execute(classifyTask(classifyInputs), ctx);
+      expect(seen[0]).toMatchObject({
+        provider: 'anthropic',
+        model: 'claude-opus-5-5',
+      });
+    });
+
+    it('refuses a non-Anthropic connection without a model before calling', async () => {
+      const { runtime, model } = liveRuntime();
+      await expect(
+        runtime.execute(
+          classifyTask(classifyInputs),
+          withCredentials({ provider: 'mistral', apiKey: 'k' }),
+        ),
+      ).rejects.toMatchObject({
+        kind: 'fatal',
+        message: 'Enter the model name to use with Mistral',
+      });
+      expect(model.complete).not.toHaveBeenCalled();
+    });
+
+    it('verifies the key with the model of the chosen provider', async () => {
+      const { runtime, model } = liveRuntime();
+      await expect(
+        runtime.verify({ provider: 'groq', apiKey: 'k', model: 'm' }),
+      ).resolves.toMatchObject({ provider: 'groq' });
+      expect(model.verify).toHaveBeenCalledWith('k');
+    });
   });
 });
