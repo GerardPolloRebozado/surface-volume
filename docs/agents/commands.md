@@ -171,6 +171,7 @@ it. Start datastores first.
 | `bash scripts/check-env-example.sh` | reports any source environment variable missing from the root `.env.example` |
 | `bash scripts/verify-gdpr.sh` | registers a synthetic user, exports and erases it, then checks the database |
 | `bash scripts/verify-templates.sh` | exports, tampers, imports and instantiates a template, then cleans up |
+| `bash scripts/verify-threat-model.sh` | replays the SSRF chain and queries the detection indicators in `audit_logs` |
 
 There is no `start-everything.sh`; start the stacks with the Compose commands
 above, or run the processes directly as described in the root README.
