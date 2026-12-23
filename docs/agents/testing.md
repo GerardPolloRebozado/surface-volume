@@ -121,6 +121,7 @@ not end-to-end tests:
 | `scripts/check-env-example.sh` | fails when a source env var is absent from the root `.env.example` |
 | `scripts/verify-gdpr.sh` | live export/erasure/retention flow with SQL checks, evidence under `/tmp/opencode/sec-gdpr` |
 | `scripts/verify-templates.sh` | live export/tamper/import/use flow, evidence under `/tmp/opencode/sec-templates` |
+| `scripts/verify-backup.sh` | dump, destroy and restore a throwaway Postgres, evidence under `/tmp/opencode/sys-backup` |
 
 A PR that changes the runner or the queue should name the manual verification it
 ran, or state why it could not run. The backend

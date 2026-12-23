@@ -46,9 +46,9 @@ erasure. A backup taken **before** the erasure still contains the old rows:
 - the `data_requests` row and `audit_logs.gdpr.erasure` entry in the live database
   are the proof that the replay is needed.
 
-The backup schedule and its 30-day expiry are an operational claim, not a
-feature of the application code; a fresh Compose stack has no backup job by
-default.
+The Compose `backup` sidecar and the Kubernetes CronJob `postgres-backup` take
+hourly dumps and delete files older than 30 days
+([SYS-BACKUP](../evidence/SYS-BACKUP.md)).
 
 ## Object storage
 
