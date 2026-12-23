@@ -4,7 +4,14 @@ import type {
   RunContext,
   TriggerEvent,
 } from '../../../workflow';
-import { getAccessToken, getMessage, listAllMessageIds } from '../gmail.client';
+import { bearerAcceptHeaders } from '../../shared/http';
+import { nextKnownIds, unseenIds } from '../../shared/poll-cursor';
+import {
+  getAccessToken,
+  getMessage,
+  listAllMessageIds,
+  recentMessages,
+} from '../gmail.client';
 import { emailOutputFields, emailSample } from '../gmail.outputs';
 import { toEmailEvent } from '../gmail.parse';
 
@@ -37,10 +44,7 @@ export const newStarredEmail: PollingTrigger = {
 
   plan(ctx: RunContext): PollingPlan {
     const token = getAccessToken(ctx);
-    const headers = {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/json',
-    };
+    const headers = bearerAcceptHeaders(token);
 
     return {
       calls: [
@@ -79,16 +83,14 @@ export const newStarredEmail: PollingTrigger = {
       return [];
     }
 
-    const known = new Set(stored);
-    const fresh = ids.filter((id) => !known.has(id));
+    const fresh = unseenIds(stored, ids);
     const messages = [];
     for (const id of fresh) messages.push(await getMessage(token, id));
     const events = messages
       .map(toEmailEvent)
       .sort((a, b) => a.occurredAt!.localeCompare(b.occurredAt!));
 
-    const next = complete ? ids : [...new Set([...stored, ...ids])];
-    await ctx.store.set(STARRED_KEY, next);
+    await ctx.store.set(STARRED_KEY, nextKnownIds(stored, ids, complete));
     return events;
   },
 
@@ -129,23 +131,7 @@ export const newStarredEmail: PollingTrigger = {
   },
 
   async test(ctx: RunContext): Promise<TriggerEvent[]> {
-    const token = getAccessToken(ctx);
-    const response = await fetch(
-      `${BASE}/messages?q=is%3Astarred&maxResults=3`,
-      { headers: { Authorization: `Bearer ${token}` } },
-    );
-    const body = (await response.json()) as { messages?: { id: string }[] };
-    const events: TriggerEvent[] = [];
-    for (const item of body.messages ?? []) {
-      const message = await fetch(`${BASE}/messages/${item.id}?format=full`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      events.push(
-        toEmailEvent(
-          (await message.json()) as Parameters<typeof toEmailEvent>[0],
-        ),
-      );
-    }
-    return events;
+    const messages = await recentMessages(getAccessToken(ctx), STARRED_QUERY);
+    return messages.map(toEmailEvent);
   },
 };

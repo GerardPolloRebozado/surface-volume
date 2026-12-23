@@ -1,6 +1,8 @@
 import { ActionError, type ActionDefinition } from '../../../workflow';
 import type { ActionPlan, PlanCall } from '../../../workflow/action-plan';
 import { googleGet } from '../../google/google.client';
+import { bearerJsonHeaders } from '../../shared/http';
+import { requiredText } from '../../shared/inputs';
 import { GMAIL_SERVICE, getAccessToken } from '../gmail.client';
 
 export const GMAIL_MODIFY_SCOPE =
@@ -44,7 +46,7 @@ export const addLabelAction: ActionDefinition = {
     const messageId = messageValue(ctx.inputs?.message_id);
     const label = labelValue(ctx.inputs?.label);
     const existing = await findLabel(token, label);
-    const headers = jsonHeaders(token);
+    const headers = bearerJsonHeaders(token);
     if (!existing) {
       return {
         calls: [
@@ -99,14 +101,6 @@ async function findLabel(
   return (body.labels ?? []).find((label) => label.name === name);
 }
 
-function jsonHeaders(token: string): Record<string, string> {
-  return {
-    Authorization: `Bearer ${token}`,
-    Accept: 'application/json',
-    'Content-Type': 'application/json',
-  };
-}
-
 function messageValue(value: unknown): string {
   return requiredText(value, 'message_id');
 }
@@ -117,11 +111,4 @@ function labelValue(value: unknown): string {
     throw new ActionError('label is too long', 'fatal');
   }
   return label;
-}
-
-function requiredText(value: unknown, field: string): string {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new ActionError(`Missing ${field}`, 'fatal');
-  }
-  return value.trim();
 }

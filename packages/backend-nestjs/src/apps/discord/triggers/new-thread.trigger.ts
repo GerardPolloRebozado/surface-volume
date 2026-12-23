@@ -4,8 +4,8 @@ import type {
   RunContext,
   TriggerEvent,
 } from '../../../workflow';
-import { botHeaders, DISCORD_API } from '../discord.client';
-import { newestBy, newerBy } from '../discord.parse';
+import { botHeaders, DISCORD_API, discordInputId } from '../discord.client';
+import { seedOrAdvanceSnowflake } from '../../shared/poll-cursor';
 import { threadOutputFields, threadSample } from '../discord.outputs';
 
 const CURSOR = 'threads:seen';
@@ -33,7 +33,7 @@ function asThreads(outputs: Record<string, unknown>): Thread[] {
 }
 
 function guildId(ctx: RunContext): string {
-  return encodeURIComponent(String(ctx.inputs?.guildId ?? '').trim());
+  return discordInputId(ctx, 'guildId');
 }
 
 export const newThreadTrigger: PollingTrigger = {
@@ -71,13 +71,14 @@ export const newThreadTrigger: PollingTrigger = {
     const threads = channel
       ? asThreads(outputs).filter((thread) => thread.parent_id === channel)
       : asThreads(outputs);
-    const latest = newestBy(threads, idOf);
-    const previous = await ctx.store.get<string>(CURSOR);
-    if (previous === undefined) {
-      if (latest) await ctx.store.set(CURSOR, latest);
-      return [];
-    }
-    const events = newerBy(threads, idOf, previous).map((thread) => ({
+    const newer = await seedOrAdvanceSnowflake(
+      ctx.store,
+      CURSOR,
+      threads,
+      idOf,
+    );
+    if (newer === undefined) return [];
+    return newer.map((thread) => ({
       id: idOf(thread)!,
       occurredAt: thread.created_at,
       data: {
@@ -87,7 +88,5 @@ export const newThreadTrigger: PollingTrigger = {
         createdAt: String(thread.created_at ?? ''),
       },
     }));
-    if (latest) await ctx.store.set(CURSOR, latest);
-    return events;
   },
 };

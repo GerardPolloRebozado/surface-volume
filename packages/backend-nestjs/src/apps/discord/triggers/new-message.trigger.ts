@@ -4,20 +4,15 @@ import type {
   RunContext,
   TriggerEvent,
 } from '../../../workflow';
-import { botTokenOf, contextCredential } from '../discord.client';
+import { botAuthHeaders, DISCORD_API, discordInputId } from '../discord.client';
 import {
   asMessages,
   humanMessages,
   MESSAGE_CURSOR,
-  newestMessageId,
-  newerMessages,
   toMessageEvent,
 } from '../discord.parse';
 import { messageOutputFields, messageSample } from '../discord.outputs';
-
-function channelId(ctx: RunContext): string {
-  return encodeURIComponent(String(ctx.inputs?.channelId ?? '').trim());
-}
+import { seedOrAdvanceSnowflake } from '../../shared/poll-cursor';
 
 export const newMessageTrigger: PollingTrigger = {
   key: 'new_message_in_channel',
@@ -39,10 +34,9 @@ export const newMessageTrigger: PollingTrigger = {
   sample: messageSample,
 
   async plan(ctx: RunContext): Promise<PollingPlan> {
-    const token = botTokenOf(contextCredential(ctx));
     const cursor = await ctx.store.get<string>(MESSAGE_CURSOR);
     const url = new URL(
-      `https://discord.com/api/v10/channels/${channelId(ctx)}/messages`,
+      `${DISCORD_API}/channels/${discordInputId(ctx, 'channelId')}/messages`,
     );
     url.searchParams.set('limit', '50');
     if (cursor) url.searchParams.set('after', cursor);
@@ -53,10 +47,7 @@ export const newMessageTrigger: PollingTrigger = {
           id: 'messages',
           method: 'GET',
           url: url.toString(),
-          headers: {
-            Accept: 'application/json',
-            Authorization: `Bot ${token}`,
-          },
+          headers: botAuthHeaders(ctx),
           outputs: { messages: '$' },
         },
       ],
@@ -67,19 +58,13 @@ export const newMessageTrigger: PollingTrigger = {
     outputs: Record<string, unknown>,
     ctx: RunContext,
   ): Promise<TriggerEvent[]> {
-    const messages = asMessages(outputs);
-    const latest = newestMessageId(messages);
-    const previous = await ctx.store.get<string>(MESSAGE_CURSOR);
-
-    if (previous === undefined) {
-      if (latest) await ctx.store.set(MESSAGE_CURSOR, latest);
-      return [];
-    }
-
-    const events = humanMessages(newerMessages(messages, previous)).map(
-      toMessageEvent,
+    const newer = await seedOrAdvanceSnowflake(
+      ctx.store,
+      MESSAGE_CURSOR,
+      asMessages(outputs),
+      (message) => message.id,
     );
-    if (latest) await ctx.store.set(MESSAGE_CURSOR, latest);
-    return events;
+    if (newer === undefined) return [];
+    return humanMessages(newer).map(toMessageEvent);
   },
 };

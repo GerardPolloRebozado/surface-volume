@@ -4,6 +4,7 @@ import { calendarChoices } from '../calendar.choices';
 import { getAccessToken } from '../calendar.client';
 import {
   calendarId,
+  eventsUrl,
   googleEventWhen,
   jsonHeaders,
   optionalText,
@@ -73,8 +74,4 @@ function eventBody(ctx: RunContext): Record<string, unknown> {
     end: googleEventWhen(requiredText(ctx.inputs?.end, 'end')),
     ...(description ? { description } : {}),
   };
-}
-
-function eventsUrl(id: string): string {
-  return `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(id)}/events`;
 }
