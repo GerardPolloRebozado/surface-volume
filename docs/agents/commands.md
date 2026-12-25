@@ -168,6 +168,7 @@ it. Start datastores first.
 | `bash scripts/check-logs-for-secrets.sh` | boots all three Compose stacks with a dummy secret and greps the logs |
 | `bash scripts/generate-api-client.sh` | regenerates the Kotlin and TypeScript clients from OpenAPI |
 | `bash scripts/verify-ssrf.sh` | demonstrates a reachable loopback target and the plan guard rejecting the same URL |
+| `bash scripts/verify-eng-ext.sh` | checks `/apps` and `/about.json` parity and the connector registration specs |
 | `bash scripts/check-env-example.sh` | reports any source environment variable missing from the root `.env.example` |
 | `bash scripts/verify-gdpr.sh` | registers a synthetic user, exports and erases it, then checks the database |
 | `bash scripts/verify-templates.sh` | exports, tampers, imports and instantiates a template, then cleans up |

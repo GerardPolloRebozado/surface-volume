@@ -32,6 +32,7 @@ procedure and includes a trivial action an evaluator can add during the defence.
 ## Reproduction
 
 ```bash
+bash scripts/verify-eng-ext.sh
 git show --stat ccd0bce
 git show --stat 03b2c5c
 git show --stat e9f7b9a
@@ -47,12 +48,27 @@ triggers, and Drive with two triggers. The response shape is
 same per-app shape; `curl -s http://localhost:8080/about.json | jq '.services[] | {id, actions, triggers}'`
 shows the identifiers a client discovers without hard-coding them.
 
+## Final verification
+
+`bash scripts/verify-eng-ext.sh` on 2026-12-21, with the API and Postgres running:
+
+| Check | Result |
+|---|---|
+| `index.spec.ts` + `about.controller.spec.ts` | 9 tests pass (Node 26 used locally for `require(esm)` support) |
+| `GET /about.json` | `schema_version: 1.0`, 12 built-in services |
+| `GET /apps` with a JWT | 12 apps, same ids as the public payload |
+| Payload parity | `ids_match: true`; all 12 services expose `triggerFields` and `actionFields` |
+| No second catalogue | both payloads come from `src/apps/index.ts` through `toAppCatalogueDto` |
+
+The script registers a throwaway user only to obtain a JWT and deletes that user
+at the end. The public payload needs no session.
+
 ## Limits
 
 - `InputField.type` is a fixed union. A genuinely new field type needs an
   interface change and client work.
-- The mobile Builder lists action keys but does not render `actionFields` or
-  `triggerFields`. Adding an action makes it visible on mobile, but configuring
-  its fields remains web-only.
+- The mobile graph Builder now renders declared `actionFields`/`triggerFields`
+  and control nodes; the earlier "mobile lists keys only" limit is resolved.
+  A genuinely new field type still needs interface and client work.
 - A connector that needs a new node kind (not action/trigger) changes the graph
   type and the planner, which is outside this feature.
