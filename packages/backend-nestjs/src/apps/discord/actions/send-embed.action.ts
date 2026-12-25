@@ -1,9 +1,9 @@
 import type { ActionDefinition, RunContext } from '../../../workflow';
-import { botHeaders, DISCORD_API } from '../discord.client';
+import { botHeaders, DISCORD_API, discordInputId } from '../discord.client';
 import { sentMessageOutputFields, sentMessageSample } from '../discord.outputs';
 
 function path(ctx: RunContext): string {
-  return `/channels/${encodeURIComponent(String(ctx.inputs?.channelId ?? '').trim())}/messages`;
+  return `/channels/${discordInputId(ctx, 'channelId')}/messages`;
 }
 
 function embed(ctx: RunContext): Record<string, unknown> {

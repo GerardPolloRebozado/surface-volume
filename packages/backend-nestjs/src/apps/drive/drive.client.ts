@@ -202,13 +202,7 @@ export function verifyDrive(
 const UPLOAD_URL = 'https://www.googleapis.com/upload/drive/v3/files';
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
-export function driveJsonHeaders(token: string): Record<string, string> {
-  return {
-    Authorization: `Bearer ${token}`,
-    Accept: 'application/json',
-    'Content-Type': 'application/json',
-  };
-}
+export { bearerJsonHeaders as driveJsonHeaders } from '../shared/http';
 
 export async function downloadPublicFile(
   fileUrl: string,

@@ -1,4 +1,5 @@
-import { ActionError, type ActionDefinition } from '../../../workflow';
+import type { ActionDefinition } from '../../../workflow';
+import { requiredText } from '../../shared/inputs';
 import {
   downloadPublicFile,
   getAccessToken,
@@ -57,10 +58,3 @@ export const uploadFileAction: ActionDefinition = {
     };
   },
 };
-
-function requiredText(value: unknown, field: string): string {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new ActionError(`Missing ${field}`, 'fatal');
-  }
-  return value.trim();
-}
