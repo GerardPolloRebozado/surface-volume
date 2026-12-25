@@ -22,6 +22,7 @@ export type {
   ErrorKind,
   FilterNode,
   GdprExport,
+  TemplateDetail,
   TemplateEntry,
   TemplateFile,
   Link,

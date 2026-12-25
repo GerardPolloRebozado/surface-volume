@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.surfacevolume.surface.ApiTemplate
 import org.surfacevolume.surface.LocalAppColors
 import org.surfacevolume.surface.components.Button
 import org.surfacevolume.surface.components.Card
@@ -19,7 +20,10 @@ import org.surfacevolume.surface.i18n.S
 import org.surfacevolume.surface.i18n.t
 
 @Composable
-internal fun TemplatesPage(onUse: (Template) -> Unit) {
+internal fun TemplatesPage(
+    templates: List<ApiTemplate>,
+    onUse: (ApiTemplate) -> Unit,
+) {
     val colors = LocalAppColors.current
     Page(contentMaxWidth = 900.dp) {
         Text(
@@ -34,12 +38,14 @@ internal fun TemplatesPage(onUse: (Template) -> Unit) {
             fontSize = 13.sp,
             lineHeight = 19.sp,
         )
-        Text(
-            text = t(S.TemplatesEmpty),
-            color = colors.mute,
-            fontSize = 12.sp,
-        )
-        emptyList<Template>().forEach { template ->
+        if (templates.isEmpty()) {
+            Text(
+                text = t(S.TemplatesEmpty),
+                color = colors.mute,
+                fontSize = 12.sp,
+            )
+        }
+        templates.forEach { template ->
             Card(contentPadding = 16.dp, contentSpacing = 10.dp) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -47,12 +53,13 @@ internal fun TemplatesPage(onUse: (Template) -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        template.services.forEach { service ->
+                        template.requiredApps.forEach { appId ->
+                            val service = Service.from(appId)
                             ServiceIcon(icon = service.icon, tint = service.tint, size = 24.dp)
                         }
                     }
                     Text(
-                        text = template.name,
+                        text = template.title,
                         color = colors.ink,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -61,10 +68,24 @@ internal fun TemplatesPage(onUse: (Template) -> Unit) {
                     Button(text = t(S.TemplatesUse), onClick = { onUse(template) }, small = true)
                 }
                 Text(
-                    text = template.body,
+                    text = listOfNotNull(
+                        template.authorName,
+                        template.visibility,
+                        "${template.useCount}",
+                    ).joinToString(" · "),
+                    color = colors.faint,
+                    fontSize = 11.sp,
+                )
+                Text(
+                    text = template.description,
                     color = colors.mute,
                     fontSize = 12.5.sp,
                     lineHeight = 18.sp,
+                )
+                Text(
+                    text = template.requiredApps.joinToString(" · "),
+                    color = colors.faint,
+                    fontSize = 11.sp,
                 )
             }
         }
