@@ -173,6 +173,7 @@ it. Start datastores first.
 | `bash scripts/check-env-example.sh` | reports any source environment variable missing from the root `.env.example` |
 | `bash scripts/verify-gdpr.sh` | registers a synthetic user, exports and erases it, then checks the database |
 | `bash scripts/verify-templates.sh` | exports, tampers, imports and instantiates a template, then cleans up |
+| `bash scripts/verify-threat-model.sh` | replays the SSRF chain and queries the detection indicators in `audit_logs` |
 | `bash scripts/backup.sh` | writes a timestamped Postgres dump under `backups/` |
 | `bash scripts/restore.sh backups/<file>.dump` | restores a dump; see `docs/evidence/SYS-BACKUP.md` |
 | `bash scripts/verify-backup.sh` | dumps, destroys and restores a throwaway Postgres |
