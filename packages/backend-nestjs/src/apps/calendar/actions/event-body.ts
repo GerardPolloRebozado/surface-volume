@@ -1,17 +1,7 @@
-import { ActionError } from '../../../workflow';
+import { optionalText } from '../../shared/inputs';
 
-export function requiredText(value: unknown, field: string): string {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new ActionError(`Missing ${field}`, 'fatal');
-  }
-  return value.trim();
-}
-
-export function optionalText(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  const text = value.trim();
-  return text.length === 0 ? undefined : text;
-}
+export { optionalText, requiredText } from '../../shared/inputs';
+export { bearerJsonHeaders as jsonHeaders } from '../../shared/http';
 
 export function calendarId(value: unknown): string {
   return optionalText(value) ?? 'primary';
@@ -24,10 +14,6 @@ export function googleEventWhen(
   return { dateTime: value };
 }
 
-export function jsonHeaders(token: string): Record<string, string> {
-  return {
-    Authorization: `Bearer ${token}`,
-    Accept: 'application/json',
-    'Content-Type': 'application/json',
-  };
+export function eventsUrl(calendarId: string): string {
+  return `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`;
 }

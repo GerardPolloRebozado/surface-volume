@@ -52,6 +52,13 @@ describe('discord new_message_in_channel trigger', () => {
     expect(plan.calls[0].outputs).toEqual({ messages: '$' });
   });
 
+  it('does not write a cursor when the first poll has no messages', async () => {
+    const { ctx, memory } = context();
+    const events = await newMessageTrigger.map!({ messages: [] }, ctx as never);
+    expect(events).toEqual([]);
+    expect(memory.values[MESSAGE_CURSOR]).toBeUndefined();
+  });
+
   it('seeds the cursor without emitting the backlog on the first poll', async () => {
     const { ctx, memory } = context();
     const events = await newMessageTrigger.map!(

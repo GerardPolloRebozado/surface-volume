@@ -1,4 +1,8 @@
-import { UnprocessableEntityException } from '@nestjs/common';
+import {
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { TemplateVisibility } from '../generated/prisma/client.js';
 import { TEMPLATE_FORMAT, TEMPLATE_FORMAT_VERSION } from './templates.dto';
 import {
   TemplatesService,
@@ -121,6 +125,9 @@ describe('TemplatesService', () => {
       description: { en: 'A demo' },
       definition: document.definition,
       requiredApps: ['gmail'],
+      visibility: 'public',
+      authorId: 'other',
+      shareToken: null,
     });
     const client = {
       template: { findUnique: templateFind, update: jest.fn() },
@@ -133,5 +140,127 @@ describe('TemplatesService', () => {
       /Connect these services first: Gmail/,
     );
     expect(workflows.create).not.toHaveBeenCalled();
+  });
+
+  it('lists templates with author and owner-only share token', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: 'tpl-1',
+        slug: 'demo',
+        title: { en: 'Demo' },
+        description: {},
+        requiredApps: ['gmail'],
+        visibility: 'unlisted',
+        useCount: 4,
+        createdAt: new Date('2026-12-19T00:00:00Z'),
+        authorId: 'u1',
+        shareToken: 'secret-token',
+        author: { username: 'amelia', email: 'amelia@example.com' },
+      },
+    ]);
+    const withDb = new TemplatesService(
+      { template: { findMany } } as never,
+      workflows as never,
+    );
+
+    const owner = await withDb.list('u1', { scope: 'mine' });
+    expect(owner[0].shareToken).toBe('secret-token');
+    expect(owner[0].authorName).toBe('amelia');
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.any(Object) }),
+    );
+
+    const other = await withDb.list('u2');
+    expect(other[0].shareToken).toBeUndefined();
+  });
+
+  it('generates and clears share tokens on visibility changes', async () => {
+    const update = jest.fn().mockImplementation(({ data }) =>
+      Promise.resolve({
+        id: 'tpl-1',
+        slug: 'demo',
+        title: { en: 'Demo' },
+        description: {},
+        requiredApps: ['gmail'],
+        visibility: data.visibility,
+        shareToken: data.shareToken,
+        useCount: 0,
+        createdAt: new Date(),
+        authorId: 'u1',
+        author: null,
+      }),
+    );
+    const withDb = new TemplatesService(
+      {
+        template: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'tpl-1',
+            authorId: 'u1',
+            shareToken: null,
+          }),
+          update,
+        },
+        auditLog: { create: jest.fn().mockResolvedValue({}) },
+      } as never,
+      workflows as never,
+    );
+
+    const unlisted = await withDb.setVisibility(
+      'u1',
+      'tpl-1',
+      TemplateVisibility.unlisted,
+    );
+    expect(unlisted.shareToken).toEqual(expect.any(String));
+    await withDb.setVisibility('u1', 'tpl-1', TemplateVisibility.public);
+    expect(update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: { visibility: 'public', shareToken: null },
+      }),
+    );
+    await expect(
+      withDb.setVisibility('u1', 'tpl-1', TemplateVisibility.system),
+    ).rejects.toThrow(UnprocessableEntityException);
+  });
+
+  it('hides unlisted templates without the token', async () => {
+    const template = {
+      id: 'tpl-1',
+      slug: 'demo',
+      title: { en: 'Demo' },
+      description: {},
+      definition: document.definition,
+      requiredApps: ['gmail'],
+      visibility: 'unlisted',
+      authorId: 'author',
+      shareToken: 'right-token',
+      useCount: 0,
+      createdAt: new Date(),
+    };
+    const findUnique = jest
+      .fn()
+      .mockImplementation(({ where }) =>
+        Promise.resolve(
+          where.shareToken === 'right-token' || where.id === 'tpl-1'
+            ? template
+            : null,
+        ),
+      );
+    const withDb = new TemplatesService(
+      {
+        template: { findUnique },
+        connection: { findFirst: jest.fn().mockResolvedValue({ id: 'c1' }) },
+      } as never,
+      workflows as never,
+    );
+
+    await expect(withDb.use('u2', 'tpl-1')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    await expect(withDb.shared('u2', 'wrong-token')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    await expect(withDb.detail('u2', 'tpl-1')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
   });
 });

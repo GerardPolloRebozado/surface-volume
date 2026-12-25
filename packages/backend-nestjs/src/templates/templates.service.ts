@@ -5,12 +5,15 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { findApp } from '../apps';
+import { TemplateVisibility } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service';
 import { validateDefinition } from '../workflow/definition';
 import { WorkflowCrudService } from '../workflow/workflow-crud.service';
 import {
   TEMPLATE_FORMAT,
   TEMPLATE_FORMAT_VERSION,
+  type ListTemplatesDto,
+  type TemplateDetailDto,
   type TemplateEntryDto,
   type TemplateFileDto,
 } from './templates.dto';
@@ -130,6 +133,38 @@ function localized(value: unknown, fallback: string): string {
     if (typeof text === 'string') return text;
   }
   return fallback;
+}
+
+interface TemplateRow {
+  id: string;
+  slug: string;
+  title: unknown;
+  description: unknown;
+  requiredApps: string[];
+  visibility: string;
+  useCount: number;
+  createdAt: Date;
+  authorId: string | null;
+  shareToken: string | null;
+  author?: { username: string; email: string } | null;
+}
+
+function toEntry(row: TemplateRow, userId: string): TemplateEntryDto {
+  const entry: TemplateEntryDto = {
+    id: row.id,
+    slug: row.slug,
+    title: localized(row.title, row.slug),
+    description: localized(row.description, ''),
+    requiredApps: row.requiredApps,
+    visibility: row.visibility,
+    useCount: row.useCount,
+    authorName: row.author?.username ?? row.author?.email ?? null,
+    createdAt: row.createdAt,
+  };
+  if (row.authorId === userId && row.shareToken) {
+    entry.shareToken = row.shareToken;
+  }
+  return entry;
 }
 
 @Injectable()
@@ -270,45 +305,156 @@ export class TemplatesService {
         requiredApps: document.requiredApps,
       },
     });
+    const row = await this.prisma.template.findUniqueOrThrow({
+      where: { id: created.id },
+      include: { author: { select: { username: true, email: true } } },
+    });
+    return toEntry(row as TemplateRow, userId);
+  }
+
+  async list(
+    userId: string,
+    query: ListTemplatesDto = {},
+  ): Promise<TemplateEntryDto[]> {
+    const rows = await this.prisma.template.findMany({
+      where: {
+        AND: [
+          query.scope === 'mine'
+            ? { authorId: userId }
+            : query.scope === 'public'
+              ? { visibility: { in: ['public', 'system'] } }
+              : {
+                  OR: [
+                    { authorId: userId },
+                    { visibility: { in: ['public', 'system'] } },
+                  ],
+                },
+          query.app ? { requiredApps: { has: query.app } } : {},
+          query.q
+            ? {
+                OR: [
+                  { slug: { contains: query.q, mode: 'insensitive' as const } },
+                  { title: { path: ['en'], string_contains: query.q } },
+                ],
+              }
+            : {},
+        ],
+      },
+      orderBy:
+        query.sort === 'popular' ? { useCount: 'desc' } : { createdAt: 'desc' },
+      include: { author: { select: { username: true, email: true } } },
+    });
+    return rows.map((row) => toEntry(row as TemplateRow, userId));
+  }
+
+  async importShared(userId: string, token: string): Promise<TemplateEntryDto> {
+    const source = await this.prisma.template.findUnique({
+      where: { shareToken: token },
+    });
+    if (!source || source.visibility !== TemplateVisibility.unlisted) {
+      throw new NotFoundException('Template not found');
+    }
+    const created = await this.prisma.template.create({
+      data: {
+        slug: `imported-${randomUUID().slice(0, 8)}`,
+        authorId: userId,
+        visibility: TemplateVisibility.private,
+        title: source.title,
+        description: source.description,
+        definition: source.definition,
+        schemaVersion: source.schemaVersion,
+        requiredApps: source.requiredApps,
+      },
+      include: { author: { select: { username: true, email: true } } },
+    });
+    return toEntry(created as TemplateRow, userId);
+  }
+
+  async detail(userId: string, id: string): Promise<TemplateDetailDto> {
+    const row = await this.prisma.template.findUnique({
+      where: { id },
+      include: { author: { select: { username: true, email: true } } },
+    });
+    if (
+      !row ||
+      (row.authorId !== userId &&
+        !['public', 'system'].includes(row.visibility))
+    ) {
+      throw new NotFoundException('Template not found');
+    }
     return {
-      id: created.id,
-      slug: created.slug,
-      title: document.title,
-      description: document.description,
-      requiredApps: created.requiredApps,
-      visibility: created.visibility,
-      useCount: created.useCount,
+      ...toEntry(row as TemplateRow, userId),
+      definition: row.definition as Record<string, unknown>,
     };
   }
 
-  async list(userId: string): Promise<TemplateEntryDto[]> {
-    const rows = await this.prisma.template.findMany({
-      where: {
-        OR: [
-          { authorId: userId },
-          { visibility: { in: ['public', 'system'] } },
-        ],
-      },
-      orderBy: { createdAt: 'desc' },
+  async shared(userId: string, token: string): Promise<TemplateDetailDto> {
+    const row = await this.prisma.template.findUnique({
+      where: { shareToken: token },
+      include: { author: { select: { username: true, email: true } } },
     });
-    return rows.map((row) => ({
-      id: row.id,
-      slug: row.slug,
-      title: localized(row.title, row.slug),
-      description: localized(row.description, ''),
-      requiredApps: row.requiredApps,
-      visibility: row.visibility,
-      useCount: row.useCount,
-    }));
+    if (!row || row.visibility !== TemplateVisibility.unlisted) {
+      throw new NotFoundException('Template not found');
+    }
+    return {
+      ...toEntry(row as TemplateRow, userId),
+      definition: row.definition as Record<string, unknown>,
+    };
+  }
+
+  async setVisibility(
+    userId: string,
+    id: string,
+    visibility: TemplateVisibility,
+  ): Promise<TemplateEntryDto> {
+    const row = await this.prisma.template.findFirst({
+      where: { id, authorId: userId },
+    });
+    if (!row) throw new NotFoundException('Template not found');
+    if (visibility === TemplateVisibility.system) {
+      throw new UnprocessableEntityException(
+        'System visibility is reserved for the product',
+      );
+    }
+    const shareToken =
+      visibility === TemplateVisibility.unlisted
+        ? (row.shareToken ?? randomUUID().replace(/-/g, ''))
+        : null;
+    const updated = await this.prisma.template.update({
+      where: { id },
+      data: { visibility, shareToken },
+      include: { author: { select: { username: true, email: true } } },
+    });
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: userId,
+        actorType: 'user',
+        action: 'template.visibility',
+        targetType: 'template',
+        targetId: id,
+        metadata: { visibility },
+      },
+    });
+    return toEntry(updated as TemplateRow, userId);
   }
 
   async use(
     userId: string,
     id: string,
     connections?: Record<string, string>,
+    token?: string,
   ): Promise<Awaited<ReturnType<WorkflowCrudService['save']>>> {
     const template = await this.prisma.template.findUnique({ where: { id } });
     if (!template) throw new NotFoundException('Template not found');
+    const owner = template.authorId === userId;
+    const publicTemplate = ['public', 'system'].includes(template.visibility);
+    if (
+      !owner &&
+      !publicTemplate &&
+      !(token && template.shareToken === token)
+    ) {
+      throw new NotFoundException('Template not found');
+    }
     const definition = template.definition as Definition;
     if (containsForbidden(definition)) {
       throw new UnprocessableEntityException(

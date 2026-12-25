@@ -1,4 +1,5 @@
 import { assertSafeBaseUrl } from '../../connections/egress';
+import { retryAfterMs } from '../shared/http';
 import { ActionError } from '../../workflow';
 import type {
   AuthContext,
@@ -79,11 +80,21 @@ export function botTokenOf(credential: DiscordCredential): string {
   return credential.botToken;
 }
 
-export function botHeaders(ctx: RunContext): Record<string, string> {
+export function discordInputId(ctx: RunContext, key: string): string {
+  return encodeURIComponent(String(ctx.inputs?.[key] ?? '').trim());
+}
+
+export function botAuthHeaders(ctx: RunContext): Record<string, string> {
   return {
     Accept: 'application/json',
-    'Content-Type': 'application/json',
     Authorization: `Bot ${botTokenOf(contextCredential(ctx))}`,
+  };
+}
+
+export function botHeaders(ctx: RunContext): Record<string, string> {
+  return {
+    ...botAuthHeaders(ctx),
+    'Content-Type': 'application/json',
   };
 }
 
@@ -105,14 +116,7 @@ export async function discordGet<T>(token: string, path: string): Promise<T> {
   const message = `Discord API ${response.status}: ${detail}`.trim();
   if (response.status === 401) throw new ActionError(message, 'auth_expired');
   if (response.status === 429) {
-    const retryAfter = Number(response.headers.get('retry-after'));
-    throw new ActionError(
-      message,
-      'rate_limited',
-      Number.isFinite(retryAfter) && retryAfter > 0
-        ? retryAfter * 1000
-        : undefined,
-    );
+    throw new ActionError(message, 'rate_limited', retryAfterMs(response));
   }
   if (response.status >= 500) throw new ActionError(message, 'retryable');
   throw new ActionError(message, 'fatal');

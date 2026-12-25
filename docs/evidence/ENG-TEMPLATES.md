@@ -14,7 +14,13 @@ The whole flow runs against a local API with one command:
 
 ```bash
 bash scripts/verify-templates.sh
+bash scripts/verify-marketplace.sh
 ```
+
+The second script registers two users, exports and publishes a template, finds it
+by search from the second account, unlists it, rejects a wrong share token,
+imports by the right token and instantiates the imported copy with the
+importer's own connections.
 
 It registers a synthetic `templates-proof-<timestamp>@example.com` user, saves a
 timer → HTTP workflow, exports it, tampers with the checksum, imports the valid
@@ -48,6 +54,21 @@ pnpm --filter backend-nestjs run test:openapi
 `pnpm test:backend` passes; `test:openapi` includes `GET /templates`,
 `POST /templates/export`, `POST /templates/import` and `POST /templates/{id}/use`.
 
+### Marketplace and sharing
+
+`bash scripts/verify-marketplace.sh` on 2026-12-19:
+
+| Check | Result |
+|---|---|
+| `PATCH /templates/{id}/visibility` → `public` | `200`, entry shows public and no share token |
+| `GET /templates?scope=public&q=marketplace` from a second user | `200`, finds the template with `authorName`, no `shareToken` |
+| `PATCH … → unlisted` | `200`, generates a share token |
+| `GET /templates/shared/wrong-token` | `404` |
+| `GET /templates/shared/{token}` | `200`, returns the graph preview with required apps |
+| `POST /templates/shared/{token}/import` | `201`, new private copy owned by the importer, no share token |
+| `GET /templates/{importedId}` by the original author | `404` — private templates stay owner-only |
+| `POST /templates/{importedId}/use` after connecting Timer and HTTP | `201`, trigger and action `credentialId` values belong to the importer |
+
 ## Protection
 
 - `POST /templates/export` reads the workflow's latest immutable version and
@@ -68,6 +89,11 @@ pnpm --filter backend-nestjs run test:openapi
 - The importer cannot supply credentials through the file; the optional
   `connections` map on `use` only references connection ids owned by the caller
   for the matching `appId`.
+- Visibility is owner-only. `shareToken` is a bearer capability returned only to
+  the owner, never in public listings or audit metadata. Share and use endpoints
+  are authenticated, so a leaked token alone is not sufficient.
+- GDPR erasure clears `share_token` and resets `visibility = private` on the
+  deleted user's templates, so their old share links stop working.
 
 ## Verification
 
@@ -79,13 +105,15 @@ that `workflows.create` was never called on the missing-subscription path.
 
 ## Limits
 
-- Unlisted templates (`visibility: unlisted`, share tokens) are not exposed by
-  `GET /templates`; only private templates owned by the caller and
-  public/system ones are listed. Sharing an unlisted link is follow-up work.
+- Unlisted templates are deliberately absent from `GET /templates`; they are
+  reachable only with the token. A wrong token is indistinguishable from a
+  missing template.
+- There is no moderation for public templates: they are user content, and the
+  marketplace labels the author rather than endorsing the workflow.
 - The importer's language is fixed to `en` in the stored `title`/`description`
   JSON. A multi-language template catalog is not implemented.
-- The mobile Templates tab still shows an empty state. The acceptance criteria
-  are web-only, so mobile wiring is not claimed here.
+- Mobile lists public templates and can instantiate them, but cannot publish,
+  unlist or import by token; those actions are web-only.
 - The checksum detects accidental or deliberate edits to the file; it is not a
   signature and does not prove who exported it. Trust comes from the account
   that created the template row.

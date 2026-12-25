@@ -162,6 +162,10 @@ describe('GdprService', () => {
       where: { actorId: 'u1' },
       data: { actorId: null },
     });
+    expect(tx.template.updateMany).toHaveBeenCalledWith({
+      where: { authorId: 'u1' },
+      data: { authorId: null, shareToken: null, visibility: 'private' },
+    });
     expect(tx.connection.deleteMany).toHaveBeenCalledWith({
       where: { userId: 'u1' },
     });

@@ -494,4 +494,11 @@ export interface TemplateEntry {
   requiredApps: string[]
   visibility: string
   useCount: number
+  authorName: string | null
+  createdAt: string
+  shareToken?: string
+}
+
+export interface TemplateDetail extends TemplateEntry {
+  definition: Record<string, unknown>
 }

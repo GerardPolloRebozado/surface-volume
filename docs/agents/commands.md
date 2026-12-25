@@ -152,7 +152,9 @@ address) wins at runtime. Default Android base URL precedence at build time:
 
 | Command | Stack |
 |---|---|
-| `docker compose -f deploy/datastores/docker-compose.yml up -d` | Postgres + Redis |
+| `docker compose -f deploy/datastores/docker-compose.yml up -d` | Postgres + Redis + hourly backup sidecar |
+| `bash scripts/backup.sh` | On-demand dump under `backups/` |
+| `bash scripts/restore.sh backups/<file>.dump` | Restore a dump and bring the app stack back |
 | `docker compose -f deploy/app/docker-compose.yml up -d --scale runner=3` | API, web, runners, one-shot APK build |
 | `docker compose -f deploy/app/docker-compose.yml run --rm --build mobile` | APK only → `dist/android/client.apk`, served at `http://localhost:4321/client.apk` |
 | `docker compose -f deploy/observability/docker-compose.yml up -d` | OTel collector, Prometheus, Tempo, Loki, Grafana |
@@ -172,6 +174,10 @@ it. Start datastores first.
 | `bash scripts/check-env-example.sh` | reports any source environment variable missing from the root `.env.example` |
 | `bash scripts/verify-gdpr.sh` | registers a synthetic user, exports and erases it, then checks the database |
 | `bash scripts/verify-templates.sh` | exports, tampers, imports and instantiates a template, then cleans up |
+| `bash scripts/backup.sh` | writes a timestamped Postgres dump under `backups/` |
+| `bash scripts/restore.sh backups/<file>.dump` | restores a dump; see `docs/evidence/SYS-BACKUP.md` |
+| `bash scripts/verify-backup.sh` | dumps, destroys and restores a throwaway Postgres |
+| `bash scripts/verify-marketplace.sh` | publishes, searches, unlists, imports by token and instantiates as a second user |
 
 There is no `start-everything.sh`; start the stacks with the Compose commands
 above, or run the processes directly as described in the root README.
@@ -234,6 +240,13 @@ helpers, not stack variables, and are deliberately absent from `.env.example`.
 | `PUBLIC_BACKEND_URL` | `http://localhost:8080` | Browser → API |
 | `HOST` / `PORT` | `0.0.0.0` / `4321` | Standalone server |
 | `CLIENT_APK_PATH` | `/apk/client.apk` | APK served at `/client.apk` |
+
+### Backup
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `BACKUP_INTERVAL_SECONDS` | `3600` | Seconds between Compose sidecar dumps |
+| `BACKUP_RETENTION_DAYS` | `30` | Dump files older than this are deleted |
 
 ## Secret checks
 

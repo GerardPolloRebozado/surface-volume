@@ -1,18 +1,12 @@
 import type { ActionDefinition, RunContext } from '../../../workflow';
-import { botHeaders, DISCORD_API } from '../discord.client';
+import { botHeaders, DISCORD_API, discordInputId } from '../discord.client';
 import {
   deletedMessageSample,
   deletedMessageOutputFields,
 } from '../discord.outputs';
 
 function path(ctx: RunContext): string {
-  const channel = encodeURIComponent(
-    String(ctx.inputs?.channelId ?? '').trim(),
-  );
-  const message = encodeURIComponent(
-    String(ctx.inputs?.messageId ?? '').trim(),
-  );
-  return `/channels/${channel}/messages/${message}`;
+  return `/channels/${discordInputId(ctx, 'channelId')}/messages/${discordInputId(ctx, 'messageId')}`;
 }
 
 export const deleteMessageAction: ActionDefinition = {

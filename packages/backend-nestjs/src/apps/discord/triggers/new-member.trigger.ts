@@ -4,8 +4,8 @@ import type {
   RunContext,
   TriggerEvent,
 } from '../../../workflow';
-import { botHeaders, DISCORD_API } from '../discord.client';
-import { newestBy, newerBy } from '../discord.parse';
+import { botHeaders, DISCORD_API, discordInputId } from '../discord.client';
+import { seedOrAdvanceSnowflake } from '../../shared/poll-cursor';
 import { memberOutputFields, memberSample } from '../discord.outputs';
 
 const CURSOR = 'members:seen';
@@ -31,7 +31,7 @@ function asMembers(outputs: Record<string, unknown>): GuildMember[] {
 }
 
 function guildId(ctx: RunContext): string {
-  return encodeURIComponent(String(ctx.inputs?.guildId ?? '').trim());
+  return discordInputId(ctx, 'guildId');
 }
 
 export const newMemberTrigger: PollingTrigger = {
@@ -69,13 +69,14 @@ export const newMemberTrigger: PollingTrigger = {
     ctx: RunContext,
   ): Promise<TriggerEvent[]> {
     const members = asMembers(outputs);
-    const latest = newestBy(members, idOf);
-    const previous = await ctx.store.get<string>(CURSOR);
-    if (previous === undefined) {
-      if (latest) await ctx.store.set(CURSOR, latest);
-      return [];
-    }
-    const events = newerBy(members, idOf, previous).map((member) => ({
+    const newer = await seedOrAdvanceSnowflake(
+      ctx.store,
+      CURSOR,
+      members,
+      idOf,
+    );
+    if (newer === undefined) return [];
+    return newer.map((member) => ({
       id: idOf(member)!,
       occurredAt: member.joined_at,
       data: {
@@ -84,7 +85,5 @@ export const newMemberTrigger: PollingTrigger = {
         joinedAt: String(member.joined_at ?? ''),
       },
     }));
-    if (latest) await ctx.store.set(CURSOR, latest);
-    return events;
   },
 };

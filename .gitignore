@@ -66,6 +66,9 @@ debug/
 # ---------- Databases ----------
 *.sqlite
 *.sqlite-*
+/backups/
+*.dump
+*.partial
 
 # ---------- Generated code (OpenAPI) ----------
 .openapi-generator/

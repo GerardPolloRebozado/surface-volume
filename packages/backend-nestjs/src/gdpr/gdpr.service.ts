@@ -189,7 +189,7 @@ export class GdprService {
       });
       await tx.template.updateMany({
         where: { authorId: userId },
-        data: { authorId: null },
+        data: { authorId: null, shareToken: null, visibility: 'private' },
       });
       await tx.workflowVersion.updateMany({
         where: { createdById: userId },
