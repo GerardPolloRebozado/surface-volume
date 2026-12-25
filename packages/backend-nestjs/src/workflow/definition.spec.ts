@@ -66,6 +66,81 @@ describe('workflow definitions', () => {
   });
 });
 
+describe('declared ordinary keys', () => {
+  const chain = {
+    trigger: valid.trigger,
+    nodes: [
+      { ...valid.nodes[0], id: 'first' },
+      {
+        ...valid.nodes[0],
+        id: 'second',
+        inputs: { status: '{{ first.id }}' },
+      },
+    ],
+    links: [
+      { id: 'link-1', from: 'trigger', to: 'first' },
+      { id: 'link-2', from: 'first', to: 'second' },
+    ],
+  };
+
+  it('accepts declared trigger and action outputs', () => {
+    expect(() =>
+      validateDefinition({
+        ...chain,
+        nodes: [
+          {
+            ...chain.nodes[0],
+            inputs: { status: '{{ trigger.notificationId }}' },
+          },
+          chain.nodes[1],
+        ],
+      }),
+    ).not.toThrow();
+  });
+
+  it('rejects undeclared keys on ordinary actions', () => {
+    expect(() =>
+      validateDefinition({
+        ...chain,
+        nodes: [
+          chain.nodes[0],
+          { ...chain.nodes[1], inputs: { status: '{{ first.total }}' } },
+        ],
+      }),
+    ).toThrow(/first.total/);
+    expect(() =>
+      validateDefinition({
+        ...chain,
+        nodes: [
+          { ...chain.nodes[0], inputs: { status: '{{ trigger.nope }}' } },
+          chain.nodes[1],
+        ],
+      }),
+    ).toThrow(/trigger.nope/);
+  });
+
+  it('rejects unknown and earlier-unavailable nodes', () => {
+    expect(() =>
+      validateDefinition({
+        ...chain,
+        nodes: [
+          chain.nodes[0],
+          { ...chain.nodes[1], inputs: { status: '{{ missing.id }}' } },
+        ],
+      }),
+    ).toThrow(/unknown step missing/);
+    expect(() =>
+      validateDefinition({
+        ...chain,
+        nodes: [
+          { ...chain.nodes[0], inputs: { status: '{{ second.id }}' } },
+          chain.nodes[1],
+        ],
+      }),
+    ).toThrow(/not available before first/);
+  });
+});
+
 describe('retry configuration', () => {
   const withOnError = (onError: unknown) => ({
     ...valid,
@@ -125,7 +200,7 @@ describe('declared AI keys', () => {
         actionKey: 'extract',
         credentialId: 'connection-ai',
         inputs: {
-          text: '{{ trigger.status.content }}',
+          text: '{{ trigger.statusContent }}',
           fields: '[{"key":"invoiceNumber"},{"key":"amount","type":"number"}]',
         },
       },
@@ -228,7 +303,7 @@ describe('declared AI keys', () => {
     );
   });
 
-  it('leaves workflows without AI nodes unchecked', () => {
+  it('checks workflows without AI nodes too', () => {
     expect(() =>
       validateDefinition({
         ...valid,
@@ -236,6 +311,6 @@ describe('declared AI keys', () => {
           { ...valid.nodes[0], inputs: { status: '{{ reply.anything }}' } },
         ],
       }),
-    ).not.toThrow();
+    ).toThrow(/reply.anything/);
   });
 });

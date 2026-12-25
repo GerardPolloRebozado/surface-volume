@@ -136,6 +136,15 @@ describe('new_email_matching_search', () => {
     expect(err.kind).toBe('auth_expired');
   });
 
+  it('maps a dead token in test() to auth_expired', async () => {
+    global.fetch = jest.fn(async () =>
+      json({ error: 'x' }, 401),
+    ) as typeof fetch;
+    const err = await trigger.test!(makeCtx(new MemoryStore())).catch((e) => e);
+    expect(err).toBeInstanceOf(ActionError);
+    expect(err.kind).toBe('auth_expired');
+  });
+
   it('test() returns up to 3 latest messages without touching the store', async () => {
     const inbox = Array.from({ length: 5 }, (_, i) => ({
       id: `m${i}`,

@@ -4,6 +4,7 @@ import {
   type RunContext,
 } from '../../../workflow';
 import type { ActionPlan } from '../../../workflow/action-plan';
+import { bearerJsonHeaders } from '../../shared/http';
 import { getAccessToken } from '../gmail.client';
 
 export const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
@@ -40,11 +41,7 @@ export const sendEmailAction: ActionDefinition = {
           id: 'send',
           method: 'POST',
           url: SEND_URL,
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-          },
+          headers: bearerJsonHeaders(token),
           body: { raw: rawMessage(message) },
           retryable: false,
           outputs: {

@@ -4,6 +4,7 @@ import {
   type RunContext,
 } from '../../../workflow';
 import type { ActionPlan, PlanCall } from '../../../workflow/action-plan';
+import { bearerJsonHeaders } from '../../shared/http';
 import { getAccessToken } from '../spotify.client';
 import { listInput, spotifyId, textInput } from '../spotify.inputs';
 
@@ -84,11 +85,7 @@ function call(
     id: `add_${index + 1}`,
     method: 'POST',
     url: tracksUrl(playlistId),
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    },
+    headers: bearerJsonHeaders(token),
     body: { uris },
     outputs: { snapshot_id: '$.snapshot_id' },
   };

@@ -4,6 +4,7 @@ import { calendarChoices } from '../calendar.choices';
 import { getAccessToken } from '../calendar.client';
 import {
   calendarId,
+  eventsUrl,
   googleEventWhen,
   jsonHeaders,
   optionalText,
@@ -81,8 +82,4 @@ function patchBody(
     ...(start ? { start: googleEventWhen(start) } : {}),
     ...(end ? { end: googleEventWhen(end) } : {}),
   };
-}
-
-function eventsUrl(id: string): string {
-  return `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(id)}/events`;
 }

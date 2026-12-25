@@ -90,6 +90,17 @@ export function getMessage(token: string, id: string): Promise<GmailMessage> {
   );
 }
 
+export async function recentMessages(
+  token: string,
+  query: string,
+  limit = 3,
+): Promise<GmailMessage[]> {
+  const ids = await listMessageIds(token, query, 1, limit);
+  const messages: GmailMessage[] = [];
+  for (const id of ids) messages.push(await getMessage(token, id));
+  return messages;
+}
+
 interface GmailProfile {
   emailAddress?: string;
 }

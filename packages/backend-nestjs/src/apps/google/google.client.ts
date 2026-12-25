@@ -1,16 +1,12 @@
 import { ActionError } from '../../workflow';
 import type { RunContext } from '../../workflow';
+import {
+  bearerAcceptHeaders,
+  requireAccessToken,
+  retryAfterMs,
+} from '../shared/http';
 
-export function requireAccessToken(
-  credentials: Record<string, unknown> | undefined,
-  service: string,
-): string {
-  const token = credentials?.accessToken;
-  if (typeof token !== 'string' || token.length === 0) {
-    throw new ActionError(`Missing ${service} access token`, 'auth_expired');
-  }
-  return token;
-}
+export { requireAccessToken };
 
 export function getAccessToken(ctx: RunContext, service: string): string {
   return requireAccessToken(ctx.credential?.credentials, service);
@@ -36,7 +32,7 @@ export async function googleGet<T>(
   let res: Response;
   try {
     res = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      headers: bearerAcceptHeaders(token),
     });
   } catch (err) {
     throw new ActionError(
@@ -53,14 +49,11 @@ export async function googleGet<T>(
     throw new GoogleApiError(message, 'auth_expired', res.status);
   }
   if (res.status === 429) {
-    const retryAfter = Number(res.headers.get('retry-after'));
     throw new GoogleApiError(
       message,
       'rate_limited',
       res.status,
-      Number.isFinite(retryAfter) && retryAfter > 0
-        ? retryAfter * 1000
-        : undefined,
+      retryAfterMs(res),
     );
   }
   if (res.status >= 500) {

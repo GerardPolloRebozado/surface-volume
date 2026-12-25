@@ -253,7 +253,7 @@ These live in hand-written migration SQL. In the init migration they are appende
 
 These features add no tables:
 - **SYS-HEALTH**: a DB ping.
-- **SYS-BACKUP**: `pg_dump` / Azure point-in-time restore.
+- **SYS-BACKUP**: hourly `pg_dump` files under `backups/` (Compose) or the `postgres-backups` PVC (Kubernetes). Restore is `bash scripts/restore.sh`. See [ADR 0024](adr/0024-postgres-backup-restore.md).
 - **SYS-OBS**: logs, metrics and traces go to the observability stack. Run and step timings above are the product-facing part.
 - **SYS-SECRETS**: keys live in Key Vault or env.
 - **SEC-DEPS, SEC-SSRF, SEC-THREAT, SYS-RELEASE, ENG-ADR.**

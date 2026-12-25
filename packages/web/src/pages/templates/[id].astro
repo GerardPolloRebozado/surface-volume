@@ -1,0 +1,12 @@
+---
+import { translator } from '../../i18n'
+import App from '../../layouts/App.astro'
+import { TemplateDetailRoute } from '../../routes/TemplateDetail'
+
+const locale = Astro.locals.locale
+const t = translator(locale)
+const id = Astro.params.id!
+---
+<App title={t('page.title', { page: t('templates.detail') })} active="templates">
+  <TemplateDetailRoute client:load locale={locale} id={id} />
+</App>

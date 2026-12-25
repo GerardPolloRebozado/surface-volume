@@ -39,7 +39,15 @@ touches, in order: `workflow.types.ts` → `definition.ts` (validation) →
 - the trigger lacks `id`, `appId` or `triggerKey`;
 - `nodes` or `links` is not an array;
 - a node type is not one of `action`, `filter`, `delay`, `branch`, `loop`;
-- a link points at an id that is not the trigger or a node.
+- a link points at an id that is not the trigger or a node;
+- a `{{ node.key }}` path names an unknown node, a node that cannot reach the
+  consumer through the links, or a key not declared by that node's outputs.
+
+Declared keys come from `trigger.outputFields` and `action.outputFields`, or
+from `instanceOutputs(inputs)` for nodes such as AI actions whose outputs depend
+on configuration. A `loop` publishes `loopItem`. Nested keys after the first
+segment are accepted, so `{{ extract.meta.cached }}` is valid when `meta` is a
+declared output. A missing value at runtime still resolves to `''`.
 
 `assertRunnable` is the second gate, used when a workflow is enabled or run:
 

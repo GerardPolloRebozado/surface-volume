@@ -6,6 +6,7 @@ import type {
   RunContext,
   TriggerEvent,
 } from '../../../workflow';
+import { seedOrAdvanceSnowflake } from '../../shared/poll-cursor';
 import { contextCredential } from '../mastodon.client';
 
 export interface MastodonPollConfig {
@@ -27,37 +28,6 @@ function asList(outputs: Record<string, unknown>): Record<string, unknown>[] {
 
 function idOf(item: Record<string, unknown>): string | undefined {
   return typeof item.id === 'string' && item.id ? item.id : undefined;
-}
-
-function newest(items: Record<string, unknown>[]): string | undefined {
-  const sorted = items
-    .map(idOf)
-    .filter((id): id is string => id !== undefined)
-    .sort((a, b) => {
-      try {
-        const left = BigInt(a);
-        const right = BigInt(b);
-        return left < right ? -1 : left > right ? 1 : 0;
-      } catch {
-        return a < b ? -1 : a > b ? 1 : 0;
-      }
-    });
-  return sorted.at(-1);
-}
-
-function newerThan(
-  items: Record<string, unknown>[],
-  cursor: string,
-): Record<string, unknown>[] {
-  return items.filter((item) => {
-    const id = idOf(item);
-    if (!id) return false;
-    try {
-      return BigInt(id) > BigInt(cursor);
-    } catch {
-      return id > cursor;
-    }
-  });
 }
 
 export function mastodonPollingTrigger(
@@ -100,18 +70,14 @@ export function mastodonPollingTrigger(
       outputs: Record<string, unknown>,
       ctx: RunContext,
     ): Promise<TriggerEvent[]> {
-      const items = asList(outputs);
-      const latest = newest(items);
-      const previous = await ctx.store.get<string>(config.cursorKey);
-
-      if (previous === undefined) {
-        if (latest) await ctx.store.set(config.cursorKey, latest);
-        return [];
-      }
-
-      const events = newerThan(items, previous).map(config.map);
-      if (latest) await ctx.store.set(config.cursorKey, latest);
-      return events;
+      const newer = await seedOrAdvanceSnowflake(
+        ctx.store,
+        config.cursorKey,
+        asList(outputs),
+        idOf,
+      );
+      if (newer === undefined) return [];
+      return newer.map(config.map);
     },
   };
 }

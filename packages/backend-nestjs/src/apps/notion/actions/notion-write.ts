@@ -1,13 +1,31 @@
 import { ActionError } from '../../../workflow';
+import { bearerJsonHeaders } from '../../shared/http';
 import { NOTION_VERSION } from '../notion.client';
+
+export { requiredText } from '../../shared/inputs';
 
 export function notionWriteHeaders(token: string): Record<string, string> {
   return {
-    Authorization: `Bearer ${token}`,
+    ...bearerJsonHeaders(token),
     'Notion-Version': NOTION_VERSION,
-    Accept: 'application/json',
-    'Content-Type': 'application/json',
   };
+}
+
+export function findNotionProperty(
+  properties: Record<string, { id?: string; name?: string; type?: string }>,
+  key: string,
+): { name: string; type: string } {
+  const direct = properties[key];
+  if (direct?.type) return { name: key, type: direct.type };
+  const lower = key.toLowerCase();
+  for (const [name, prop] of Object.entries(properties)) {
+    const propName = prop.name ?? name;
+    if (prop.id === key || propName.toLowerCase() === lower) {
+      if (!prop.type) continue;
+      return { name, type: prop.type };
+    }
+  }
+  throw new ActionError(`Unknown Notion property ${key}`, 'fatal');
 }
 
 export function notionPropertyValue(
@@ -59,11 +77,4 @@ function parseJson(value: string): unknown {
   } catch {
     throw new ActionError('properties is not JSON', 'fatal');
   }
-}
-
-export function requiredText(value: unknown, field: string): string {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new ActionError(`Missing ${field}`, 'fatal');
-  }
-  return value.trim();
 }
