@@ -262,6 +262,7 @@ enum class S {
     TemplatesLead,
     TemplatesEmpty,
     TemplatesUse,
+    TemplateCreated,
     SettingsDarkMode,
     SettingsDarkModeHint,
     SettingsSessions,

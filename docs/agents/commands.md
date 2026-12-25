@@ -176,6 +176,7 @@ it. Start datastores first.
 | `bash scripts/backup.sh` | writes a timestamped Postgres dump under `backups/` |
 | `bash scripts/restore.sh backups/<file>.dump` | restores a dump; see `docs/evidence/SYS-BACKUP.md` |
 | `bash scripts/verify-backup.sh` | dumps, destroys and restores a throwaway Postgres |
+| `bash scripts/verify-marketplace.sh` | publishes, searches, unlists, imports by token and instantiates as a second user |
 
 There is no `start-everything.sh`; start the stacks with the Compose commands
 above, or run the processes directly as described in the root README.
