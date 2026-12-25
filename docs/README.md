@@ -27,7 +27,8 @@ directly on GitHub; no separate site build is required.
 [`docs/adr/`](adr/) holds the numbered architecture decision records. Recent
 ones include [0018 Compose deployment](adr/0018-compose-deployment.md),
 [0019 AI node](adr/0019-ai-node.md), [0019 OAuth connect](adr/0019-oauth-connect.md)
-and [0020 retries and dead letters](adr/0020-retries-idempotency-dead-letters.md).
+[0020 retries and dead letters](adr/0020-retries-idempotency-dead-letters.md)
+and [0024 Postgres backup and restore](adr/0024-postgres-backup-restore.md).
 Two records share `0001`–`0019` numbers where independent decisions were made in
 parallel; each duplicate carries a numbering note.
 
@@ -37,6 +38,7 @@ parallel; each duplicate carries a numbering note.
 [ENG-EXT](evidence/ENG-EXT.md), [ENG-TEMPLATES](evidence/ENG-TEMPLATES.md),
 [SEC-GDPR](evidence/SEC-GDPR.md), [SYS-SECRETS](evidence/SYS-SECRETS.md),
 [SYS-RELEASE](evidence/SYS-RELEASE.md), [SYS-K8S](evidence/SYS-K8S.md),
+[SYS-BACKUP](evidence/SYS-BACKUP.md),
 [SYS-OBS](evidence/SYS-OBS.md), [SYS-HEALTH](evidence/SYS-HEALTH.md),
 [AI-NODE](evidence/AI-NODE.md), [ENG-ADMIN](evidence/ENG-ADMIN.md),
 [ENG-RETRY](evidence/ENG-RETRY.md) and [ENG-ADR](evidence/ENG-ADR.md).

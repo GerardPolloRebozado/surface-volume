@@ -5,6 +5,7 @@ resources:
   - configmap.yaml
   - secret.yaml
   - postgres.yaml
+  - backup.yaml
   - redis.yaml
   - backend.yaml
   - web.yaml
