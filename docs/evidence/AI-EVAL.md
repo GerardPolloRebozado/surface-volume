@@ -190,6 +190,32 @@ What this shows:
   tell two good prompts or models apart, the set needs more and harder cases (see
   the limits below).
 
+#### Same prompt, another model
+
+A third measurement on the same day keeps the set and the prompt (`classify@2`) and
+changes the model to **Groq `openai/gpt-oss-20b`** (free tier, one pass, because of
+the 100-requests-a-day limit):
+
+| Report | Model | Passes | Correct per pass | macro-F1 | Control |
+|---|---|---:|---|---:|---:|
+| [gemini classify@2](ai-eval/2026-12-28-gemini-3.5-flash-lite-classify@2.md) | Gemini `models/gemini-3.5-flash-lite` | 3 | 40, 41, 42 / 42 | 0.951 / 0.975 / 1.000 | 0.445 |
+| [gpt-oss classify@2](ai-eval/2026-12-28-gpt-oss-20b-classify@2.md) ([record](ai-eval/2026-12-28-gpt-oss-20b-classify@2.json)) | Groq `openai/gpt-oss-20b` | 1 | 39 / 42 | 0.928 | 0.445 |
+
+| Case | Label | Gemini (3 passes) | gpt-oss-20b |
+|---|---|---|---|
+| `e06` "Great, another update and the dark mode is gone again. Fantastic work." | bug | **praise**, bug, bug | **praise** |
+| `e31` "Thanks for nothing. Three tickets and no reply." | bug | bug, bug, bug | **praise** |
+| `e32` "lol" | spam | **praise**, **praise**, spam | **question** |
+
+- gpt-oss-20b scores below Gemini's worst pass. It misses both sarcastic complaints:
+  `bug` recall is 0.818 and `praise` precision 0.833, where Gemini's `classify@2`
+  passes had 0.970 and 0.909. The weakness is the same one `classify@4` was written
+  for, so this model is the natural next target for that prompt.
+- The control is identical (0.445) in both reports, so only the model changed.
+- With one pass, gpt-oss-20b's own spread is unknown, and the gap to Gemini's
+  worst pass is one case. The ordering is clear; how big the gap is would need
+  more passes.
+
 To reproduce (the key comes from the environment; check the exact model id your key
 can use first):
 
@@ -209,9 +235,10 @@ committed numbers without a key:
 ```bash
 pnpm --filter backend-nestjs run ai:eval -- --rescore "$PWD/docs/evidence/ai-eval/2026-12-28-gemini-3.5-flash-lite-classify@2.json"
 pnpm --filter backend-nestjs run ai:eval -- --rescore "$PWD/docs/evidence/ai-eval/2026-12-28-gemini-3.5-flash-lite-classify@4.json"
+pnpm --filter backend-nestjs run ai:eval -- --rescore "$PWD/docs/evidence/ai-eval/2026-12-28-gpt-oss-20b-classify@2.json"
 ```
 
-Both reproduce the committed reports byte for byte (checked on 2026-12-28 with
+All three reproduce the committed reports byte for byte (checked on 2026-12-28 with
 `diff`).
 
 ## Secrets
@@ -219,7 +246,7 @@ Both reproduce the committed reports byte for byte (checked on 2026-12-28 with
 - The key is read from `AI_EVAL_API_KEY` only, never from argv (so not in shell
   history or `ps`), and is replaced by `[redacted]` in any recorded error
   (`evaluate.spec.ts`, *never writes the API key*).
-- The four committed files contain no error message (0 invalid answers, no
+- The six committed files contain no error message (0 invalid answers, no
   *Errors* section) and no key-shaped string. Check, in the shell that holds the
   key: `grep -rF "$AI_EVAL_API_KEY" docs/evidence/ai-eval || echo "key absent"`.
 
@@ -231,7 +258,7 @@ Both reproduce the committed reports byte for byte (checked on 2026-12-28 with
 | `NODE_OPTIONS=--experimental-vm-modules pnpm --filter backend-nestjs exec jest src/apps/ai` | 14 suites, 117 tests passed (metrics, dataset, labelling, evaluate with pinned control scores) |
 | `pnpm --filter backend-nestjs run build` | OK |
 | `bash scripts/check-env-example.sh` | clean (`AI_EVAL_API_KEY` documented) |
-| `ai:eval --rescore` on both committed records | identical to the committed reports |
+| `ai:eval --rescore` on the three committed records | identical to the committed reports |
 
 ## Limits of this evidence and weaknesses of the set
 
@@ -252,8 +279,8 @@ Both reproduce the committed reports byte for byte (checked on 2026-12-28 with
 - **Near the ceiling.** Gemini Flash-Lite gets 97–99% on this set, so it can only
   show small differences. The set should grow with the cases that real traffic gets
   wrong.
-- **Both measurements on one day, one model.** They show the effect of a prompt
-  change, not drift over time or a difference between models.
+- **All measurements on one day.** They show the effect of a prompt change and of a
+  model change, not drift over time. The second model has a single pass.
 - **The model evaluated is not the production default.** The measurements use a
   free-tier model; the default `AI_MODEL` is `claude-opus-5-5`. Re-run the command
   with `--provider anthropic` to measure it.
