@@ -83,11 +83,11 @@ written with deliberate hard cases: sarcasm, a bug phrased as a question, praise
 that says "bug" or "error", a bug that says "spam", polite spam and phishing,
 mixed messages, French and Spanish, and messages that fit no category well.
 
-**How and by whom** *(pending)*:
+**How and by whom**:
 
 - texts: written by Claude (`claude-opus-5-5`) on 2026-12-23, committed **without
   labels**, so no model's opinion is in the ground truth;
-- labels: one team member, *name and date pending*, following
+- labels: one team member, **Ana P**, on **2026-12-28**, following
   [`LABELLING.md`](../../packages/backend-nestjs/prompts/datasets/LABELLING.md) v1,
   with `pnpm --filter backend-nestjs run ai:label` (shows only the text and the
   definitions, no suggestion), before any model was run on the set and without
@@ -101,7 +101,16 @@ names the labeller and the date (`dataset.spec.ts`).
 
 ### 1. A committed labelled set of at least 15 examples, with its provenance
 
-*Pending the labelling.* Check: `jq '.labels, (.cases | length)'` on the file.
+42 cases, labelled by Ana P on 2026-12-28: 12 `question`, 11 `bug`, 10 `praise`,
+9 `spam`, no case marked as a doubt. Check:
+
+```bash
+jq '.labels, (.cases | length), ([.cases[].expected] | group_by(.) | map({(.[0]): length}) | add)' \
+  packages/backend-nestjs/prompts/datasets/classify-support-eval.json
+```
+
+`dataset.spec.ts` (*accepts the committed set, labelled by a named person on a date*)
+fails if the labeller, the date or a label is removed.
 
 ### 2. A reproducible command computes a metric suited to the use case
 
@@ -139,7 +148,11 @@ the same answer for both versions on every case that a signal word decides
 decides fall back to a choice derived from the request hash, which includes the
 prompt, so those may differ.
 
-*Pending: the control's score on the labelled set, also pinned in a spec.*
+On the labelled set, the control scores macro-F1 **0.445** (19/42) with
+`classify@2` and **0.400** (17/42) with `classify@4`. The two differ only on cases
+that the hash fallback decides. Both scores are pinned in `evaluate.spec.ts`
+(*the control on the committed labelled set*), so a change to the set, a prompt or
+the scoring fails the suite until the evidence is updated.
 
 ### 4. Two dated measurements show a visible change and name the model
 
