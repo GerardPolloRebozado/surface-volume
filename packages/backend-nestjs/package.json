@@ -28,7 +28,8 @@
     "fake:http": "ts-node -P tsconfig.json --transpile-only scripts/fake-http-server.ts",
     "seed:observability": "ts-node -P tsconfig.json --transpile-only scripts/seed-observability.ts",
     "rotate:key": "ts-node -P tsconfig.json --transpile-only scripts/rotate-connection-key.ts",
-    "prompts:compare": "ts-node -P tsconfig.json --transpile-only scripts/prompt-compare.ts"
+    "prompts:compare": "ts-node -P tsconfig.json --transpile-only scripts/prompt-compare.ts",
+    "ai:eval": "ts-node -P tsconfig.json --transpile-only scripts/ai-eval.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
