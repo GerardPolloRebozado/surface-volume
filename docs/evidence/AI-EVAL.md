@@ -12,8 +12,9 @@
   with dated reports that name the model. A prompt change shows up as a number.
 - Design and trade-offs: [ADR 0023](../adr/0023-evaluation-as-files.md).
 - Code: [`src/apps/ai/eval/`](../../packages/backend-nestjs/src/apps/ai/eval/)
-  (`dataset.ts`, `metrics.ts`, `evaluate.ts`, `report.ts`) and
-  [`scripts/ai-eval.ts`](../../packages/backend-nestjs/scripts/ai-eval.ts).
+  (`dataset.ts`, `metrics.ts`, `evaluate.ts`, `report.ts`, `labelling.ts`),
+  [`scripts/ai-eval.ts`](../../packages/backend-nestjs/scripts/ai-eval.ts) and
+  [`scripts/ai-label.ts`](../../packages/backend-nestjs/scripts/ai-label.ts).
 - Artifacts: [`classify-support-eval.json`](../../packages/backend-nestjs/prompts/datasets/classify-support-eval.json),
   [`LABELLING.md`](../../packages/backend-nestjs/prompts/datasets/LABELLING.md),
   [`classify@4`](../../packages/backend-nestjs/prompts/classify/v4.md),
@@ -88,7 +89,9 @@ mixed messages, French and Spanish, and messages that fit no category well.
   labels**, so no model's opinion is in the ground truth;
 - labels: one team member, *name and date pending*, following
   [`LABELLING.md`](../../packages/backend-nestjs/prompts/datasets/LABELLING.md) v1,
-  before any model was run on the set and without seeing any model output;
+  with `pnpm --filter backend-nestjs run ai:label` (shows only the text and the
+  definitions, no suggestion), before any model was run on the set and without
+  seeing any model output;
   hesitations are recorded as `doubt` on the case and shown in the reports.
 
 The parser refuses the set until every case is labelled and the `labels` block
