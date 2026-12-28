@@ -418,6 +418,9 @@ jobs:
           name: web-audit
           path: web-audit.json
 
+      - name: Audit web
+        run: pnpm --filter surface-web audit --audit-level high
+
   secret-scan:
     name: Secret scan
     if: ${{ !inputs.gcp_deploy }}
@@ -452,6 +455,3 @@ jobs:
         with:
           name: gitleaks-reports
           path: gitleaks-reports/
-
-      - name: Audit web
-        run: pnpm --filter surface-web audit --audit-level high
