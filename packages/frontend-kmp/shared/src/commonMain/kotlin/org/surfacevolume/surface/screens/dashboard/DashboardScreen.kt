@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -33,7 +34,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,6 +60,7 @@ import org.surfacevolume.surface.components.AppShell
 import org.surfacevolume.surface.components.Avatar
 import org.surfacevolume.surface.components.Brand
 import org.surfacevolume.surface.components.Eyebrow
+import org.surfacevolume.surface.components.focusRing
 import org.surfacevolume.surface.components.Icon
 import org.surfacevolume.surface.components.IconButton
 import org.surfacevolume.surface.components.NavItem
@@ -244,7 +249,9 @@ fun DashboardScreen(
                         }
                     },
                     onOpen = { workflow -> building = workflow.id },
+                    onOpenRuns = { tab = DashboardTab.Runs },
                     onUseTemplate = {},
+                    error = loadError,
                 )
                 DashboardTab.Runs -> RunsPage(
                     runs = runs,
@@ -441,8 +448,11 @@ private fun CompactNavItem(
     val colors = LocalAppColors.current
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    var focused by remember { mutableStateOf(false) }
     Column(
         modifier = modifier
+            .onFocusChanged { focused = it.isFocused }
+            .focusRing(focused, colors.focus, 8.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(
                 when {
@@ -453,6 +463,8 @@ private fun CompactNavItem(
             )
             .hoverable(interaction)
             .clickable(role = Role.Tab, onClick = onClick)
+            .semantics { this.selected = selected }
+            .defaultMinSize(minHeight = 48.dp)
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),

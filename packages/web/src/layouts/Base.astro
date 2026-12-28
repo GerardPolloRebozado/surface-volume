@@ -1,10 +1,10 @@
 ---
 import '../index.css'
 import { translator } from '../i18n'
-interface Props { title?: string }
+interface Props { title?: string; publicShell?: boolean }
 const locale = Astro.locals.locale
 const t = translator(locale)
-const { title = t('app.tagline') } = Astro.props
+const { title = t('app.tagline'), publicShell = false } = Astro.props
 const publicBackendUrl =
   (typeof process !== 'undefined' && process.env.PUBLIC_BACKEND_URL) ||
   import.meta.env.PUBLIC_BACKEND_URL ||
@@ -30,6 +30,7 @@ const publicBackendUrl =
     <title>{title}</title>
   </head>
   <body class="bg-win text-ink">
+    {publicShell ? <a href="#main" class="skip">{t('nav.skip')}</a> : null}
     <slot />
   </body>
 </html>

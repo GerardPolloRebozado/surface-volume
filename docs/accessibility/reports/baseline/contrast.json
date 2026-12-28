@@ -1,0 +1,437 @@
+{
+  "generatedAt": "2026-12-26T01:28:47.382Z",
+  "results": [
+    {
+      "client": "web-light",
+      "pair": "faint-on-win",
+      "foreground": "#8b8992",
+      "background": "#f7f6f3",
+      "ratio": 3.19,
+      "aaNormal": false,
+      "aaLarge": true
+    },
+    {
+      "client": "web-light",
+      "pair": "faint-on-card",
+      "foreground": "#8b8992",
+      "background": "#ffffff",
+      "ratio": 3.45,
+      "aaNormal": false,
+      "aaLarge": true
+    },
+    {
+      "client": "web-light",
+      "pair": "faint-on-side",
+      "foreground": "#8b8992",
+      "background": "#efede9",
+      "ratio": 2.95,
+      "aaNormal": false,
+      "aaLarge": false
+    },
+    {
+      "client": "web-light",
+      "pair": "mute-on-win",
+      "foreground": "#5f5d66",
+      "background": "#f7f6f3",
+      "ratio": 5.99,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "web-light",
+      "pair": "mute-on-card",
+      "foreground": "#5f5d66",
+      "background": "#ffffff",
+      "ratio": 6.47,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "web-light",
+      "pair": "accent-on-card",
+      "foreground": "#1b6fc4",
+      "background": "#ffffff",
+      "ratio": 5.1,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "web-light",
+      "pair": "accent-on-win",
+      "foreground": "#1b6fc4",
+      "background": "#f7f6f3",
+      "ratio": 4.72,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "web-light",
+      "pair": "ink-on-card",
+      "foreground": "#1d1b21",
+      "background": "#ffffff",
+      "ratio": 17.06,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "web-light",
+      "pair": "ok-on-card",
+      "foreground": "#17764a",
+      "background": "#ffffff",
+      "ratio": 5.64,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "web-light",
+      "pair": "bad-on-card",
+      "foreground": "#bb1d28",
+      "background": "#ffffff",
+      "ratio": 6.33,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "web-light",
+      "pair": "warn-on-card",
+      "foreground": "#8a5a00",
+      "background": "#ffffff",
+      "ratio": 5.93,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "web-light",
+      "pair": "on-accent-on-accent",
+      "foreground": "#ffffff",
+      "background": "#1b6fc4",
+      "ratio": 5.1,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "web-dark",
+      "pair": "faint-on-win",
+      "foreground": "#8d8a94",
+      "background": "#1c1b1e",
+      "ratio": 5.06,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "web-dark",
+      "pair": "faint-on-card",
+      "foreground": "#8d8a94",
+      "background": "#262529",
+      "ratio": 4.49,
+      "aaNormal": false,
+      "aaLarge": true
+    },
+    {
+      "client": "web-dark",
+      "pair": "faint-on-side",
+      "foreground": "#8d8a94",
+      "background": "#171619",
+      "ratio": 5.32,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "web-dark",
+      "pair": "mute-on-win",
+      "foreground": "#b6b3bc",
+      "background": "#1c1b1e",
+      "ratio": 8.3,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "web-dark",
+      "pair": "mute-on-card",
+      "foreground": "#b6b3bc",
+      "background": "#262529",
+      "ratio": 7.37,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "web-dark",
+      "pair": "accent-on-card",
+      "foreground": "#7ab0f0",
+      "background": "#262529",
+      "ratio": 6.74,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "web-dark",
+      "pair": "accent-on-win",
+      "foreground": "#7ab0f0",
+      "background": "#1c1b1e",
+      "ratio": 7.59,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "web-dark",
+      "pair": "ink-on-card",
+      "foreground": "#f4f2f5",
+      "background": "#262529",
+      "ratio": 13.68,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "web-dark",
+      "pair": "ok-on-card",
+      "foreground": "#6bdc9b",
+      "background": "#262529",
+      "ratio": 8.95,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "web-dark",
+      "pair": "bad-on-card",
+      "foreground": "#ff8d80",
+      "background": "#262529",
+      "ratio": 6.8,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "web-dark",
+      "pair": "warn-on-card",
+      "foreground": "#f0c34c",
+      "background": "#262529",
+      "ratio": 9.15,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "web-dark",
+      "pair": "on-accent-on-accent",
+      "foreground": "#0c1c2e",
+      "background": "#7ab0f0",
+      "ratio": 7.61,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "android-light",
+      "pair": "faint-on-win",
+      "foreground": "#8B8992",
+      "background": "#F7F6F3",
+      "ratio": 3.19,
+      "aaNormal": false,
+      "aaLarge": true
+    },
+    {
+      "client": "android-light",
+      "pair": "faint-on-card",
+      "foreground": "#8B8992",
+      "background": "#FFFFFF",
+      "ratio": 3.45,
+      "aaNormal": false,
+      "aaLarge": true
+    },
+    {
+      "client": "android-light",
+      "pair": "faint-on-side",
+      "foreground": "#8B8992",
+      "background": "#EFEDE9",
+      "ratio": 2.95,
+      "aaNormal": false,
+      "aaLarge": false
+    },
+    {
+      "client": "android-light",
+      "pair": "mute-on-win",
+      "foreground": "#5F5D66",
+      "background": "#F7F6F3",
+      "ratio": 5.99,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "android-light",
+      "pair": "mute-on-card",
+      "foreground": "#5F5D66",
+      "background": "#FFFFFF",
+      "ratio": 6.47,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "android-light",
+      "pair": "accent-on-card",
+      "foreground": "#1B6FC4",
+      "background": "#FFFFFF",
+      "ratio": 5.1,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "android-light",
+      "pair": "accent-on-win",
+      "foreground": "#1B6FC4",
+      "background": "#F7F6F3",
+      "ratio": 4.72,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "android-light",
+      "pair": "ink-on-card",
+      "foreground": "#1D1B21",
+      "background": "#FFFFFF",
+      "ratio": 17.06,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "android-light",
+      "pair": "ok-on-card",
+      "foreground": "#17764A",
+      "background": "#FFFFFF",
+      "ratio": 5.64,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "android-light",
+      "pair": "bad-on-card",
+      "foreground": "#BB1D28",
+      "background": "#FFFFFF",
+      "ratio": 6.33,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "android-light",
+      "pair": "warn-on-card",
+      "foreground": "#8A5A00",
+      "background": "#FFFFFF",
+      "ratio": 5.93,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "android-light",
+      "pair": "on-accent-on-accent",
+      "foreground": "#FFFFFF",
+      "background": "#1B6FC4",
+      "ratio": 5.1,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "android-dark",
+      "pair": "faint-on-win",
+      "foreground": "#8D8A94",
+      "background": "#1C1B1E",
+      "ratio": 5.06,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "android-dark",
+      "pair": "faint-on-card",
+      "foreground": "#8D8A94",
+      "background": "#262529",
+      "ratio": 4.49,
+      "aaNormal": false,
+      "aaLarge": true
+    },
+    {
+      "client": "android-dark",
+      "pair": "faint-on-side",
+      "foreground": "#8D8A94",
+      "background": "#171619",
+      "ratio": 5.32,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "android-dark",
+      "pair": "mute-on-win",
+      "foreground": "#B6B3BC",
+      "background": "#1C1B1E",
+      "ratio": 8.3,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "android-dark",
+      "pair": "mute-on-card",
+      "foreground": "#B6B3BC",
+      "background": "#262529",
+      "ratio": 7.37,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "android-dark",
+      "pair": "accent-on-card",
+      "foreground": "#7AB0F0",
+      "background": "#262529",
+      "ratio": 6.74,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "android-dark",
+      "pair": "accent-on-win",
+      "foreground": "#7AB0F0",
+      "background": "#1C1B1E",
+      "ratio": 7.59,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "android-dark",
+      "pair": "ink-on-card",
+      "foreground": "#F4F2F5",
+      "background": "#262529",
+      "ratio": 13.68,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "android-dark",
+      "pair": "ok-on-card",
+      "foreground": "#6BDC9B",
+      "background": "#262529",
+      "ratio": 8.95,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "android-dark",
+      "pair": "bad-on-card",
+      "foreground": "#FF8D80",
+      "background": "#262529",
+      "ratio": 6.8,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "android-dark",
+      "pair": "warn-on-card",
+      "foreground": "#F0C34C",
+      "background": "#262529",
+      "ratio": 9.15,
+      "aaNormal": true,
+      "aaLarge": true
+    },
+    {
+      "client": "android-dark",
+      "pair": "on-accent-on-accent",
+      "foreground": "#0C1C2E",
+      "background": "#7AB0F0",
+      "ratio": 7.61,
+      "aaNormal": true,
+      "aaLarge": true
+    }
+  ]
+}

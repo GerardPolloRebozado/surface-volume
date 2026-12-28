@@ -1,0 +1,82 @@
+[
+  {
+    "id": "landing",
+    "violations": 0,
+    "ids": [],
+    "h1": "Chaos in.Clarity out.",
+    "hasMain": true,
+    "hasSkip": true,
+    "lighthouse": 1,
+    "lighthouseFailed": []
+  },
+  {
+    "id": "register",
+    "violations": 0,
+    "ids": [],
+    "h1": "Create your account",
+    "hasMain": true,
+    "hasSkip": true,
+    "lighthouse": 1,
+    "lighthouseFailed": []
+  },
+  {
+    "id": "login",
+    "violations": 0,
+    "ids": [],
+    "h1": "Welcome back",
+    "hasMain": true,
+    "hasSkip": true,
+    "lighthouse": 1,
+    "lighthouseFailed": []
+  },
+  {
+    "id": "home",
+    "violations": 0,
+    "ids": [],
+    "h1": "Workflows",
+    "hasMain": true,
+    "hasSkip": true,
+    "lighthouse": 1,
+    "lighthouseFailed": []
+  },
+  {
+    "id": "builder",
+    "violations": 0,
+    "ids": [],
+    "h1": "Builder",
+    "hasMain": true,
+    "hasSkip": true,
+    "lighthouse": 1,
+    "lighthouseFailed": []
+  },
+  {
+    "id": "builder-narrow",
+    "violations": 0,
+    "ids": [],
+    "h1": "Builder",
+    "hasMain": true,
+    "hasSkip": true,
+    "lighthouse": null,
+    "lighthouseFailed": []
+  },
+  {
+    "id": "runs",
+    "violations": 0,
+    "ids": [],
+    "h1": "Runs",
+    "hasMain": true,
+    "hasSkip": true,
+    "lighthouse": 1,
+    "lighthouseFailed": []
+  },
+  {
+    "id": "run-result",
+    "violations": 0,
+    "ids": [],
+    "h1": "Run detail",
+    "hasMain": true,
+    "hasSkip": true,
+    "lighthouse": 1,
+    "lighthouseFailed": []
+  }
+]

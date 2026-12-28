@@ -240,6 +240,8 @@ export interface CustomTrigger {
 
 export interface CustomConnectorSpec {
   name: string
+  color?: string
+  icon?: string
   auth: { type: 'none' | 'api_key'; fields?: CustomField[]; tokenField?: string }
   verifyUrl?: string
   authHeaders?: Record<string, string>

@@ -69,7 +69,7 @@ function Workflows({ workflows }: { workflows: WorkflowListItem[] }) {
             </button>
           </div>
 
-          {error ? <div className="err mb-4">{error}</div> : null}
+          {error ? <div className="err mb-4" role="alert">{error}</div> : null}
 
           {workflows.length > 0 ? (
             <div className="card p-0">
@@ -104,6 +104,7 @@ function Workflows({ workflows }: { workflows: WorkflowListItem[] }) {
                             className="btn btn-quiet btn-sm"
                             disabled={busy}
                             onClick={() => act(() => downloadTemplate(workflow.id), false)}
+                            aria-label={`${t('templates.export')} ${workflow.name}`}
                           >
                             {t('templates.export')}
                           </button>
@@ -112,6 +113,7 @@ function Workflows({ workflows }: { workflows: WorkflowListItem[] }) {
                             className="btn btn-quiet btn-sm"
                             disabled={busy}
                             onClick={() => act(() => runWorkflow(workflow.id))}
+                            aria-label={`${t('workflows.runNow')} ${workflow.name}`}
                           >
                             {t('workflows.runNow')}
                           </button>
@@ -126,6 +128,7 @@ function Workflows({ workflows }: { workflows: WorkflowListItem[] }) {
                                   : enableWorkflow(workflow.id),
                               )
                             }
+                            aria-label={`${workflow.status === 'on' ? t('workflows.pause') : t('workflows.enable')} ${workflow.name}`}
                           >
                             {workflow.status === 'on' ? t('workflows.pause') : t('workflows.enable')}
                           </button>
@@ -134,6 +137,7 @@ function Workflows({ workflows }: { workflows: WorkflowListItem[] }) {
                             className="btn btn-ghost btn-sm btn-danger"
                             disabled={busy}
                             onClick={() => act(() => deleteWorkflow(workflow.id))}
+                            aria-label={`${t('common.delete')} ${workflow.name}`}
                           >
                             {t('common.delete')}
                           </button>

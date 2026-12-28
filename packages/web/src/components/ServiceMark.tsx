@@ -36,13 +36,13 @@ export function ServiceMark({
   icon,
   size = 20,
 }: {
-  id: string
+  id?: string
   color?: string
   icon?: string
   size?: number
 }) {
-  const resolvedColor = color ?? SERVICE_COLOR[id] ?? '#5a5a63'
-  const resolvedIcon = (icon ?? SERVICE_ICON[id] ?? 'bolt') as IconName
+  const resolvedColor = color ?? (id ? SERVICE_COLOR[id] : undefined) ?? '#5a5a63'
+  const resolvedIcon = (icon ?? (id ? SERVICE_ICON[id] : undefined) ?? 'bolt') as IconName
   return (
     <span
       className="svc"

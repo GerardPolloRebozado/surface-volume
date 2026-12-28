@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,7 +33,7 @@ fun IconButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 30.dp,
+    size: Dp = 48.dp,
     iconSize: Dp = 16.dp,
     enabled: Boolean = true,
     selected: Boolean = false,
@@ -46,8 +47,9 @@ fun IconButton(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.45f)
             .onFocusChanged { focused = it.isFocused }
-            .focusRing(focused, colors.accentSoft, 8.dp)
-            .size(size)
+            .focusRing(focused, colors.focus, 8.dp)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .size(if (size < 48.dp) 48.dp else size)
             .clip(shape)
             .background(
                 when {

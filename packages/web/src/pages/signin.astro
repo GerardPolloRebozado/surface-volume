@@ -11,6 +11,8 @@ const providers = await fetchOidcProviders(BACKEND_URL).catch(() => [])
 const locale = Astro.locals.locale
 const t = translator(locale)
 ---
-<Base title={t('page.title', { page: t('nav.signin') })}>
-  <SigninRoute client:load locale={locale} oidcLink={oidcLink} loginError={loginError} providers={providers} />
+<Base title={t('page.title', { page: t('nav.signin') })} publicShell>
+  <main id="main" tabindex="-1">
+    <SigninRoute client:load locale={locale} oidcLink={oidcLink} loginError={loginError} providers={providers} />
+  </main>
 </Base>

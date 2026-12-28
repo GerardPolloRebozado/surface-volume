@@ -53,7 +53,7 @@ fun TextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier
-            .focusRing(focused, colors.accentSoft, 8.dp)
+            .focusRing(focused, colors.focus, 8.dp)
             .then(
                 if (label != null || contentType != null) {
                     Modifier.semantics(mergeDescendants = true) {

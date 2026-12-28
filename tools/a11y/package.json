@@ -1,0 +1,15 @@
+{
+  "name": "surface-a11y-audit",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "audit": "node web-audit.mjs",
+    "contrast": "node contrast.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.11.0",
+    "axe-core": "^4.11.0",
+    "lighthouse": "^12.8.2",
+    "playwright": "^1.57.0"
+  }
+}

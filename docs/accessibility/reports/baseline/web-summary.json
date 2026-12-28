@@ -1,0 +1,91 @@
+[
+  {
+    "id": "landing",
+    "violations": 1,
+    "ids": [
+      "color-contrast"
+    ],
+    "h1": "Chaos in.Clarity out.",
+    "hasMain": true,
+    "hasSkip": false,
+    "lighthouse": 1
+  },
+  {
+    "id": "register",
+    "violations": 2,
+    "ids": [
+      "color-contrast",
+      "link-in-text-block"
+    ],
+    "h1": null,
+    "hasMain": false,
+    "hasSkip": false,
+    "lighthouse": 0.87
+  },
+  {
+    "id": "login",
+    "violations": 1,
+    "ids": [
+      "link-in-text-block"
+    ],
+    "h1": null,
+    "hasMain": false,
+    "hasSkip": false,
+    "lighthouse": 0.93
+  },
+  {
+    "id": "home",
+    "violations": 1,
+    "ids": [
+      "color-contrast"
+    ],
+    "h1": "Workflows",
+    "hasMain": true,
+    "hasSkip": true,
+    "lighthouse": 1
+  },
+  {
+    "id": "builder",
+    "violations": 1,
+    "ids": [
+      "color-contrast"
+    ],
+    "h1": "Builder",
+    "hasMain": true,
+    "hasSkip": true,
+    "lighthouse": 0.94
+  },
+  {
+    "id": "builder-narrow",
+    "violations": 1,
+    "ids": [
+      "button-name"
+    ],
+    "h1": "Builder",
+    "hasMain": true,
+    "hasSkip": true,
+    "lighthouse": null
+  },
+  {
+    "id": "runs",
+    "violations": 1,
+    "ids": [
+      "color-contrast"
+    ],
+    "h1": "Runs",
+    "hasMain": true,
+    "hasSkip": true,
+    "lighthouse": 0.92
+  },
+  {
+    "id": "run-result",
+    "violations": 1,
+    "ids": [
+      "color-contrast"
+    ],
+    "h1": "Runs",
+    "hasMain": true,
+    "hasSkip": true,
+    "lighthouse": 0.92
+  }
+]

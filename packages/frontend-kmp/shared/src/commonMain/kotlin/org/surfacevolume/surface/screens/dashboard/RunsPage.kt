@@ -16,6 +16,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,7 +58,7 @@ internal fun RunsPage(
                 color = LocalAppColors.current.ink,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
             Segmented(
                 options = listOf(false to t(S.RunsFilterAll), true to t(S.RunsFilterFailed)),
@@ -133,12 +137,17 @@ private fun DeadLetterSection(
             color = colors.ink,
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).semantics { heading() },
         )
         Text(text = "${deadLetters.size}", color = colors.mute, fontSize = 12.sp)
     }
     if (replayNotice != null) {
-        Text(text = replayNotice, color = colors.mute, fontSize = 12.sp)
+        Text(
+            text = replayNotice,
+            color = colors.mute,
+            fontSize = 12.sp,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
     }
     Card(contentPadding = 8.dp, contentSpacing = 0.dp) {
         if (deadLetters.isEmpty()) {

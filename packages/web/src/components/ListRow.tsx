@@ -10,10 +10,10 @@ export function ListRow({
   trailing?: ReactNode
 }) {
   return (
-    <div className="flex items-center gap-3 px-4 py-3">
+    <div className="flex flex-wrap items-center gap-3 px-4 py-3">
       {leading ? <div className="shrink-0">{leading}</div> : null}
       <div className="min-w-0 flex-1">{content}</div>
-      {trailing ? <div className="flex shrink-0 items-center gap-2">{trailing}</div> : null}
+      {trailing ? <div className="flex min-w-0 flex-wrap items-center gap-2">{trailing}</div> : null}
     </div>
   )
 }

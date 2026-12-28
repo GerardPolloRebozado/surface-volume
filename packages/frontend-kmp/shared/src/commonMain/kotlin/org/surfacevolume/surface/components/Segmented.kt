@@ -63,7 +63,7 @@ private fun SegmentOption(
     Box(
         modifier = Modifier
             .onFocusChanged { focused = it.isFocused }
-            .focusRing(focused, colors.accentSoft, 7.dp)
+            .focusRing(focused, colors.focus, 7.dp)
             .clip(RoundedCornerShape(7.dp))
             .background(if (active) colors.card else Color.Transparent)
             .selectable(
