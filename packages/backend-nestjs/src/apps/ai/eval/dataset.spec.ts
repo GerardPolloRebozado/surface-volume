@@ -52,13 +52,15 @@ describe('parseEvalDataset', () => {
     ).toThrow('expects "feature", which is not a category');
   });
 
-  it('keeps the committed set unlabelled until a person labels it', () => {
-    const source = readFileSync(
-      join(defaultPromptsDir(), 'datasets', 'classify-support-eval.json'),
-      'utf8',
+  it('accepts the committed set, labelled by a named person on a date', () => {
+    const dataset = parseEvalDataset(
+      readFileSync(
+        join(defaultPromptsDir(), 'datasets', 'classify-support-eval.json'),
+        'utf8',
+      ),
     );
-    const raw = JSON.parse(source) as { cases: unknown[] };
-    expect(raw.cases.length).toBeGreaterThanOrEqual(15);
-    expect(() => parseEvalDataset(source)).toThrow('have no label yet');
+    expect(dataset.cases.length).toBeGreaterThanOrEqual(15);
+    expect(dataset.labels.labelledBy).toBe('Ana P');
+    expect(dataset.labels.date).toBe('2026-12-28');
   });
 });

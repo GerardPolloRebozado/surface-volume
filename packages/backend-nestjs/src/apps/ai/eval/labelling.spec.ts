@@ -15,6 +15,15 @@ const committed = readFileSync(
   'utf8',
 );
 
+function blank(): LabellingFile {
+  const file = readLabellingFile(committed);
+  return {
+    ...file,
+    labels: { ...file.labels, labelledBy: null, date: null },
+    cases: file.cases.map(({ id, text }) => ({ id, text, expected: null })),
+  };
+}
+
 function labelAll(file: LabellingFile): LabellingFile {
   return file.cases.reduce(
     (current, item, index) =>
@@ -31,7 +40,7 @@ describe('labelling', () => {
   });
 
   it('sets one label and an optional doubt, leaving the other cases alone', () => {
-    const file = readLabellingFile(committed);
+    const file = blank();
     const next = withLabel(file, 'e05', 'bug', '  question: asks why  ');
     expect(next.cases[4]).toEqual({
       id: 'e05',
@@ -44,7 +53,7 @@ describe('labelling', () => {
   });
 
   it('can take a label back, which also drops its doubt', () => {
-    const file = readLabellingFile(committed);
+    const file = blank();
     const labelled = withLabel(file, 'e01', 'spam', 'praise: unsure');
     expect(withLabel(labelled, 'e01', null).cases[0]).toEqual(file.cases[0]);
   });
@@ -58,7 +67,7 @@ describe('labelling', () => {
   });
 
   it('produces a file the evaluation accepts once every case and the labeller are filled in', () => {
-    const file = labelAll(readLabellingFile(committed));
+    const file = labelAll(blank());
     const signed: LabellingFile = {
       ...file,
       labels: { ...file.labels, labelledBy: 'Annotator', date: '2026-12-28' },

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { ActionError } from '../../../workflow/actions.types';
 import { classifyTask } from '../actions/classify';
 import { readAiConfig } from '../ai.config';
@@ -9,7 +11,11 @@ import type {
   ModelCall,
   ModelResponse,
 } from '../models/language-model';
-import { PromptLibrary, renderPrompt } from '../prompt-library';
+import {
+  defaultPromptsDir,
+  PromptLibrary,
+  renderPrompt,
+} from '../prompt-library';
 import { parseEvalDataset } from './dataset';
 import { labelledDataset } from './eval.testing-spec';
 import { evaluate, runPass, type LiveTarget } from './evaluate';
@@ -192,6 +198,32 @@ describe('evaluate', () => {
     expect(report).toContain('Labels: by Test annotator on 2026-12-23');
     expect(report).toContain('macro-F1');
     expect(report).toContain('| c01 | bug (doubt) |');
+  });
+});
+
+describe('the control on the committed labelled set', () => {
+  const committed = parseEvalDataset(
+    readFileSync(
+      join(defaultPromptsDir(), 'datasets', 'classify-support-eval.json'),
+      'utf8',
+    ),
+  );
+
+  it.each([
+    ['classify@2', 19, 0.445],
+    ['classify@4', 17, 0.4],
+  ])('pins %s at %i/42 correct, macro-F1 %d', async (prompt, correct, f1) => {
+    const record = await evaluate({
+      dataset: committed,
+      datasetPath: 'classify-support-eval.json',
+      version: library.resolve('classify', prompt),
+      date: '2026-12-28',
+      controlConfig,
+    });
+    const { pooled } = scoreRecord(record).control;
+    expect(pooled.correct).toBe(correct);
+    expect(pooled.total).toBe(42);
+    expect(pooled.macroF1).toBeCloseTo(f1, 3);
   });
 });
 
