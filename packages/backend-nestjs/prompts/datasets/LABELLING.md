@@ -6,6 +6,16 @@ model is run, without looking at what a model answered.
 
 ## Procedure
 
+The easiest way is the labelling tool, which walks through the cases one by one,
+shows these definitions, and saves after every answer (quit with `x`, run it again
+to continue):
+
+```bash
+pnpm --filter backend-nestjs run ai:label
+```
+
+It does the steps below for you. To edit the file by hand instead:
+
 1. Write your name or role in `labels.labelledBy` and today's date (`YYYY-MM-DD`) in
    `labels.date`.
 2. For each case, replace `"expected": null` with exactly one of `"question"`,
