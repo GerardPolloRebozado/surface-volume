@@ -1,4 +1,4 @@
-import { ActionError, type ActionDefinition } from '../../../workflow';
+import { type ActionDefinition } from '../../../workflow';
 import type { ActionPlan } from '../../../workflow/action-plan';
 import {
   NOTION_API,
@@ -7,6 +7,7 @@ import {
   notionFetch,
 } from '../notion.client';
 import {
+  findNotionProperty,
   notionPropertyValue,
   notionWriteHeaders,
   requiredText,
@@ -46,7 +47,7 @@ export const updatePagePropertyAction: ActionDefinition = {
       'GET',
       `/pages/${encodeURIComponent(pageId)}`,
     );
-    const match = findProperty(page, property);
+    const match = findNotionProperty(page.properties ?? {}, property);
     return {
       calls: [
         {
@@ -69,20 +70,3 @@ export const updatePagePropertyAction: ActionDefinition = {
     throw new Error('The Notion action is executed by the worker');
   },
 };
-
-function findProperty(
-  page: NotionPage,
-  input: string,
-): { name: string; type: string } {
-  const properties = page.properties ?? {};
-  const direct = properties[input];
-  if (direct?.type) return { name: input, type: direct.type };
-  const lower = input.toLowerCase();
-  for (const [name, prop] of Object.entries(properties)) {
-    if (prop.id === input || name.toLowerCase() === lower) {
-      if (!prop.type) break;
-      return { name, type: prop.type };
-    }
-  }
-  throw new ActionError(`Unknown Notion property ${input}`, 'fatal');
-}

@@ -91,8 +91,9 @@ user id) returns `404` from the unit test path and leaves the rows untouched.
 - The web client implements export and erasure; the Kotlin client does not expose
   these settings, so an evaluator must use the web UI or the API for this feature.
 - Backup copies taken before an erasure still contain the old rows until the
-  documented 30-day backup expiry; restoring such a snapshot requires replaying
-  the erasure. The backup schedule is operational, not part of this codebase.
+  30-day backup expiry enforced by the Compose sidecar and the Kubernetes
+  CronJob ([SYS-BACKUP](SYS-BACKUP.md)); restoring such a snapshot requires
+  replaying the erasure.
 - `files` stores metadata only; no object-storage bucket is wired here. If one is
   attached, its lifecycle must expire objects separately.
 - Login attempts have no time-based TTL in the schema today; they are removed at

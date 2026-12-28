@@ -45,6 +45,10 @@ export function fetchConnections(
   return serverRequest('/connections', token, backend)
 }
 
+export function listConnections(): Promise<ConnectionResource[]> {
+  return request<ConnectionResource[]>('/connections')
+}
+
 export function connectApp(
   appId: string,
   credentials: Record<string, string>,

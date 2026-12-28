@@ -7,6 +7,7 @@ import {
   statusBody,
   type PostStatusInput,
 } from '../mastodon.client';
+import { mastodonPlan } from '../mastodon.plan';
 
 function input(ctx: { inputs: Record<string, unknown> }): PostStatusInput {
   const values = ctx.inputs ?? {};
@@ -57,28 +58,17 @@ export const postStatusAction: ActionDefinition = {
   sample: statusSample,
 
   plan(ctx) {
-    const credential = contextCredential(ctx);
-    const key = idempotencyKey(ctx);
-    return {
-      calls: [
-        {
-          id: 'status',
-          method: 'POST',
-          url: `${credential.instanceUrl}/api/v1/statuses`,
-          headers: {
-            Accept: 'application/json',
-            Authorization: `Bearer ${credential.accessToken}`,
-            'Idempotency-Key': key,
-          },
-          body: statusBody(input(ctx)),
-          outputs: {
-            id: '$.id',
-            url: '$.url',
-            createdAt: '$.created_at',
-          },
-        },
-      ],
-    };
+    return mastodonPlan(ctx, {
+      id: 'status',
+      method: 'POST',
+      path: '/api/v1/statuses',
+      body: statusBody(input(ctx)),
+      outputs: {
+        id: '$.id',
+        url: '$.url',
+        createdAt: '$.created_at',
+      },
+    });
   },
 
   async run(ctx) {

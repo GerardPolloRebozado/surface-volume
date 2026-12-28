@@ -1,5 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsObject, IsOptional, IsUUID } from 'class-validator';
+import {
+  IsEnum,
+  IsIn,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
+import { TemplateVisibility } from '../generated/prisma/client.js';
 
 export const TEMPLATE_FORMAT = 'surface-volume/template';
 export const TEMPLATE_FORMAT_VERSION = 1;
@@ -23,6 +32,31 @@ export class UseTemplateDto {
   @IsOptional()
   @IsObject()
   connections?: Record<string, string>;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  token?: string;
+}
+
+export class ListTemplatesDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(80) q?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(80) app?: string;
+  @ApiPropertyOptional({ enum: ['mine', 'public'] })
+  @IsOptional()
+  @IsIn(['mine', 'public'])
+  scope?: 'mine' | 'public';
+  @ApiPropertyOptional({ enum: ['recent', 'popular'] })
+  @IsOptional()
+  @IsIn(['recent', 'popular'])
+  sort?: 'recent' | 'popular';
+}
+
+export class SetTemplateVisibilityDto {
+  @ApiProperty({ enum: TemplateVisibility, enumName: 'TemplateVisibility' })
+  @IsEnum(TemplateVisibility)
+  visibility: TemplateVisibility;
 }
 
 export class TemplateFileDto {
@@ -45,4 +79,12 @@ export class TemplateEntryDto {
   @ApiProperty({ type: [String] }) requiredApps: string[];
   @ApiProperty() visibility: string;
   @ApiProperty() useCount: number;
+  @ApiPropertyOptional({ nullable: true }) authorName: string | null;
+  @ApiProperty() createdAt: Date;
+  @ApiPropertyOptional() shareToken?: string;
+}
+
+export class TemplateDetailDto extends TemplateEntryDto {
+  @ApiProperty({ type: 'object', additionalProperties: true })
+  definition: Record<string, unknown>;
 }

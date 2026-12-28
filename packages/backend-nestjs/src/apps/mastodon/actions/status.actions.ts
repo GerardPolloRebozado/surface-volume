@@ -1,61 +1,7 @@
 import type { ActionDefinition } from '../../../workflow';
 import { ActionError } from '../../../workflow';
-import { contextCredential, idempotencyKey, request } from '../mastodon.client';
 import { statusOutputFields, statusSample } from '../mastodon.outputs';
-
-export function stringValue(value: unknown): string {
-  return value === undefined || value === null ? '' : String(value);
-}
-
-type Ctx = {
-  inputs: Record<string, unknown>;
-  credential?: { credentials: Record<string, unknown> };
-  runId?: string;
-  nodeId?: string;
-};
-
-function planFor(
-  ctx: Ctx,
-  call: {
-    id: string;
-    method: 'POST' | 'DELETE';
-    path: string;
-    body?: Record<string, unknown>;
-    outputs: Record<string, string>;
-  },
-) {
-  const credential = contextCredential(ctx as never);
-  return {
-    calls: [
-      {
-        id: call.id,
-        method: call.method,
-        url: `${credential.instanceUrl}${call.path}`,
-        headers: {
-          Accept: 'application/json',
-          Authorization: `Bearer ${credential.accessToken}`,
-          'Idempotency-Key': idempotencyKey(ctx),
-        },
-        body: call.body,
-        outputs: call.outputs,
-      },
-    ],
-  };
-}
-
-async function runCall(
-  ctx: Ctx,
-  path: string,
-  method: 'POST' | 'DELETE',
-  body?: Record<string, unknown>,
-): Promise<Record<string, unknown>> {
-  const credential = contextCredential(ctx as never);
-  return request<Record<string, unknown>>(credential, path, {
-    method,
-    body: body ? JSON.stringify(body) : undefined,
-    headers: { 'Idempotency-Key': idempotencyKey(ctx) },
-  });
-}
+import { mastodonPlan, mastodonRun, stringValue } from '../mastodon.plan';
 
 const idField = {
   key: 'id',
@@ -65,13 +11,17 @@ const idField = {
   helpText: 'Use a reference from an earlier step, e.g. {{ trigger.statusId }}',
 };
 
-function statusAction(
+const statusOutputs = { id: '$.id', url: '$.url', createdAt: '$.created_at' };
+
+export function statusAction(
   key: string,
   name: string,
   description: string,
   suffix: string,
   method: 'POST' | 'DELETE' = 'POST',
 ): ActionDefinition {
+  const pathFor = (ctx: { inputs: Record<string, unknown> }) =>
+    `/api/v1/statuses/${encodeURIComponent(stringValue(ctx.inputs.id))}${suffix}`;
   return {
     key,
     name,
@@ -80,19 +30,15 @@ function statusAction(
     outputFields: statusOutputFields,
     sample: statusSample,
     plan(ctx) {
-      return planFor(ctx, {
+      return mastodonPlan(ctx, {
         id: key,
         method,
-        path: `/api/v1/statuses/${encodeURIComponent(stringValue(ctx.inputs.id))}${suffix}`,
-        outputs: { id: '$.id', url: '$.url', createdAt: '$.created_at' },
+        path: pathFor(ctx),
+        outputs: statusOutputs,
       });
     },
     run(ctx) {
-      return runCall(
-        ctx,
-        `/api/v1/statuses/${encodeURIComponent(stringValue(ctx.inputs.id))}${suffix}`,
-        method,
-      );
+      return mastodonRun(ctx, pathFor(ctx), method);
     },
   };
 }
@@ -166,59 +112,35 @@ export const postPoll: ActionDefinition = {
   sample: statusSample,
 
   plan(ctx) {
-    const options = stringValue(ctx.inputs.options)
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean)
-      .slice(0, 4);
-    if (options.length < 2)
-      throw new ActionError('A poll needs at least two options', 'fatal');
-
-    const poll: Record<string, unknown> = {
-      options,
-      expires_in: Number(ctx.inputs.expiresIn) || 86400,
-    };
-    if (ctx.inputs.multiple === true || ctx.inputs.multiple === 'true')
-      poll.multiple = true;
-
-    const credential = contextCredential(ctx as never);
-    return {
-      calls: [
-        {
-          id: 'poll',
-          method: 'POST',
-          url: `${credential.instanceUrl}/api/v1/statuses`,
-          headers: {
-            Accept: 'application/json',
-            Authorization: `Bearer ${credential.accessToken}`,
-            'Idempotency-Key': idempotencyKey(ctx),
-          },
-          body: { status: stringValue(ctx.inputs.status), poll },
-          outputs: { id: '$.id', url: '$.url', createdAt: '$.created_at' },
-        },
-      ],
-    };
+    return mastodonPlan(ctx, {
+      id: 'poll',
+      method: 'POST',
+      path: '/api/v1/statuses',
+      body: pollBody(ctx.inputs),
+      outputs: statusOutputs,
+    });
   },
 
   run(ctx) {
-    const options = stringValue(ctx.inputs.options)
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean)
-      .slice(0, 4);
-    if (options.length < 2)
-      throw new ActionError('A poll needs at least two options', 'fatal');
-    const poll: Record<string, unknown> = {
-      options,
-      expires_in: Number(ctx.inputs.expiresIn) || 86400,
-    };
-    if (ctx.inputs.multiple === true || ctx.inputs.multiple === 'true')
-      poll.multiple = true;
-    const credential = contextCredential(ctx as never);
-    return request<Record<string, unknown>>(credential, '/api/v1/statuses', {
-      method: 'POST',
-      body: JSON.stringify({ status: stringValue(ctx.inputs.status), poll }),
-      headers: { 'Idempotency-Key': idempotencyKey(ctx) },
-    });
+    return mastodonRun(ctx, '/api/v1/statuses', 'POST', pollBody(ctx.inputs));
   },
 };
+
+function pollBody(inputs: Record<string, unknown>): Record<string, unknown> {
+  const options = stringValue(inputs.options)
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .slice(0, 4);
+  if (options.length < 2) {
+    throw new ActionError('A poll needs at least two options', 'fatal');
+  }
+  const poll: Record<string, unknown> = {
+    options,
+    expires_in: Number(inputs.expiresIn) || 86400,
+  };
+  if (inputs.multiple === true || inputs.multiple === 'true') {
+    poll.multiple = true;
+  }
+  return { status: stringValue(inputs.status), poll };
+}

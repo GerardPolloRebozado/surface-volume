@@ -1,4 +1,7 @@
 import type { TriggerEvent } from '../../workflow';
+import { newestBy, newerBy } from '../shared/poll-cursor';
+
+export { newestBy, newerBy };
 
 export const MESSAGE_CURSOR = 'messages:seen';
 
@@ -8,25 +11,6 @@ export interface DiscordMessage {
   content?: string;
   created_at?: string;
   author?: { id?: string; username?: string; bot?: boolean };
-}
-
-export function newestBy<T>(
-  items: T[],
-  idOf: (item: T) => string | undefined,
-): string | undefined {
-  const ids = items.map(idOf).filter((id): id is string => Boolean(id));
-  return ids.sort((a, b) => (newer(a, b) ? 1 : a === b ? 0 : -1)).at(-1);
-}
-
-export function newerBy<T>(
-  items: T[],
-  idOf: (item: T) => string | undefined,
-  cursor: string,
-): T[] {
-  return items.filter((item) => {
-    const id = idOf(item);
-    return Boolean(id) && newer(id!, cursor);
-  });
 }
 
 export function asMessages(outputs: Record<string, unknown>): DiscordMessage[] {
@@ -40,28 +24,17 @@ export function asMessages(outputs: Record<string, unknown>): DiscordMessage[] {
   );
 }
 
-function newer(left: string, right: string): boolean {
-  try {
-    return BigInt(left) > BigInt(right);
-  } catch {
-    return left > right;
-  }
-}
-
 export function newestMessageId(
   messages: DiscordMessage[],
 ): string | undefined {
-  const ids = messages
-    .map((message) => message.id)
-    .sort((a, b) => (newer(a, b) ? 1 : a === b ? 0 : -1));
-  return ids.at(-1);
+  return newestBy(messages, (message) => message.id);
 }
 
 export function newerMessages(
   messages: DiscordMessage[],
   cursor: string,
 ): DiscordMessage[] {
-  return messages.filter((message) => newer(message.id, cursor));
+  return newerBy(messages, (message) => message.id, cursor);
 }
 
 export function humanMessages(messages: DiscordMessage[]): DiscordMessage[] {

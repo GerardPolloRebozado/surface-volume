@@ -5,6 +5,7 @@ import {
   type RunContext,
   type VerifiedCredential,
 } from '../../workflow';
+import { requireAccessToken, retryAfterMs } from '../shared/http';
 
 const VALIDATE_URL = 'https://id.twitch.tv/oauth2/validate';
 const TOKEN_URL = 'https://id.twitch.tv/oauth2/token';
@@ -39,7 +40,7 @@ export function twitchClientId(): string {
 }
 
 export function getAccessToken(ctx: RunContext): string {
-  return readToken(ctx.credential?.credentials?.accessToken);
+  return requireAccessToken(ctx.credential?.credentials, 'Twitch');
 }
 
 export function twitchHeaders(ctx: RunContext): Record<string, string> {
@@ -52,7 +53,7 @@ export function twitchHeaders(ctx: RunContext): Record<string, string> {
 export async function verifyTwitch(
   credentials: Record<string, unknown>,
 ): Promise<VerifiedCredential> {
-  const token = readToken(credentials.accessToken);
+  const token = requireAccessToken(credentials, 'Twitch');
   const clientId = twitchClientId();
   const response = await send('validate', VALIDATE_URL, {
     headers: { Authorization: `OAuth ${token}` },
@@ -146,13 +147,6 @@ export async function refreshTwitch(
   };
 }
 
-function readToken(value: unknown): string {
-  if (typeof value !== 'string' || value.length === 0) {
-    throw new ActionError('Missing Twitch access token', 'auth_expired');
-  }
-  return value;
-}
-
 function expiresAtFrom(expiresIn: unknown): number {
   const seconds = Number(expiresIn);
   return Number.isFinite(seconds) && seconds > 0
@@ -191,15 +185,4 @@ async function failUnlessOk(
     `Twitch ${operation} status ${response.status}`,
     response.status >= 500 ? 'retryable' : 'fatal',
   );
-}
-
-function retryAfterMs(response: Response): number | undefined {
-  const retryAfter = Number(response.headers.get('retry-after'));
-  if (Number.isFinite(retryAfter) && retryAfter > 0) return retryAfter * 1000;
-  const reset = Number(response.headers.get('ratelimit-reset'));
-  if (Number.isFinite(reset) && reset > 0) {
-    const wait = reset * 1000 - Date.now();
-    return wait > 0 ? wait : undefined;
-  }
-  return undefined;
 }

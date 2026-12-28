@@ -33,6 +33,22 @@ describe('google client', () => {
     expect(result).toEqual({ items: ['first', 'more'], complete: false });
   });
 
+  it('maps 429 to rate_limited using Retry-After', async () => {
+    global.fetch = jest.fn(async () =>
+      json({ error: 'slow' }, 429, { 'retry-after': '7' }),
+    ) as typeof fetch;
+
+    const err = await googleGet(
+      'Google Calendar',
+      'https://x.test/',
+      'tok',
+    ).catch((error: unknown) => error);
+
+    expect(err).toBeInstanceOf(GoogleApiError);
+    expect((err as GoogleApiError).kind).toBe('rate_limited');
+    expect((err as GoogleApiError).retryAfterMs).toBe(7000);
+  });
+
   it('keeps the HTTP status on failures', async () => {
     global.fetch = jest.fn(async () =>
       json({ error: 'gone' }, 410),
