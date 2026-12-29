@@ -3,6 +3,8 @@ import {
   Controller,
   Get,
   HttpCode,
+  HttpException,
+  HttpStatus,
   Post,
   Req,
   Res,
@@ -21,8 +23,14 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiTags,
+  ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import {
+  AuthRateLimitError,
+  AuthRateLimitService,
+  type AuthAttemptKind,
+} from './auth-rate-limit.service.js';
 import { isSuspended, suspensionMessage } from '../users/user-access.js';
 import {
   RefreshTokenDto,
@@ -44,6 +52,7 @@ export class AuthController {
     private readonly tokenService: TokenService,
     private readonly usersService: UsersService,
     private readonly emailVerificationService: EmailVerificationService,
+    private readonly rateLimit: AuthRateLimitService,
   ) {}
 
   @Public()
@@ -56,13 +65,25 @@ export class AuthController {
   @ApiConflictResponse({
     description: 'Email or username already registered',
   })
-  async signUp(@Body() body: SignUpDto): Promise<void> {
-    const user = await this.credentialsService.register(
-      body.username,
-      body.email,
-      body.password,
-    );
-    await this.emailVerificationService.send(user);
+  @ApiTooManyRequestsResponse({ description: 'Too many registration attempts' })
+  async signUp(
+    @Body() body: SignUpDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    const ip = await this.enforceLimit('sign_up', body.email, req, res);
+    try {
+      const user = await this.credentialsService.register(
+        body.username,
+        body.email,
+        body.password,
+      );
+      await this.emailVerificationService.send(user);
+      await this.rateLimit.record('sign_up', body.email, true, ip);
+    } catch (error) {
+      await this.rateLimit.record('sign_up', body.email, false, ip, 'failed');
+      throw error;
+    }
   }
 
   @Public()
@@ -77,22 +98,26 @@ export class AuthController {
   @ApiUnauthorizedResponse({
     description: 'Invalid email or password',
   })
+  @ApiTooManyRequestsResponse({ description: 'Too many sign-in attempts' })
   async signIn(
     @Body() body: SignInDto,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<SignInResponseDto> {
+    const ip = await this.enforceLimit('sign_in', body.email, req, res);
     const user = await this.credentialsService.verify(
       body.email,
       body.password,
     );
-    if (!user) {
-      throw new UnauthorizedException('Invalid email or password');
-    }
-    if (isSuspended(user)) {
-      throw new UnauthorizedException(suspensionMessage(user));
+    if (!user || isSuspended(user)) {
+      await this.rateLimit.record('sign_in', body.email, false, ip, 'rejected');
+      throw new UnauthorizedException(
+        user ? suspensionMessage(user) : 'Invalid email or password',
+      );
     }
     const tokens = await this.tokenService.generateTokens(user);
     this.setAuthCookies(res, tokens.accessToken, tokens.refreshToken);
+    await this.rateLimit.record('sign_in', body.email, true, ip);
     return tokens;
   }
 
@@ -158,6 +183,31 @@ export class AuthController {
     this.clearAuthCookies(res);
     await this.usersService.incrementTokenVersion(user.id);
     return { success: true };
+  }
+
+  private async enforceLimit(
+    kind: AuthAttemptKind,
+    identifier: string,
+    req: Request,
+    res: Response,
+  ): Promise<string | undefined> {
+    const ip = req.ip;
+    try {
+      await this.rateLimit.check(kind, identifier, ip);
+    } catch (error) {
+      if (error instanceof AuthRateLimitError) {
+        res.setHeader('Retry-After', String(error.retryAfterSec));
+        throw new HttpException(
+          {
+            statusCode: HttpStatus.TOO_MANY_REQUESTS,
+            message: `Retry in ${error.retryAfterSec} seconds`,
+          },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+      throw error;
+    }
+    return ip;
   }
 
   private setAuthCookies(
