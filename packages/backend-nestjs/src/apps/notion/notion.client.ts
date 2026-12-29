@@ -1,5 +1,6 @@
 import { ActionError, type VerifiedCredential } from '../../workflow';
 import type { RunContext } from '../../workflow';
+import { requireAccessToken, retryAfterMs } from '../shared/http';
 
 export const NOTION_API = 'https://api.notion.com/v1';
 /** Since 2025-09-03 databases contain data sources; queries go through those. */
@@ -61,10 +62,7 @@ interface NotionMe {
 export async function verifyNotion(
   credentials: Record<string, unknown>,
 ): Promise<VerifiedCredential> {
-  const token = credentials.accessToken;
-  if (typeof token !== 'string' || token.length === 0) {
-    throw new ActionError('Missing Notion access token', 'auth_expired');
-  }
+  const token = requireAccessToken(credentials, 'Notion');
   const me = await notionFetch<NotionMe>(token, 'GET', '/users/me');
   if (typeof me.id !== 'string' || me.id.length === 0) {
     throw new ActionError('Notion missed the account id', 'fatal');
@@ -82,11 +80,7 @@ export async function verifyNotion(
 
 /** Reads the OAuth access token from the run context, or fails as auth_expired. */
 export function getAccessToken(ctx: RunContext): string {
-  const token = ctx.credential?.credentials?.accessToken;
-  if (typeof token !== 'string' || token.length === 0) {
-    throw new ActionError('Missing Notion access token', 'auth_expired');
-  }
-  return token;
+  return requireAccessToken(ctx.credential?.credentials, 'Notion');
 }
 
 export async function notionFetch<T>(
@@ -122,14 +116,7 @@ export async function notionFetch<T>(
     throw new ActionError(message, 'auth_expired');
   }
   if (res.status === 429) {
-    const retryAfter = Number(res.headers.get('retry-after'));
-    throw new ActionError(
-      message,
-      'rate_limited',
-      Number.isFinite(retryAfter) && retryAfter > 0
-        ? retryAfter * 1000
-        : undefined,
-    );
+    throw new ActionError(message, 'rate_limited', retryAfterMs(res));
   }
   if (res.status >= 500) throw new ActionError(message, 'retryable');
   throw new ActionError(message, 'fatal');

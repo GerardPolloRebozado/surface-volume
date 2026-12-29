@@ -176,14 +176,20 @@ export class GdprService {
         where: { actorId: userId },
         data: { actorId: null },
       });
+      const email = user.email.toLowerCase();
       await tx.loginAttempt.deleteMany({
         where: {
-          OR: [{ userId }, { identifier: user.email.toLowerCase() }],
+          OR: [
+            { userId },
+            { identifier: email },
+            { identifier: `sign_in:${email}` },
+            { identifier: `sign_up:${email}` },
+          ],
         },
       });
       await tx.template.updateMany({
         where: { authorId: userId },
-        data: { authorId: null },
+        data: { authorId: null, shareToken: null, visibility: 'private' },
       });
       await tx.workflowVersion.updateMany({
         where: { createdById: userId },

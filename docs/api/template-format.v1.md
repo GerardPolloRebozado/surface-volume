@@ -55,6 +55,26 @@ The API rejects the file, creates no template and no workflow when:
   `webhook`) appears anywhere in the definition;
 - the checksum does not match the canonical document.
 
+## Visibility and sharing
+
+The file format does not carry visibility. Visibility is a property of the
+stored `Template` row, not of the portable artifact:
+
+| Visibility | Who can list it | Who can read the graph |
+|---|---|---|
+| `private` | Owner only | Owner only |
+| `unlisted` | Nobody in the catalog | Owner, or any authenticated user with the share token |
+| `public` | Every authenticated user | Every authenticated user |
+| `system` | Every authenticated user | Every authenticated user; reserved for product templates |
+
+The owner changes visibility with `PATCH /templates/{id}/visibility`. Moving to
+`unlisted` generates a share token; moving to `private` or `public` clears it.
+`GET /templates/shared/{token}` and `POST /templates/shared/{token}/import`
+require a session, and a wrong token returns `404`. Importing a shared template
+creates a new private row owned by the importer; the format and checksum are
+unchanged, and credentials are still bound from the importer's own connections
+only when the workflow is instantiated.
+
 ## Version policy
 
 `version: 1` is the only accepted format. When a future graph shape is needed it

@@ -118,9 +118,13 @@ not end-to-end tests:
 | `scripts/check-logs-for-secrets.sh` | boot all three stacks with a dummy secret and grep the logs |
 | `scripts/generate-api-client.sh` | regenerate the Kotlin and TypeScript clients from OpenAPI |
 | `scripts/verify-ssrf.sh` | controlled loopback target + plan-validation rejection, with evidence under `/tmp/opencode/sec-ssrf` |
+| `scripts/verify-auth.sh` | rate-limit replay with 429/Retry-After and audit evidence under `/tmp/opencode/sec-auth` |
+| `scripts/verify-eng-ext.sh` | catalogue/discovery parity check with evidence under `/tmp/opencode/sec-eng-ext` |
 | `scripts/check-env-example.sh` | fails when a source env var is absent from the root `.env.example` |
 | `scripts/verify-gdpr.sh` | live export/erasure/retention flow with SQL checks, evidence under `/tmp/opencode/sec-gdpr` |
 | `scripts/verify-templates.sh` | live export/tamper/import/use flow, evidence under `/tmp/opencode/sec-templates` |
+| `scripts/verify-backup.sh` | dump, destroy and restore a throwaway Postgres, evidence under `/tmp/opencode/sys-backup` |
+| `scripts/verify-marketplace.sh` | live publish/search/share/import/use flow with two users, evidence under `/tmp/opencode/sec-marketplace` |
 
 A PR that changes the runner or the queue should name the manual verification it
 ran, or state why it could not run. The backend

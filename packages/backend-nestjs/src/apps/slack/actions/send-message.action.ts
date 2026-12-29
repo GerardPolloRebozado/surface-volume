@@ -1,5 +1,6 @@
-import { ActionError, type ActionDefinition } from '../../../workflow';
+import type { ActionDefinition } from '../../../workflow';
 import type { ActionPlan } from '../../../workflow/action-plan';
+import { requiredText } from '../../shared/inputs';
 import { getAccessToken } from '../slack.client';
 import { channelChoices } from '../slack.choices';
 import { slackWriteHeaders } from './slack-plan';
@@ -62,10 +63,3 @@ export const sendMessageAction: ActionDefinition = {
     throw new Error('The Slack action is executed by the worker');
   },
 };
-
-function requiredText(value: unknown, field: string): string {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new ActionError(`Missing ${field}`, 'fatal');
-  }
-  return value.trim();
-}

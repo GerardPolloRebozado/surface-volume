@@ -42,6 +42,7 @@ import org.surfacevolume.core.AppCatalogueEntry
 import org.surfacevolume.core.ConnectionResource
 import org.surfacevolume.core.WorkflowRun
 import org.surfacevolume.surface.ApiWorkflowListItem
+import org.surfacevolume.surface.ApiTemplate
 import org.surfacevolume.surface.AuthSession
 import org.surfacevolume.surface.ConnectionCallback
 import org.surfacevolume.surface.LocalApiConfig
@@ -101,6 +102,7 @@ fun DashboardScreen(
     val connections = remember { mutableStateListOf<ConnectionResource>() }
     val workflowItems = remember { mutableStateListOf<ApiWorkflowListItem>() }
     val runItems = remember { mutableStateListOf<WorkflowRun>() }
+    val templates = remember { mutableStateListOf<ApiTemplate>() }
     val deadLetters = remember { mutableStateListOf<DeadLetterEntry>() }
     var replayingId by remember { mutableStateOf<String?>(null) }
     var replayNotice by remember { mutableStateOf<String?>(null) }
@@ -117,6 +119,8 @@ fun DashboardScreen(
                 workflowItems.addAll(MobileApi.workflows(api))
                 runItems.clear()
                 runItems.addAll(MobileApi.runs(api))
+                templates.clear()
+                templates.addAll(MobileApi.templates(api))
                 deadLetters.clear()
                 deadLetters.addAll(MobileApi.deadLetters(api))
                 loadError = notice
@@ -311,7 +315,22 @@ fun DashboardScreen(
                         }
                     },
                 )
-                DashboardTab.Templates -> TemplatesPage(onUse = {})
+                DashboardTab.Templates -> TemplatesPage(
+                    templates = templates,
+                    onUse = { template ->
+                        scope.launch {
+                            try {
+                                MobileApi.useTemplate(api, template.id)
+                                refresh(translate(language, S.TemplateCreated))
+                            } catch (error: Exception) {
+                                loadError = error.messageIn(
+                                    language,
+                                    S.CommonLoadFailed,
+                                )
+                            }
+                        }
+                    },
+                )
                 DashboardTab.Settings -> SettingsPage(
                     name = name,
                     email = email,

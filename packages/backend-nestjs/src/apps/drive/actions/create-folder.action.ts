@@ -1,5 +1,6 @@
-import { ActionError, type ActionDefinition } from '../../../workflow';
+import type { ActionDefinition } from '../../../workflow';
 import type { ActionPlan } from '../../../workflow/action-plan';
+import { requiredText } from '../../shared/inputs';
 import { driveJsonHeaders, FOLDER_MIME, getAccessToken } from '../drive.client';
 import { folderChoices } from '../drive.choices';
 
@@ -68,11 +69,4 @@ function parentFolder(value: unknown): string | undefined {
   const parent = value.trim();
   if (parent.length === 0 || parent === 'root') return undefined;
   return parent;
-}
-
-function requiredText(value: unknown, field: string): string {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new ActionError(`Missing ${field}`, 'fatal');
-  }
-  return value.trim();
 }

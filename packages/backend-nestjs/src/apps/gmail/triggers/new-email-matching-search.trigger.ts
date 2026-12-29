@@ -5,7 +5,13 @@ import type {
   RunContext,
   TriggerEvent,
 } from '../../../workflow';
-import { getAccessToken, getMessage, listMessageIds } from '../gmail.client';
+import { bearerAcceptHeaders } from '../../shared/http';
+import {
+  getAccessToken,
+  getMessage,
+  listMessageIds,
+  recentMessages,
+} from '../gmail.client';
 import { emailOutputFields, emailSample } from '../gmail.outputs';
 import { toEmailEvent } from '../gmail.parse';
 
@@ -55,10 +61,7 @@ export const newEmailMatchingSearch: PollingTrigger = {
     if (since !== undefined) parts.push(`after:${since}`);
     const q = parts.join(' ');
     const params = new URLSearchParams({ q, maxResults: String(MAX_RESULTS) });
-    const headers = {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/json',
-    };
+    const headers = bearerAcceptHeaders(token);
 
     return {
       calls: [
@@ -108,15 +111,7 @@ export const newEmailMatchingSearch: PollingTrigger = {
       .map(toEmailEvent)
       .sort((a, b) => a.occurredAt!.localeCompare(b.occurredAt!));
 
-    const nextSeen: SeenMap = {};
-    for (const [id, ts] of Object.entries(seen)) {
-      if (ts >= since) nextSeen[id] = ts;
-    }
-    for (const message of messages) {
-      nextSeen[message.id] = timestamp(message, now);
-    }
-    await ctx.store.set(SEEN_KEY, nextSeen);
-    await ctx.store.set(LAST_CHECK_KEY, now);
+    await persistSearchCursor(ctx, seen, messages, now, since);
     return events;
   },
 
@@ -146,32 +141,30 @@ export const newEmailMatchingSearch: PollingTrigger = {
       .map(toEmailEvent)
       .sort((a, b) => a.occurredAt!.localeCompare(b.occurredAt!));
 
-    const nextSeen: SeenMap = {};
-    for (const [id, ts] of Object.entries(seen)) {
-      if (ts >= since) nextSeen[id] = ts;
-    }
-    for (const message of messages) {
-      nextSeen[message.id] = timestamp(message, now);
-    }
-    await ctx.store.set(SEEN_KEY, nextSeen);
-    await ctx.store.set(LAST_CHECK_KEY, now);
+    await persistSearchCursor(ctx, seen, messages, now, since);
     return events;
   },
 
   async test(ctx: RunContext): Promise<TriggerEvent[]> {
-    const token = getAccessToken(ctx);
-    const params = new URLSearchParams({ q: readQuery(ctx), maxResults: '3' });
-    const response = await fetch(`${BASE}/messages?${params}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    const body = (await response.json()) as { messages?: { id: string }[] };
-    const events: TriggerEvent[] = [];
-    for (const item of body.messages ?? []) {
-      const message = await fetch(`${BASE}/messages/${item.id}?format=full`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      events.push(toEmailEvent((await message.json()) as GmailMessage));
-    }
-    return events;
+    const messages = await recentMessages(getAccessToken(ctx), readQuery(ctx));
+    return messages.map(toEmailEvent);
   },
 };
+
+async function persistSearchCursor(
+  ctx: RunContext,
+  seen: SeenMap,
+  messages: GmailMessage[],
+  now: number,
+  since: number,
+): Promise<void> {
+  const nextSeen: SeenMap = {};
+  for (const [id, ts] of Object.entries(seen)) {
+    if (ts >= since) nextSeen[id] = ts;
+  }
+  for (const message of messages) {
+    nextSeen[message.id] = timestamp(message, now);
+  }
+  await ctx.store.set(SEEN_KEY, nextSeen);
+  await ctx.store.set(LAST_CHECK_KEY, now);
+}

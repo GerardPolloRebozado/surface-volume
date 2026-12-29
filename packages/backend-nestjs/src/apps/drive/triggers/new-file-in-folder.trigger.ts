@@ -3,6 +3,7 @@ import type {
   RunContext,
   TriggerEvent,
 } from '../../../workflow';
+import { nextKnownIds, unseenIds } from '../../shared/poll-cursor';
 import {
   escapeQueryValue,
   FOLDER_MIME,
@@ -104,17 +105,13 @@ export const newFileInFolder: PollingTrigger = {
       return [];
     }
 
-    const known = new Set(stored);
+    const fresh = new Set(unseenIds(stored, ids));
     const events = files
-      .filter((f) => !known.has(f.id))
+      .filter((f) => fresh.has(f.id))
       .map(toFileEvent)
       .sort((a, b) => (a.occurredAt ?? '').localeCompare(b.occurredAt ?? ''));
 
-    // A complete listing replaces the set, so moving a file out and back in
-    // fires again. A truncated one can't tell "removed" from "past the page
-    // cap", so it keeps old IDs to avoid re-firing them later.
-    const next = complete ? ids : [...new Set([...stored, ...ids])];
-    await ctx.store.set(FILES_KEY, next);
+    await ctx.store.set(FILES_KEY, nextKnownIds(stored, ids, complete));
     return events;
   },
 

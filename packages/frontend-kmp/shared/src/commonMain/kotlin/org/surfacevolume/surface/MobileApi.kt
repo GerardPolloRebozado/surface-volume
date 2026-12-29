@@ -85,6 +85,19 @@ data class ApiRunDetail(
 )
 
 @Serializable
+data class ApiTemplate(
+    val id: String,
+    val slug: String,
+    val title: String,
+    val description: String,
+    val requiredApps: List<String> = emptyList(),
+    val visibility: String = "private",
+    val useCount: Int = 0,
+    val authorName: String? = null,
+    val shareToken: String? = null,
+)
+
+@Serializable
 data class PreviewActionPayload(val inputs: Map<String, String>)
 
 @Serializable
@@ -250,6 +263,12 @@ object MobileApi {
 
     suspend fun runs(config: ApiConfig): List<WorkflowRun> =
         call(config, "/runs")
+
+    suspend fun templates(config: ApiConfig): List<ApiTemplate> =
+        call(config, "/templates")
+
+    suspend fun useTemplate(config: ApiConfig, id: String): ApiWorkflowInfo =
+        call(config, "/templates/$id/use", HttpMethod.Post, "{}")
 
     suspend fun deadLetters(config: ApiConfig): List<DeadLetterEntry> =
         call(config, "/dead-letters")

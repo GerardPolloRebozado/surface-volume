@@ -3,17 +3,19 @@ package org.surfacevolume.surface.i18n
 enum class Language(val code: String, val nativeName: String) {
     EN("en", "English"),
     FR("fr", "Français"),
+    CA("ca", "Català"),
+    ES("es", "Español"),
     ;
 
     fun isSingular(count: Long): Boolean = when (this) {
-        EN -> count == 1L
         FR -> count == 0L || count == 1L
+        else -> count == 1L
     }
 
     val decimalSeparator: Char
         get() = when (this) {
             EN -> '.'
-            FR -> ','
+            else -> ','
         }
 
     companion object {
