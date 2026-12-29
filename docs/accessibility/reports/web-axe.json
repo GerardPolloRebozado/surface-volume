@@ -1,0 +1,330 @@
+{
+  "generatedAt": "2026-12-26T23:54:53.560Z",
+  "standard": "WCAG 2.2 AA",
+  "tools": [
+    "axe-core via @axe-core/playwright",
+    "Lighthouse accessibility",
+    "Playwright keyboard/reflow/landmark checks"
+  ],
+  "screens": [
+    {
+      "id": "landing",
+      "path": "/",
+      "axe": {
+        "violations": [],
+        "passes": 17,
+        "incomplete": 1,
+        "incompleteIds": [
+          "color-contrast"
+        ]
+      },
+      "checks": {
+        "htmlLang": "en",
+        "hasMain": true,
+        "h1": "Chaos in.Clarity out.",
+        "hasSkip": true,
+        "unlabeledFields": [],
+        "title": "area · the workflow is the page"
+      },
+      "keyboard": {
+        "tag": "A",
+        "text": "Skip to main content",
+        "href": "#main",
+        "className": "skip"
+      },
+      "reflow": {
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "overflowX": false,
+        "clipped": []
+      },
+      "zoom": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "overflowX": false
+      },
+      "lighthouse": {
+        "score": 1,
+        "failedAudits": []
+      }
+    },
+    {
+      "id": "register",
+      "path": "/register",
+      "axe": {
+        "violations": [],
+        "passes": 25,
+        "incomplete": 0,
+        "incompleteIds": []
+      },
+      "checks": {
+        "htmlLang": "en",
+        "hasMain": true,
+        "h1": "Create your account",
+        "hasSkip": true,
+        "unlabeledFields": [],
+        "title": "Create account · area"
+      },
+      "keyboard": {
+        "tag": "A",
+        "text": "Skip to main content",
+        "href": "#main",
+        "className": "skip"
+      },
+      "reflow": {
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "overflowX": false,
+        "clipped": []
+      },
+      "zoom": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "overflowX": false
+      },
+      "lighthouse": {
+        "score": 1,
+        "failedAudits": []
+      }
+    },
+    {
+      "id": "login",
+      "path": "/signin",
+      "axe": {
+        "violations": [],
+        "passes": 20,
+        "incomplete": 0,
+        "incompleteIds": []
+      },
+      "checks": {
+        "htmlLang": "en",
+        "hasMain": true,
+        "h1": "Welcome back",
+        "hasSkip": true,
+        "unlabeledFields": [],
+        "title": "Sign in · area"
+      },
+      "keyboard": {
+        "tag": "A",
+        "text": "Skip to main content",
+        "href": "#main",
+        "className": "skip"
+      },
+      "reflow": {
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "overflowX": false,
+        "clipped": []
+      },
+      "zoom": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "overflowX": false
+      },
+      "lighthouse": {
+        "score": 1,
+        "failedAudits": []
+      }
+    },
+    {
+      "id": "home",
+      "path": "/workflows",
+      "axe": {
+        "violations": [],
+        "passes": 20,
+        "incomplete": 0,
+        "incompleteIds": []
+      },
+      "checks": {
+        "htmlLang": "en",
+        "hasMain": true,
+        "h1": "Workflows",
+        "hasSkip": true,
+        "unlabeledFields": [],
+        "title": "Workflows · area"
+      },
+      "keyboard": {
+        "tag": "A",
+        "text": "Skip to main content",
+        "href": "#main",
+        "className": "skip"
+      },
+      "reflow": {
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "overflowX": false,
+        "clipped": []
+      },
+      "zoom": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "overflowX": false
+      },
+      "lighthouse": {
+        "score": 1,
+        "failedAudits": []
+      }
+    },
+    {
+      "id": "builder",
+      "path": "/builder/01a2b4c7-584d-73ac-9e54-e6977d845322",
+      "axe": {
+        "violations": [],
+        "passes": 28,
+        "incomplete": 1,
+        "incompleteIds": [
+          "color-contrast"
+        ]
+      },
+      "checks": {
+        "htmlLang": "en",
+        "hasMain": true,
+        "h1": "Builder",
+        "hasSkip": true,
+        "unlabeledFields": [],
+        "title": "Builder · area"
+      },
+      "keyboard": {
+        "tag": "A",
+        "text": "Skip to main content",
+        "href": "#main",
+        "className": "skip"
+      },
+      "reflow": {
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "overflowX": false,
+        "clipped": []
+      },
+      "zoom": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "overflowX": false
+      },
+      "lighthouse": {
+        "score": 1,
+        "failedAudits": []
+      }
+    },
+    {
+      "id": "builder-narrow",
+      "path": "/builder/01a2b4c7-584d-73ac-9e54-e6977d845322",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "axe": {
+        "violations": [],
+        "passes": 29,
+        "incomplete": 1,
+        "incompleteIds": [
+          "color-contrast"
+        ]
+      },
+      "checks": {
+        "htmlLang": "en",
+        "hasMain": true,
+        "h1": "Builder",
+        "hasSkip": true,
+        "unlabeledFields": [],
+        "title": "Builder · area"
+      },
+      "keyboard": {
+        "tag": "A",
+        "text": "Skip to main content",
+        "href": "#main",
+        "className": "skip"
+      },
+      "reflow": {
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "overflowX": false,
+        "clipped": []
+      },
+      "zoom": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "overflowX": false
+      },
+      "lighthouse": null
+    },
+    {
+      "id": "runs",
+      "path": "/runs",
+      "axe": {
+        "violations": [],
+        "passes": 20,
+        "incomplete": 0,
+        "incompleteIds": []
+      },
+      "checks": {
+        "htmlLang": "en",
+        "hasMain": true,
+        "h1": "Runs",
+        "hasSkip": true,
+        "unlabeledFields": [],
+        "title": "Runs · area"
+      },
+      "keyboard": {
+        "tag": "A",
+        "text": "Skip to main content",
+        "href": "#main",
+        "className": "skip"
+      },
+      "reflow": {
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "overflowX": false,
+        "clipped": []
+      },
+      "zoom": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "overflowX": false
+      },
+      "lighthouse": {
+        "score": 1,
+        "failedAudits": []
+      }
+    },
+    {
+      "id": "run-result",
+      "path": "/runs/01a2b4c7-586f-75ce-94b5-5ad4ece1d84c",
+      "axe": {
+        "violations": [],
+        "passes": 19,
+        "incomplete": 0,
+        "incompleteIds": []
+      },
+      "checks": {
+        "htmlLang": "en",
+        "hasMain": true,
+        "h1": "Run detail",
+        "hasSkip": true,
+        "unlabeledFields": [],
+        "title": "Run detail · area"
+      },
+      "keyboard": {
+        "tag": "A",
+        "text": "Skip to main content",
+        "href": "#main",
+        "className": "skip"
+      },
+      "reflow": {
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "overflowX": false,
+        "clipped": []
+      },
+      "zoom": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "overflowX": false
+      },
+      "lighthouse": {
+        "score": 1,
+        "failedAudits": []
+      }
+    }
+  ]
+}

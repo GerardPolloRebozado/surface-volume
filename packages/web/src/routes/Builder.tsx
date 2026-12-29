@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -333,6 +333,21 @@ function outputsOf(app: AppCatalogueEntry | undefined, node: FlowNode | undefine
   return from ? [...instanceOutputs(node.data.inputs[from]), ...fixed] : fixed
 }
 
+function fieldChoices(choices: unknown): [string, string][] {
+  if (Array.isArray(choices)) {
+    return choices.flatMap((choice: unknown) => {
+      if (!choice || typeof choice !== 'object') return []
+      const value = 'value' in choice && typeof choice.value === 'string' ? choice.value : ''
+      const label = 'label' in choice && typeof choice.label === 'string' ? choice.label : value
+      return value ? [[value, label]] : []
+    })
+  }
+  if (choices && typeof choices === 'object') {
+    return Object.entries(choices).map(([value, label]) => [value, typeof label === 'string' ? label : value])
+  }
+  return []
+}
+
 function FieldEditor({
   field,
   value,
@@ -345,21 +360,23 @@ function FieldEditor({
   onFocus: () => void
 }) {
   const { t } = useI18n()
+  const fieldId = useId()
   return (
     <div className="rounded-xl border border-line p-3">
       <div className="flex items-center gap-1.5">
-        <span className="label flex-1">{field.label}</span>
+        <label className="label flex-1" htmlFor={fieldId}>{field.label}</label>
         {field.required ? <span className="pill !py-0 !px-1.5 !text-[9.5px] !text-warn">{t('builder.required')}</span> : null}
         <span className="pill !py-0 !px-1.5 !text-[9.5px] font-mono">{field.type}</span>
       </div>
-      {field.type === 'select' && field.choices ? (
-        <select className="select mt-1.5 w-full" value={value} onChange={(event) => onChange(event.target.value)} onFocus={onFocus}>
+      {field.type === 'select' && fieldChoices(field.choices).length > 0 ? (
+        <select id={fieldId} className="select mt-1.5 w-full" value={value} onChange={(event) => onChange(event.target.value)} onFocus={onFocus}>
           <option value="">{t('common.default')}</option>
-          {Object.entries(field.choices).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          {fieldChoices(field.choices).map(([choiceValue, choiceLabel]) => <option key={choiceValue} value={choiceValue}>{choiceLabel}</option>)}
         </select>
       ) : field.type === 'boolean' ? (
-        <label className="mt-1.5 flex items-center gap-2 text-[12px]">
+        <label className="mt-1.5 flex items-center gap-2 text-[12px]" htmlFor={fieldId}>
           <input
+            id={fieldId}
             type="checkbox"
             checked={value === '' ? field.default === true : value === 'true'}
             onChange={(event) => onChange(event.target.checked ? 'true' : 'false')}
@@ -369,9 +386,9 @@ function FieldEditor({
         </label>
       ) : field.type === 'text' || field.type === 'json' ? (
         <textarea
+          id={fieldId}
           className="input mt-1.5 w-full font-mono text-[12px]"
           rows={field.type === 'json' ? 4 : 3}
-          aria-label={field.label}
           value={value}
           placeholder={typeof field.default === 'string' ? field.default : ''}
           onChange={(event) => onChange(event.target.value)}
@@ -379,6 +396,7 @@ function FieldEditor({
         />
       ) : (
         <input
+          id={fieldId}
           className="input mt-1.5 w-full font-mono text-[12px]"
           type={field.secret ? 'password' : 'text'}
           value={value}
@@ -412,7 +430,12 @@ function BuilderInner({
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initialEdges(workflow))
   const [selected, setSelected] = useState('trigger')
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [outlineOpen, setOutlineOpen] = useState(true)
   const [configureOpen, setConfigureOpen] = useState(true)
+  const [connectTarget, setConnectTarget] = useState('')
+  const [connectPath, setConnectPath] = useState('out')
+  const issuesButtonRef = useRef<HTMLButtonElement>(null)
+  const issuesDialogRef = useRef<HTMLDivElement>(null)
 
   function persistConfigure(open: boolean) {
     setConfigureOpen(open)
@@ -461,6 +484,7 @@ function BuilderInner({
     () =>
       nodes.map((node, index) => ({
         ...node,
+        ariaLabel: node.data.name || kindLabel(t, node.type) || node.id,
         data: {
           ...node.data,
           name: node.data.name || (node.type === 'trigger' ? kindLabel(t, 'trigger') : t('builder.stepN', { n: index + 1 })),
@@ -476,6 +500,39 @@ function BuilderInner({
     setDirty(true)
     setEdges((current) => addEdge({ ...connection, type: 'smoothstep', sourceHandle: connection.sourceHandle ?? 'out' }, current))
   }, [setEdges])
+
+  useEffect(() => {
+    if (!issuesOpen) return
+    const dialog = issuesDialogRef.current
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : issuesButtonRef.current
+    const focusable = () =>
+      [...(dialog?.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])') ?? [])]
+    focusable()[0]?.focus()
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setIssuesOpen(false)
+        return
+      }
+      if (event.key !== 'Tab') return
+      const items = focusable()
+      if (items.length === 0) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      previous?.focus()
+    }
+  }, [issuesOpen])
 
   const issues = useMemo(() => {
     const found: { id: string; text: string }[] = []
@@ -525,7 +582,9 @@ function BuilderInner({
   const selectedApp = apps.find((app) => app.id === selectedNode?.data.appId)
   const selectedFields = selectedNode?.type === 'trigger'
     ? selectedApp?.triggerFields[selectedNode.data.key] ?? []
-    : selectedApp?.actionFields[selectedNode.data.key] ?? []
+    : selectedNode
+      ? selectedApp?.actionFields[selectedNode.data.key] ?? []
+      : []
   const selectedOutputs = outputsOf(selectedApp, selectedNode)
   const canPreview = selectedNode?.type === 'action' && selectedApp?.actionPreview?.[selectedNode.data.key] === true
 
@@ -665,7 +724,7 @@ function BuilderInner({
       }
       const next: Record<string, RunTone> = {}
       for (const step of detail?.steps ?? []) {
-        next[step.nodeId] = step.status === 'succeeded' ? 'ok' : 'failed' ? 'bad' : 'run'
+        next[step.nodeId] = step.status === 'succeeded' ? 'ok' : step.status === 'failed' ? 'bad' : 'run'
       }
       setRunStatus(next)
       const finalStatus = detail?.status
@@ -700,7 +759,7 @@ function BuilderInner({
         <input
           value={name}
           onChange={(event) => { setName(event.target.value); setDirty(true) }}
-          className="w-full max-w-[260px] rounded-lg border border-transparent bg-transparent px-2 py-1 text-[13.5px] font-semibold hover:border-line focus:border-line"
+          className="w-[min(260px,100%)] min-w-0 rounded-lg border border-transparent bg-transparent px-2 py-1 text-[13.5px] font-semibold hover:border-line focus:border-line"
           aria-label={t('builder.workflowName')}
         />
         <span className="hidden items-center gap-1.5 text-[11px] text-mute xl:inline-flex">
@@ -708,15 +767,24 @@ function BuilderInner({
           {dirty ? t('builder.unsaved') : t('builder.saved')}
         </span>
         <button
+          ref={issuesButtonRef}
           type="button"
           className={`pill ${issues.length ? 'pill-warn' : 'pill-ok'}`}
           onClick={() => setIssuesOpen((value) => !value)}
-          aria-label={issues.length ? plural('builder.issueCount', issues.length) : t('builder.workflowValid')}
+          aria-expanded={issuesOpen}
+          aria-haspopup="dialog"
+          aria-label={issues.length ? plural('builder.issueCount', issues.length) : `${t('builder.valid')}: ${t('builder.workflowValid')}`}
         >
           <Icon name={issues.length ? 'alert' : 'check'} size={13} />
           {issues.length ? plural('builder.issueCount', issues.length) : t('builder.valid')}
         </button>
-        <button type="button" className="btn btn-sm" disabled={running} onClick={run}>
+        <button
+          type="button"
+          className="btn btn-sm"
+          disabled={running}
+          onClick={run}
+          aria-label={running ? t('builder.running') : t('builder.testRun')}
+        >
           <Icon name={running ? 'pause' : 'play'} size={14} />
           <span className="hidden md:inline">{running ? t('builder.running') : t('builder.testRun')}</span>
         </button>
@@ -725,9 +793,15 @@ function BuilderInner({
           {t('builder.save')}
         </button>
         {issuesOpen ? (
-          <div className="absolute right-3 top-[52px] z-50 w-[min(380px,calc(100vw-24px))] card p-2 rise" role="dialog">
+          <div
+            ref={issuesDialogRef}
+            className="absolute right-3 top-[52px] z-50 w-[min(380px,calc(100vw-24px))] card p-2 rise"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="builder-issues-title"
+          >
             <div className="flex items-center gap-2 px-2 py-1.5">
-              <span className="flex-1 text-[12px] font-semibold">{issues.length ? plural('builder.issueCount', issues.length) : t('builder.workflowValid')}</span>
+              <span id="builder-issues-title" className="flex-1 text-[12px] font-semibold">{issues.length ? plural('builder.issueCount', issues.length) : t('builder.workflowValid')}</span>
               <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => setIssuesOpen(false)} aria-label={t('common.close')}><Icon name="x" size={14} /></button>
             </div>
             <div className="scroll max-h-[50vh] space-y-0.5 overflow-auto">
@@ -748,11 +822,12 @@ function BuilderInner({
         ) : null}
       </Topbar>
 
-      <div className="flex min-h-0 flex-1">
-        <aside className="hidden w-[240px] shrink-0 flex-col border-r border-line bg-card lg:flex" aria-label={t('builder.steps')}>
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
+        <aside className={`${outlineOpen ? 'flex' : 'hidden'} max-h-[46%] w-full shrink-0 flex-col overflow-y-auto border-b border-line bg-card lg:max-h-none lg:w-[240px] lg:overflow-hidden lg:border-b-0 lg:border-r`} aria-label={t('builder.outline')}>
           <div className="flex items-center gap-2 px-3 pb-2 pt-3">
             <h2 className="flex-1 text-[12px] font-semibold">{t('builder.steps')}</h2>
             <span className="num text-[11px] text-faint">{nodes.length}</span>
+            <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => setOutlineOpen(false)} aria-label={t('builder.hideOutline')}><Icon name="chevron-left" size={15} /></button>
             <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => setPaletteOpen(true)} aria-label={t('builder.addStep')}><Icon name="plus" size={15} /></button>
           </div>
           <div className="scroll flex-1 space-y-0.5 overflow-auto px-2 pb-3">
@@ -774,8 +849,56 @@ function BuilderInner({
               {t('builder.addStep')}
             </button>
           </div>
-          <div className="border-t border-line p-2.5">
+          <div className="border-t border-line p-2.5 space-y-2">
             <p className="text-[10.5px] leading-relaxed text-faint">{t('builder.stepsHint')}</p>
+            {selected && selected !== '' ? (
+              <div className="space-y-1.5">
+                <label className="block">
+                  <span className="label">{t('builder.connectTo')}</span>
+                  <select className="select mt-1 w-full" value={connectTarget} onChange={(event) => setConnectTarget(event.target.value)}>
+                    <option value="">{t('builder.chooseOne')}</option>
+                    {nodes.filter((node) => node.id !== selected && node.type !== 'trigger').map((node) => (
+                      <option key={node.id} value={node.id}>{node.data.name || kindLabel(t, node.type)}</option>
+                    ))}
+                  </select>
+                </label>
+                {nodes.find((node) => node.id === selected)?.type === 'branch' ? (
+                  <label className="block">
+                    <span className="label">{t('builder.connectPath')}</span>
+                    <select className="select mt-1 w-full" value={connectPath} onChange={(event) => setConnectPath(event.target.value)}>
+                      <option value="yes">{t('builder.yes')}</option>
+                      <option value="no">{t('builder.no')}</option>
+                    </select>
+                  </label>
+                ) : null}
+                <button
+                  type="button"
+                  className="btn btn-sm w-full"
+                  disabled={!connectTarget}
+                  onClick={() => {
+                    const source = nodes.find((node) => node.id === selected)
+                    const handle = source?.type === 'branch' ? (connectPath === 'no' ? 'no' : 'yes') : 'out'
+                    onConnect({ source: selected, target: connectTarget, sourceHandle: handle, targetHandle: 'in' })
+                    setConnectTarget('')
+                  }}
+                >
+                  {t('builder.connect')}
+                </button>
+                {edges.filter((edge) => edge.source === selected).map((edge) => (
+                  <button
+                    key={edge.id}
+                    type="button"
+                    className="btn btn-ghost btn-sm w-full"
+                    onClick={() => {
+                      setDirty(true)
+                      setEdges((current) => current.filter((item) => item.id !== edge.id))
+                    }}
+                  >
+                    {t('builder.disconnect')} {nodes.find((node) => node.id === edge.target)?.data.name || edge.target}
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
         </aside>
 
@@ -789,6 +912,8 @@ function BuilderInner({
               onConnect={onConnect}
               onNodeClick={(_, node) => { setSelected(node.id); setTab('configure'); persistConfigure(true) }}
               nodeTypes={nodeTypes}
+              nodesFocusable
+              edgesFocusable
               fitView
               defaultEdgeOptions={{ type: 'smoothstep', style: { stroke: 'var(--line-strong)', strokeWidth: 1.8 } }}
             >
@@ -796,10 +921,11 @@ function BuilderInner({
             </ReactFlow>
 
             <div className="card absolute left-3 top-3 z-20 flex items-center gap-0.5 p-1" role="toolbar">
+              <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => setOutlineOpen((value) => !value)} aria-pressed={outlineOpen} aria-label={outlineOpen ? t('builder.hideOutline') : t('builder.showOutline')}><Icon name="list" size={15} /></button>
               <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => setPaletteOpen((value) => !value)} aria-label={t('builder.addStep')}><Icon name="plus" size={15} /></button>
               <span className="mx-0.5 h-4 w-px bg-line" />
               <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => flow.zoomOut()} aria-label={t('builder.zoomOut')}><Icon name="zoom-out" size={15} /></button>
-              <button type="button" className="btn btn-ghost btn-sm num !px-1.5 text-[11px]" onClick={() => flow.setViewport({ x: 0, y: 0, zoom: 1 })} aria-label={t('builder.resetZoom')}>100%</button>
+              <button type="button" className="btn btn-ghost btn-sm num !px-1.5 text-[11px]" onClick={() => flow.setViewport({ x: 0, y: 0, zoom: 1 })} aria-label={`${t('builder.resetZoom')} 100%`}>100%</button>
               <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => flow.zoomIn()} aria-label={t('builder.zoomIn')}><Icon name="zoom-in" size={15} /></button>
               <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => flow.fitView()} aria-label={t('builder.fitView')}><Icon name="fit" size={15} /></button>
             </div>
@@ -841,7 +967,7 @@ function BuilderInner({
           </div>
         </section>
 
-        <aside className={`hidden shrink-0 flex-col overflow-hidden border-l border-line bg-card md:flex ${configureOpen ? 'w-[340px]' : 'w-11'}`} aria-label={t('builder.configurePanel')}>
+        <aside className={`flex shrink-0 flex-col overflow-y-auto border-t border-line bg-card lg:overflow-hidden lg:border-l lg:border-t-0 ${configureOpen ? 'max-h-[36%] w-full lg:max-h-none lg:w-[min(340px,100%)]' : 'h-11 w-full lg:h-auto lg:w-11'}`} aria-label={t('builder.configurePanel')}>
           <div className={`${configureOpen ? 'hidden' : 'flex'} configure-rail justify-center py-2`}>
             <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => persistConfigure(true)} aria-expanded={false} aria-label={t('builder.expandPanel')}>
               <Icon name="chevron-left" size={16} />
@@ -884,15 +1010,7 @@ function BuilderInner({
                       role="tab"
                       aria-selected={tab === value}
                       className="flex-1 justify-center"
-                      onClick={() => {
-                        if (value !== 'configure') {
-                          setTab(value)
-                          return
-                        }
-                        if (dirty && !window.confirm(t('builder.confirmLeave'))) return
-                        const appId = selectedNode.data.appId
-                        window.location.href = appId ? `/services?app=${encodeURIComponent(appId)}` : '/services'
-                      }}
+                      onClick={() => setTab(value)}
                     >
                       {value === 'configure' ? t('builder.tab.configure') : value === 'data' ? t('builder.tab.data', { n: upstream.length }) : t('builder.tab.output')}
                     </button>

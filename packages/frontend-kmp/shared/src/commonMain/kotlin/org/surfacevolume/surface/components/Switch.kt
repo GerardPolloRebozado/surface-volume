@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -39,10 +40,8 @@ fun Switch(
     Box(
         modifier = modifier
             .onFocusChanged { focused = it.isFocused }
-            .focusRing(focused, colors.accentSoft, 10.dp)
-            .size(width = 36.dp, height = 20.dp)
-            .clip(CircleShape)
-            .background(lerp(colors.lineStrong, colors.accent, fraction))
+            .focusRing(focused, colors.focus, 10.dp)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .toggleable(
                 value = checked,
                 enabled = enabled,
@@ -50,14 +49,22 @@ fun Switch(
                 onValueChange = onCheckedChange,
             )
             .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
+        contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .align(Alignment.CenterStart)
-                .offset(x = (2f + 16f * fraction).dp)
-                .size(16.dp)
+                .size(width = 36.dp, height = 20.dp)
                 .clip(CircleShape)
-                .background(Color.White),
-        )
+                .background(lerp(colors.lineStrong, colors.accent, fraction)),
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .offset(x = (2f + 16f * fraction).dp)
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(Color.White),
+            )
+        }
     }
 }

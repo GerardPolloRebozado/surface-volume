@@ -141,6 +141,7 @@ function Runs({
                   key={value}
                   type="button"
                   className={`btn btn-sm ${filter === value ? 'btn-accent' : ''}`}
+                  aria-pressed={filter === value}
                   onClick={() => setFilter(value)}
                 >
                   {value === 'all' ? t('runs.filter.all') : t('runs.filter.failed')}
@@ -198,10 +199,10 @@ function Runs({
           </div>
 
           {replayError ? (
-            <div className="err rounded-xl border border-line bg-card p-3 text-[12px]">{replayError}</div>
+            <div className="err rounded-xl border border-line bg-card p-3 text-[12px]" role="alert">{replayError}</div>
           ) : null}
           {replayedRunId ? (
-            <div className="rounded-xl border border-line bg-card p-3 text-[12px]">
+            <div className="rounded-xl border border-line bg-card p-3 text-[12px]" role="status">
               {t('runs.deadLetters.replayQueued')}{' '}
               <a href={`/runs/${replayedRunId}`} className="font-mono underline">
                 {replayedRunId.slice(0, 8)}

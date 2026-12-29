@@ -16,6 +16,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -34,7 +38,6 @@ import org.surfacevolume.surface.components.Button
 import org.surfacevolume.surface.components.ButtonVariant
 import org.surfacevolume.surface.components.Card
 import org.surfacevolume.surface.components.FieldLabel
-import org.surfacevolume.surface.components.SectionHeader
 import org.surfacevolume.surface.components.TextField
 import org.surfacevolume.surface.components.TextLink
 import org.surfacevolume.surface.i18n.LocalLanguage
@@ -91,9 +94,16 @@ fun ServerAddressDialog(
             contentPadding = 18.dp,
             contentSpacing = 12.dp,
         ) {
-            SectionHeader(
-                title = t(S.ServerAddressTitle),
-                caption = t(S.ServerAddressCaption),
+            Text(
+                text = t(S.ServerAddressTitle),
+                color = colors.ink,
+                fontSize = 16.sp,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                text = t(S.ServerAddressCaption),
+                color = colors.mute,
+                fontSize = 12.sp,
             )
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 FieldLabel(t(S.ServerAddressField))
@@ -113,7 +123,14 @@ fun ServerAddressDialog(
                     ),
                     keyboardActions = KeyboardActions(onDone = { save() }),
                 )
-                error?.let { Text(text = it, color = colors.bad, fontSize = 12.sp) }
+                error?.let {
+                    Text(
+                        text = it,
+                        color = colors.bad,
+                        fontSize = 12.sp,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+                    )
+                }
             }
             Text(
                 text = t(S.ServerAddressHelp, editor.defaultBaseUrl),
@@ -122,16 +139,23 @@ fun ServerAddressDialog(
                 lineHeight = 17.sp,
             )
             when (val state = check) {
-                ConnectionCheck.Running -> Text(text = t(S.ServerAddressChecking), color = colors.mute, fontSize = 12.sp)
+                ConnectionCheck.Running -> Text(
+                    text = t(S.ServerAddressChecking),
+                    color = colors.mute,
+                    fontSize = 12.sp,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
                 is ConnectionCheck.Reachable -> Banner(
                     tone = BannerTone.Ok,
                     title = t(S.ServerAddressReachable),
                     body = state.url,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
                 is ConnectionCheck.Failed -> Banner(
                     tone = BannerTone.Bad,
                     title = t(S.ServerAddressUnreachable),
                     body = state.message,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
                 )
                 null -> Unit
             }

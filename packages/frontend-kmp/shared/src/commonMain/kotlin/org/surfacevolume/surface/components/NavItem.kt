@@ -46,7 +46,7 @@ fun NavItem(
     Row(
         modifier = modifier
             .onFocusChanged { focused = it.isFocused }
-            .focusRing(focused, colors.accentSoft, 8.dp)
+            .focusRing(focused, colors.focus, 8.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(
                 when {
@@ -58,7 +58,7 @@ fun NavItem(
             .hoverable(interaction)
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics { this.selected = selected }
-            .defaultMinSize(minHeight = 32.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.dp),

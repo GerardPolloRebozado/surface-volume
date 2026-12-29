@@ -16,7 +16,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,10 +71,20 @@ internal fun WorkflowsPage(
     onRun: (Workflow) -> Unit,
     onCreate: () -> Unit,
     onOpen: (Workflow) -> Unit,
+    onOpenRuns: () -> Unit,
     onUseTemplate: (Template) -> Unit,
+    error: String? = null,
 ) {
     val colors = LocalAppColors.current
     Page {
+        error?.let { message ->
+            Banner(
+                tone = BannerTone.Warn,
+                title = t(S.CommonLoadFailed),
+                body = message,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+            )
+        }
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val wide = maxWidth >= 760.dp
             if (wide) {
@@ -97,13 +110,13 @@ internal fun WorkflowsPage(
                     modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    SuccessCard(modifier = Modifier.weight(2f).fillMaxHeight(), fillHeight = true)
-                    ActivityCard(runs = runs, modifier = Modifier.weight(1f).fillMaxHeight())
+                    SuccessCard(modifier = Modifier.weight(2f).fillMaxHeight(), fillHeight = true, onOpenRuns = onOpenRuns)
+                    ActivityCard(runs = runs, modifier = Modifier.weight(1f).fillMaxHeight(), onOpenRuns = onOpenRuns)
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    SuccessCard()
-                    ActivityCard(runs = runs)
+                    SuccessCard(onOpenRuns = onOpenRuns)
+                    ActivityCard(runs = runs, onOpenRuns = onOpenRuns)
                 }
             }
         }
@@ -163,13 +176,13 @@ private fun SearchField(
 }
 
 @Composable
-private fun SuccessCard(modifier: Modifier = Modifier, fillHeight: Boolean = false) {
+private fun SuccessCard(modifier: Modifier = Modifier, fillHeight: Boolean = false, onOpenRuns: () -> Unit) {
     val colors = LocalAppColors.current
     Card(modifier = modifier, contentPadding = 16.dp, contentSpacing = 12.dp) {
         SectionHeader(
             title = t(S.WorkflowsSuccessRate),
             caption = t(S.WorkflowsLast14Days),
-            trailing = { TextLink(text = t(S.WorkflowsViewRuns), onClick = {}, fontSize = 12.sp) },
+            trailing = { TextLink(text = t(S.WorkflowsViewRuns), onClick = onOpenRuns, fontSize = 12.sp) },
         )
         Stat(
             value = "0",
@@ -216,12 +229,12 @@ private fun CountLabel(value: String, label: String, color: Color) {
 }
 
 @Composable
-private fun ActivityCard(runs: List<Run>, modifier: Modifier = Modifier) {
+private fun ActivityCard(runs: List<Run>, modifier: Modifier = Modifier, onOpenRuns: () -> Unit) {
     val colors = LocalAppColors.current
     Card(modifier = modifier, contentPadding = 16.dp, contentSpacing = 6.dp) {
         SectionHeader(
             title = t(S.WorkflowsActivity),
-            trailing = { TextLink(text = t(S.WorkflowsViewAll), onClick = {}, fontSize = 12.sp) },
+            trailing = { TextLink(text = t(S.WorkflowsViewAll), onClick = onOpenRuns, fontSize = 12.sp) },
         )
         Column {
             runs.take(5).forEach { run ->
@@ -239,11 +252,15 @@ private fun ActivityCard(runs: List<Run>, modifier: Modifier = Modifier) {
                         Text(text = run.whenLabel, color = colors.mute, fontSize = 10.5.sp)
                     },
                     trailing = {
+                        val statusLabel = if (run.ok) t(S.StatusSucceeded) else t(S.StatusFailed)
                         Icon(
                             icon = if (run.ok) AppIcon.Check else AppIcon.X,
                             size = 14.dp,
                             tint = if (run.ok) colors.ok else colors.bad,
                             strokeWidth = 2.dp,
+                            modifier = Modifier.semantics {
+                                contentDescription = statusLabel
+                            },
                         )
                     },
                 )

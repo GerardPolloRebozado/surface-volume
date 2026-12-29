@@ -46,7 +46,7 @@ fun ListRow(
 
     Row(
         modifier = modifier
-            .focusRing(interactive && focused, colors.accentSoft, 10.dp)
+            .focusRing(interactive && focused, colors.focus, 10.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(if (interactive && hovered) colors.fill else Color.Transparent)
             .then(

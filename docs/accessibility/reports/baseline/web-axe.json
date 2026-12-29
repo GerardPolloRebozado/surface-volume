@@ -1,0 +1,684 @@
+{
+  "generatedAt": "2026-12-26T01:28:56.152Z",
+  "standard": "WCAG 2.2 AA",
+  "tools": [
+    "axe-core via @axe-core/playwright",
+    "Lighthouse accessibility",
+    "Playwright keyboard/reflow/landmark checks"
+  ],
+  "screens": [
+    {
+      "id": "landing",
+      "path": "/",
+      "axe": {
+        "violations": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "help": "Elements must meet minimum color contrast ratio thresholds",
+            "tags": [
+              "cat.color",
+              "wcag2aa",
+              "wcag143",
+              "TTv5",
+              "TT13.c",
+              "EN-301-549",
+              "EN-9.1.4.3",
+              "ACT",
+              "RGAAv4",
+              "RGAA-3.2.1"
+            ],
+            "nodes": [
+              {
+                "html": "<span class=\"text-[11px] font-bold uppercase tracking-[0.3em] text-accent\">Node 1 · trigger</span>",
+                "target": [
+                  ".pb-12.pl-16.relative:nth-child(2) > .space-y-3.p-6.card > .text-\\[11px\\].uppercase.tracking-\\[0\\.3em\\]"
+                ],
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.71 (foreground color: #1b6fc4, background color: #cfdeeb, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "html": "<span class=\"text-[11px] font-bold uppercase tracking-[0.3em] text-accent\">Node 2 · problem</span>",
+                "target": [
+                  ".pb-12.pl-16.relative:nth-child(3) > .space-y-3.p-6.card > .text-\\[11px\\].uppercase.tracking-\\[0\\.3em\\]"
+                ],
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.68 (foreground color: #1b6fc4, background color: #cfdfd5, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "html": "<span class=\"text-[11px] font-bold uppercase tracking-[0.3em] text-accent\">Node 3 · action</span>",
+                "target": [
+                  ".pb-12.pl-16.relative:nth-child(4) > .space-y-3.p-6.card > .text-\\[11px\\].uppercase.tracking-\\[0\\.3em\\]"
+                ],
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.67 (foreground color: #1b6fc4, background color: #e3dac7, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "html": "<span class=\"text-[11px] font-bold uppercase tracking-[0.3em] text-accent\">Node 4 · failure</span>",
+                "target": [
+                  ".pb-12.pl-16.relative:nth-child(5) > .space-y-3.p-6.card > .text-\\[11px\\].uppercase.tracking-\\[0\\.3em\\]"
+                ],
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.49 (foreground color: #1b6fc4, background color: #eccfce, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "html": "<p class=\"text-[14px] text-mute\">The workflow is untouched. Reconnect and retry — the steps that already succeeded are not repeated.</p>",
+                "target": [
+                  ".pb-12.pl-16.relative:nth-child(5) > .space-y-3.p-6.card > .text-\\[14px\\]"
+                ],
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4.43 (foreground color: #5f5d66, background color: #eccfce, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "html": "<span class=\"text-[11px] font-bold uppercase tracking-[0.3em] text-ok\">Node 5 · done</span>",
+                "target": [
+                  ".text-ok.text-\\[11px\\].uppercase"
+                ],
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4.07 (foreground color: #17764a, background color: #cfdfd5, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "html": "<div class=\"mx-auto max-w-[900px] px-6 py-8 text-[12px] text-faint\">Built at Epitech. No tracking. Just a workflow.</div>",
+                "target": [
+                  ".py-8"
+                ],
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.19 (foreground color: #8b8992, background color: #f7f6f3, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              }
+            ]
+          }
+        ],
+        "passes": 17,
+        "incomplete": 1
+      },
+      "checks": {
+        "htmlLang": "en",
+        "hasMain": true,
+        "h1": "Chaos in.Clarity out.",
+        "hasSkip": false,
+        "unlabeledFields": [],
+        "title": "area · the workflow is the page"
+      },
+      "keyboard": {
+        "tag": "SELECT",
+        "text": "EnglishFrançais",
+        "href": null,
+        "className": "select h-8 w-auto py-0 text-[12.5px]"
+      },
+      "reflow": {
+        "scrollWidth": 409,
+        "clientWidth": 320,
+        "overflowX": true
+      },
+      "zoom": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "overflowX": false
+      },
+      "lighthouse": {
+        "score": 1,
+        "failedAudits": []
+      }
+    },
+    {
+      "id": "register",
+      "path": "/register",
+      "axe": {
+        "violations": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "help": "Elements must meet minimum color contrast ratio thresholds",
+            "tags": [
+              "cat.color",
+              "wcag2aa",
+              "wcag143",
+              "TTv5",
+              "TT13.c",
+              "EN-301-549",
+              "EN-9.1.4.3",
+              "ACT",
+              "RGAAv4",
+              "RGAA-3.2.1"
+            ],
+            "nodes": [
+              {
+                "html": "<div class=\"mt-1 text-[11px] text-faint\">At least 12 characters.</div>",
+                "target": [
+                  ".text-\\[11px\\]"
+                ],
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.44 (foreground color: #8b8992, background color: #ffffff, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              }
+            ]
+          },
+          {
+            "id": "link-in-text-block",
+            "impact": "serious",
+            "help": "Links must be distinguishable without relying on color",
+            "tags": [
+              "cat.color",
+              "wcag2a",
+              "wcag141",
+              "TTv5",
+              "TT13.a",
+              "EN-301-549",
+              "EN-9.1.4.1",
+              "RGAAv4",
+              "RGAA-10.6.1"
+            ],
+            "nodes": [
+              {
+                "html": "<a href=\"/signin\" class=\"text-accent hover:underline\">Sign in</a>",
+                "target": [
+                  ".hover\\:underline"
+                ],
+                "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 1.26:1 with the surrounding text. (Minimum contrast is 3:1, link text: #1b6fc4, surrounding text: #5f5d66)\n  The link has no styling (such as underline) to distinguish it from the surrounding text"
+              }
+            ]
+          }
+        ],
+        "passes": 18,
+        "incomplete": 1
+      },
+      "checks": {
+        "htmlLang": "en",
+        "hasMain": false,
+        "h1": null,
+        "hasSkip": false,
+        "unlabeledFields": [],
+        "title": "Create account · area"
+      },
+      "keyboard": {
+        "tag": "INPUT",
+        "text": "",
+        "href": null,
+        "className": "input mt-1.5 w-full"
+      },
+      "reflow": {
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "overflowX": false
+      },
+      "zoom": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "overflowX": false
+      },
+      "lighthouse": {
+        "score": 0.87,
+        "failedAudits": [
+          {
+            "id": "color-contrast",
+            "title": "Background and foreground colors do not have a sufficient contrast ratio.",
+            "score": 0,
+            "description": "Low-contrast text is difficult or impossible for many users to read. [Learn how to provide sufficient color contrast](https://dequeuniversity.com/rules/axe/4.10/color-contrast)."
+          },
+          {
+            "id": "link-in-text-block",
+            "title": "Links rely on color to be distinguishable.",
+            "score": 0,
+            "description": "Low-contrast text is difficult or impossible for many users to read. Link text that is discernible improves the experience for users with low vision. [Learn how to make links distinguishable](https://dequeuniversity.com/rules/axe/4.10/link-in-text-block)."
+          }
+        ]
+      }
+    },
+    {
+      "id": "login",
+      "path": "/signin",
+      "axe": {
+        "violations": [
+          {
+            "id": "link-in-text-block",
+            "impact": "serious",
+            "help": "Links must be distinguishable without relying on color",
+            "tags": [
+              "cat.color",
+              "wcag2a",
+              "wcag141",
+              "TTv5",
+              "TT13.a",
+              "EN-301-549",
+              "EN-9.1.4.1",
+              "RGAAv4",
+              "RGAA-10.6.1"
+            ],
+            "nodes": [
+              {
+                "html": "<a href=\"/register\" class=\"text-accent hover:underline\">Create one</a>",
+                "target": [
+                  ".hover\\:underline"
+                ],
+                "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 1.26:1 with the surrounding text. (Minimum contrast is 3:1, link text: #1b6fc4, surrounding text: #5f5d66)\n  The link has no styling (such as underline) to distinguish it from the surrounding text"
+              }
+            ]
+          }
+        ],
+        "passes": 18,
+        "incomplete": 1
+      },
+      "checks": {
+        "htmlLang": "en",
+        "hasMain": false,
+        "h1": null,
+        "hasSkip": false,
+        "unlabeledFields": [],
+        "title": "Sign in · area"
+      },
+      "keyboard": {
+        "tag": "INPUT",
+        "text": "",
+        "href": null,
+        "className": "input mt-1.5 w-full"
+      },
+      "reflow": {
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "overflowX": false
+      },
+      "zoom": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "overflowX": false
+      },
+      "lighthouse": {
+        "score": 0.93,
+        "failedAudits": [
+          {
+            "id": "link-in-text-block",
+            "title": "Links rely on color to be distinguishable.",
+            "score": 0,
+            "description": "Low-contrast text is difficult or impossible for many users to read. Link text that is discernible improves the experience for users with low vision. [Learn how to make links distinguishable](https://dequeuniversity.com/rules/axe/4.10/link-in-text-block)."
+          }
+        ]
+      }
+    },
+    {
+      "id": "home",
+      "path": "/workflows",
+      "axe": {
+        "violations": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "help": "Elements must meet minimum color contrast ratio thresholds",
+            "tags": [
+              "cat.color",
+              "wcag2aa",
+              "wcag143",
+              "TTv5",
+              "TT13.c",
+              "EN-301-549",
+              "EN-9.1.4.3",
+              "ACT",
+              "RGAAv4",
+              "RGAA-3.2.1"
+            ],
+            "nodes": [
+              {
+                "html": "<div class=\"side-label px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[.09em] text-faint\">Automation</div>",
+                "target": [
+                  ".pb-1.text-\\[10\\.5px\\].uppercase:nth-child(2)"
+                ],
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.94 (foreground color: #8b8992, background color: #efede9, font size: 7.9pt (10.5px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "html": "<div class=\"side-label mt-4 px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[.09em] text-faint\">Workspace</div>",
+                "target": [
+                  ".mt-4"
+                ],
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.94 (foreground color: #8b8992, background color: #efede9, font size: 7.9pt (10.5px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "html": "<div class=\"text-[11px] text-faint\">Never run</div>",
+                "target": [
+                  ".min-w-0.flex-1 > .text-\\[11px\\].text-faint"
+                ],
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.44 (foreground color: #8b8992, background color: #ffffff, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "html": "<div class=\"mt-5 text-[11px] font-semibold uppercase tracking-[.09em] text-faint\">Connected services</div>",
+                "target": [
+                  ".mt-5"
+                ],
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.19 (foreground color: #8b8992, background color: #f7f6f3, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              }
+            ]
+          }
+        ],
+        "passes": 19,
+        "incomplete": 1
+      },
+      "checks": {
+        "htmlLang": "en",
+        "hasMain": true,
+        "h1": "Workflows",
+        "hasSkip": true,
+        "unlabeledFields": [],
+        "title": "Workflows · area"
+      },
+      "keyboard": {
+        "tag": "A",
+        "text": "Skip to main content",
+        "href": "#main",
+        "className": "skip"
+      },
+      "reflow": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "overflowX": false
+      },
+      "lighthouse": {
+        "score": 1,
+        "failedAudits": []
+      }
+    },
+    {
+      "id": "builder",
+      "path": "/builder/01a2aff7-0618-77d3-b3c1-8fe37c4d769e",
+      "axe": {
+        "violations": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "help": "Elements must meet minimum color contrast ratio thresholds",
+            "tags": [
+              "cat.color",
+              "wcag2aa",
+              "wcag143",
+              "TTv5",
+              "TT13.c",
+              "EN-301-549",
+              "EN-9.1.4.3",
+              "ACT",
+              "RGAAv4",
+              "RGAA-3.2.1"
+            ],
+            "nodes": [
+              {
+                "html": "<div class=\"side-label px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[.09em] text-faint\">Automation</div>",
+                "target": [
+                  ".pb-1.uppercase.tracking-\\[\\.09em\\]:nth-child(2)"
+                ],
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.94 (foreground color: #8b8992, background color: #efede9, font size: 7.9pt (10.5px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "html": "<div class=\"side-label mt-4 px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[.09em] text-faint\">Workspace</div>",
+                "target": [
+                  ".mt-4"
+                ],
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.94 (foreground color: #8b8992, background color: #efede9, font size: 7.9pt (10.5px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "html": "<button type=\"button\" class=\"ml-1.5 mt-1 flex w-[calc(100%-12px)] items-center gap-2 rounded-lg border border-dashed border-line px-2 py-[7px] text-left text-[12px] text-faint hover:border-accent hove",
+                "target": [
+                  ".ml-1\\.5"
+                ],
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.44 (foreground color: #8b8992, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "html": "<p class=\"text-[10.5px] leading-relaxed text-faint\">Select a step to configure it. Drag from a port to connect steps.</p>",
+                "target": [
+                  ".leading-relaxed"
+                ],
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.44 (foreground color: #8b8992, background color: #ffffff, font size: 7.9pt (10.5px), font weight: normal). Expected contrast ratio of 4.5:1"
+              }
+            ]
+          }
+        ],
+        "passes": 28,
+        "incomplete": 1
+      },
+      "checks": {
+        "htmlLang": "en",
+        "hasMain": true,
+        "h1": "Builder",
+        "hasSkip": true,
+        "unlabeledFields": [],
+        "title": "Builder · area"
+      },
+      "keyboard": {
+        "tag": "A",
+        "text": "Skip to main content",
+        "href": "#main",
+        "className": "skip"
+      },
+      "reflow": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "overflowX": false
+      },
+      "lighthouse": {
+        "score": 0.94,
+        "failedAudits": [
+          {
+            "id": "button-name",
+            "title": "Buttons do not have an accessible name",
+            "score": 0,
+            "description": "When a button doesn't have an accessible name, screen readers announce it as \"button\", making it unusable for users who rely on screen readers. [Learn how to make buttons more accessible](https://dequeuniversity.com/rules/axe/4.10/button-name)."
+          },
+          {
+            "id": "label-content-name-mismatch",
+            "title": "Elements with visible text labels do not have matching accessible names.",
+            "score": 0,
+            "description": "Visible text labels that do not match the accessible name can result in a confusing experience for screen reader users. [Learn more about accessible names](https://dequeuniversity.com/rules/axe/4.10/label-content-name-mismatch)."
+          }
+        ]
+      }
+    },
+    {
+      "id": "builder-narrow",
+      "path": "/builder/01a2aff7-0618-77d3-b3c1-8fe37c4d769e",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "axe": {
+        "violations": [
+          {
+            "id": "button-name",
+            "impact": "critical",
+            "help": "Buttons must have discernible text",
+            "tags": [
+              "cat.name-role-value",
+              "wcag2a",
+              "wcag412",
+              "section508",
+              "section508.22.a",
+              "TTv5",
+              "TT6.a",
+              "EN-301-549",
+              "EN-9.4.1.2",
+              "ACT",
+              "RGAAv4",
+              "RGAA-11.9.1"
+            ],
+            "nodes": [
+              {
+                "html": "<button type=\"button\" class=\"btn btn-sm\">",
+                "target": [
+                  ".gap-2.shrink-0.items-center > .btn.btn-sm[type=\"button\"]:nth-child(5)"
+                ],
+                "failureSummary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              }
+            ]
+          }
+        ],
+        "passes": 25,
+        "incomplete": 1
+      },
+      "checks": {
+        "htmlLang": "en",
+        "hasMain": true,
+        "h1": "Builder",
+        "hasSkip": true,
+        "unlabeledFields": [],
+        "title": "Builder · area"
+      },
+      "keyboard": {
+        "tag": "A",
+        "text": "Skip to main content",
+        "href": "#main",
+        "className": "skip"
+      },
+      "reflow": {
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "overflowX": false
+      },
+      "lighthouse": null
+    },
+    {
+      "id": "runs",
+      "path": "/runs",
+      "axe": {
+        "violations": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "help": "Elements must meet minimum color contrast ratio thresholds",
+            "tags": [
+              "cat.color",
+              "wcag2aa",
+              "wcag143",
+              "TTv5",
+              "TT13.c",
+              "EN-301-549",
+              "EN-9.1.4.3",
+              "ACT",
+              "RGAAv4",
+              "RGAA-3.2.1"
+            ],
+            "nodes": [
+              {
+                "html": "<div class=\"side-label px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[.09em] text-faint\">Automation</div>",
+                "target": [
+                  ".pb-1.uppercase.tracking-\\[\\.09em\\]:nth-child(2)"
+                ],
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.94 (foreground color: #8b8992, background color: #efede9, font size: 7.9pt (10.5px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "html": "<div class=\"side-label mt-4 px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[.09em] text-faint\">Workspace</div>",
+                "target": [
+                  ".mt-4"
+                ],
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.94 (foreground color: #8b8992, background color: #efede9, font size: 7.9pt (10.5px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "html": "<div class=\"mt-0.5 text-[10.5px] text-faint\">No failures in this period</div>",
+                "target": [
+                  ".mt-0\\.5"
+                ],
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.44 (foreground color: #8b8992, background color: #ffffff, font size: 7.9pt (10.5px), font weight: normal). Expected contrast ratio of 4.5:1"
+              }
+            ]
+          }
+        ],
+        "passes": 19,
+        "incomplete": 1
+      },
+      "checks": {
+        "htmlLang": "en",
+        "hasMain": true,
+        "h1": "Runs",
+        "hasSkip": true,
+        "unlabeledFields": [],
+        "title": "Runs · area"
+      },
+      "keyboard": {
+        "tag": "A",
+        "text": "Skip to main content",
+        "href": "#main",
+        "className": "skip"
+      },
+      "reflow": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "overflowX": false
+      },
+      "lighthouse": {
+        "score": 0.92,
+        "failedAudits": [
+          {
+            "id": "color-contrast",
+            "title": "Background and foreground colors do not have a sufficient contrast ratio.",
+            "score": 0,
+            "description": "Low-contrast text is difficult or impossible for many users to read. [Learn how to provide sufficient color contrast](https://dequeuniversity.com/rules/axe/4.10/color-contrast)."
+          }
+        ]
+      }
+    },
+    {
+      "id": "run-result",
+      "path": "/runs",
+      "axe": {
+        "violations": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "help": "Elements must meet minimum color contrast ratio thresholds",
+            "tags": [
+              "cat.color",
+              "wcag2aa",
+              "wcag143",
+              "TTv5",
+              "TT13.c",
+              "EN-301-549",
+              "EN-9.1.4.3",
+              "ACT",
+              "RGAAv4",
+              "RGAA-3.2.1"
+            ],
+            "nodes": [
+              {
+                "html": "<div class=\"side-label px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[.09em] text-faint\">Automation</div>",
+                "target": [
+                  ".pb-1.uppercase.tracking-\\[\\.09em\\]:nth-child(2)"
+                ],
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.94 (foreground color: #8b8992, background color: #efede9, font size: 7.9pt (10.5px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "html": "<div class=\"side-label mt-4 px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[.09em] text-faint\">Workspace</div>",
+                "target": [
+                  ".mt-4"
+                ],
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.94 (foreground color: #8b8992, background color: #efede9, font size: 7.9pt (10.5px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "html": "<div class=\"mt-0.5 text-[10.5px] text-faint\">No failures in this period</div>",
+                "target": [
+                  ".mt-0\\.5"
+                ],
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.44 (foreground color: #8b8992, background color: #ffffff, font size: 7.9pt (10.5px), font weight: normal). Expected contrast ratio of 4.5:1"
+              }
+            ]
+          }
+        ],
+        "passes": 19,
+        "incomplete": 1
+      },
+      "checks": {
+        "htmlLang": "en",
+        "hasMain": true,
+        "h1": "Runs",
+        "hasSkip": true,
+        "unlabeledFields": [],
+        "title": "Runs · area"
+      },
+      "keyboard": {
+        "tag": "A",
+        "text": "Skip to main content",
+        "href": "#main",
+        "className": "skip"
+      },
+      "reflow": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "overflowX": false
+      },
+      "lighthouse": {
+        "score": 0.92,
+        "failedAudits": [
+          {
+            "id": "color-contrast",
+            "title": "Background and foreground colors do not have a sufficient contrast ratio.",
+            "score": 0,
+            "description": "Low-contrast text is difficult or impossible for many users to read. [Learn how to provide sufficient color contrast](https://dequeuniversity.com/rules/axe/4.10/color-contrast)."
+          }
+        ]
+      }
+    }
+  ]
+}

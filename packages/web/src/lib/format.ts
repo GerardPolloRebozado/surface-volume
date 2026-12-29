@@ -1,4 +1,3 @@
-import type { WorkflowRun } from '@/data/contract'
 import { DEFAULT_LOCALE, intlLocale, type Locale } from '@/i18n/locales'
 import type { Translate } from '@/i18n'
 
@@ -12,11 +11,17 @@ export function relativeTime(t: Translate, iso: string, now: Date = new Date()):
   return days === 1 ? t('time.yesterday') : t('time.daysAgo', { n: days })
 }
 
-export function runTime(t: Translate, run: WorkflowRun): string {
+type TimedRun = {
+  queuedAt: string
+  startedAt: string | null
+  finishedAt: string | null
+}
+
+export function runTime(t: Translate, run: TimedRun): string {
   return relativeTime(t, run.finishedAt ?? run.queuedAt)
 }
 
-export function runDuration(run: WorkflowRun): number | null {
+export function runDuration(run: TimedRun): number | null {
   if (!run.startedAt || !run.finishedAt) return null
   return new Date(run.finishedAt).getTime() - new Date(run.startedAt).getTime()
 }
