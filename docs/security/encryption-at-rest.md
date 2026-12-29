@@ -43,7 +43,7 @@ Columns in a full dump, and what each would give an attacker:
 | Passwords | `users.password_hash` | scrypt hash (`PasswordHasher`, PHC format) | Offline cracking only |
 | Recovery and email tokens | `*_hash`, `authentication_email_tokens.fingerprint` | Hash | No usable secret |
 | Refresh-token ids | `authentication_refresh_tokens.id` | Random id; the JWT is not stored | No; signing needs `JWT_SECRET` |
-| OIDC client secret (admin-configured) | `oidc_providers.client_secret` | **Plain text** | Yes: see Limits |
+| OIDC client secret (admin-configured) | `oidc_providers.client_secret_enc` | AES-256-GCM | Yes: impersonates the app at the provider |
 | Push device tokens | `push_devices.token` | **Plain text** | Low: lets someone send notifications to the device |
 | E-mails, names, workflow definitions, trigger payloads, step outputs | various | Plain text | Personal data, not credentials; covered by `SEC-GDPR`, not by this feature |
 
@@ -333,10 +333,14 @@ from a run that never happened:
   of either process would contain them.
 - **The provider sees the token.** That is how the token is used; a provider-side
   leak is out of scope.
-- **Plain-text columns outside this feature.** `oidc_providers.client_secret` and
-  `push_devices.token` are stored in clear (see the dump table). Neither is a
-  user's third-party token, but the OIDC client secret should move to an `_enc`
-  column.
+- **Plain-text columns outside this feature.** `push_devices.token` is stored
+  in clear (see the dump table). The OIDC client secret moved to
+  `client_secret_enc` under the same keyring; the legacy plaintext column
+  stays nullable only until `pnpm --filter backend-nestjs run oidc:encrypt-secrets`
+  backfills existing rows and nulls it (a follow-up migration can then drop
+  it). `rotate:key` does not re-encrypt OIDC client secrets yet: they remain
+  readable through `CONNECTION_KEYS_PREVIOUS` after a rotation, unlike the
+  columns the rotation job covers.
 - **Log check coverage.** The marker search covers one connector (Mastodon, an
   `api_key` token) and one error path (provider `401`). OAuth refresh, a provider
   `5xx` and the Grafana/Loki pipeline are not in this run. The log redaction in
