@@ -195,37 +195,98 @@ function keyPathsOf(node: WorkflowNode): string[] {
 }
 
 function publishedKeys(node: WorkflowNode): string[] | undefined {
+  if (node.type === 'loop') return ['loopItem'];
   if (node.type !== 'action') return undefined;
   const action = findAction(node.appId, node.actionKey);
-  if (!action?.instanceOutputs) return undefined;
-  try {
-    return action
-      .instanceOutputs((node.inputs ?? {}) as Record<string, unknown>)
-      .map((field) => field.key);
-  } catch (error) {
-    throw new DefinitionError(
-      `Node ${node.id} declares invalid outputs: ${(error as Error).message}`,
-    );
+  if (!action) return undefined;
+  if (action.instanceOutputs) {
+    try {
+      return action
+        .instanceOutputs((node.inputs ?? {}) as Record<string, unknown>)
+        .map((field) => field.key);
+    } catch (error) {
+      throw new DefinitionError(
+        `Node ${node.id} declares invalid outputs: ${(error as Error).message}`,
+      );
+    }
   }
+  return action.outputFields.map((field) => field.key);
 }
 
-function assertDeclaredKeyPaths(definition: ValidatedDefinition): void {
+function declaredKeys(definition: ValidatedDefinition): Map<string, string[]> {
   const declared = new Map<string, string[]>();
+  const trigger = findTrigger(
+    definition.trigger.appId,
+    definition.trigger.triggerKey,
+  );
+  if (trigger) {
+    declared.set(
+      definition.trigger.id,
+      trigger.outputFields.map((field) => field.key),
+    );
+  }
   for (const node of definition.nodes) {
     const keys = publishedKeys(node);
     if (keys) declared.set(node.id, keys);
   }
-  if (declared.size === 0) return;
+  return declared;
+}
 
-  for (const node of definition.nodes) {
-    for (const path of keyPathsOf(node)) {
-      const [nodeId, key] = path.split('.');
-      const keys = declared.get(nodeId);
-      if (!keys || key === undefined || keys.includes(key)) continue;
+function reaches(
+  links: ValidatedDefinition['links'],
+  from: string,
+  to: string,
+): boolean {
+  const seen = new Set<string>([from]);
+  const queue = [from];
+  while (queue.length > 0) {
+    const current = queue.shift() as string;
+    if (current === to) return true;
+    for (const link of links) {
+      if (link.from === current && !seen.has(link.to)) {
+        seen.add(link.to);
+        queue.push(link.to);
+      }
+    }
+  }
+  return false;
+}
+
+function assertKeyPaths(
+  definition: ValidatedDefinition,
+  consumer: string,
+  paths: string[],
+  declared: Map<string, string[]>,
+): void {
+  for (const path of paths) {
+    const [nodeId, key] = path.split('.');
+    const keys = declared.get(nodeId);
+    if (!keys) {
       throw new DefinitionError(
-        `Node ${nodeId} publishes ${keys.join(', ')}; "${nodeId}.${key}" used by ${node.id} is not declared`,
+        `Node ${consumer} references unknown step ${nodeId} in "${path}"`,
       );
     }
+    if (nodeId !== consumer && !reaches(definition.links, nodeId, consumer)) {
+      throw new DefinitionError(
+        `Node ${nodeId} is not available before ${consumer} in "${path}"`,
+      );
+    }
+    if (key && !keys.includes(key)) {
+      throw new DefinitionError(
+        `Node ${nodeId} publishes ${keys.join(', ')}; "${path}" used by ${consumer} is not declared`,
+      );
+    }
+  }
+}
+
+function assertDeclaredKeyPaths(definition: ValidatedDefinition): void {
+  const declared = declaredKeys(definition);
+  if (declared.size === 0) return;
+  const triggerPaths: string[] = [];
+  collectTemplatePaths(definition.trigger.inputs, triggerPaths);
+  assertKeyPaths(definition, definition.trigger.id, triggerPaths, declared);
+  for (const node of definition.nodes) {
+    assertKeyPaths(definition, node.id, keyPathsOf(node), declared);
   }
 }
 

@@ -1,4 +1,5 @@
 import type { TriggerEvent } from '../../workflow';
+import { newestBy } from '../shared/poll-cursor';
 import type { MastodonNotification } from './mastodon.client';
 
 export const NOTIFICATION_CURSOR = 'notifications:seen';
@@ -12,19 +13,7 @@ export function notificationId(item: MastodonNotification): string | undefined {
 export function latestNotificationId(
   items: MastodonNotification[],
 ): string | undefined {
-  const ids = items
-    .map(notificationId)
-    .filter((id): id is string => id !== undefined)
-    .sort((a, b) => {
-      try {
-        const left = BigInt(a);
-        const right = BigInt(b);
-        return left < right ? -1 : left > right ? 1 : 0;
-      } catch {
-        return a < b ? -1 : a > b ? 1 : 0;
-      }
-    });
-  return ids.at(-1);
+  return newestBy(items, notificationId);
 }
 
 export function toNotificationEvent(item: MastodonNotification): TriggerEvent {

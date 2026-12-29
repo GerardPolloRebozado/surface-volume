@@ -262,6 +262,7 @@ internal val EnStrings: Map<S, String> = mapOf(
     S.TemplatesLead to "Copy a template, then change the trigger and the steps. Nothing runs until it is enabled.",
     S.TemplatesEmpty to "No templates available yet.",
     S.TemplatesUse to "Use template",
+    S.TemplateCreated to "Workflow created from template",
     S.SettingsDarkMode to "Dark mode",
     S.SettingsDarkModeHint to "Follows your system setting until you toggle it here.",
     S.SettingsSessions to "Sessions",

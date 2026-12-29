@@ -12,6 +12,7 @@ import {
 import { databaseChoices } from '../notion.choices';
 import { databaseId, resolveDataSource } from '../notion.datasource';
 import {
+  findNotionProperty,
   notionPropertyValue,
   notionWriteHeaders,
   readProperties,
@@ -95,24 +96,9 @@ function pageProperties(
   for (const [key, value] of Object.entries(
     readProperties(ctx.inputs?.properties),
   )) {
-    const match = findProperty(properties, key);
+    const match = findNotionProperty(properties, key);
     if (match.name === titleName) continue;
     body[match.name] = notionPropertyValue(match.type, value);
   }
   return body;
-}
-
-function findProperty(
-  properties: Record<string, { id: string; name?: string; type: string }>,
-  key: string,
-): { name: string; type: string } {
-  const direct = properties[key];
-  if (direct) return { name: key, type: direct.type };
-  const lower = key.toLowerCase();
-  for (const [name, prop] of Object.entries(properties)) {
-    if (prop.id === key || (prop.name ?? name).toLowerCase() === lower) {
-      return { name, type: prop.type };
-    }
-  }
-  throw new ActionError(`Unknown Notion property ${key}`, 'fatal');
 }

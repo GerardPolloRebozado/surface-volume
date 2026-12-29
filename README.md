@@ -579,7 +579,9 @@ Web through Ingress: http://localhost:8090. API: http://localhost:8080/health. T
 | `pnpm dev:web` | root | Start the React dev server |
 | `pnpm build:web` | root | Type-check and bundle the React app |
 | `bash scripts/generate-api-client.sh` | root | Generate Kotlin + TypeScript clients from OpenAPI |
-| `docker compose -f deploy/datastores/docker-compose.yml up -d` | root | Start Postgres + Redis for the app stack |
+| `docker compose -f deploy/datastores/docker-compose.yml up -d` | root | Start Postgres + Redis and the hourly backup sidecar |
+| `bash scripts/backup.sh` | root | Write an on-demand timestamped Postgres dump under `backups/` |
+| `bash scripts/restore.sh backups/<file>.dump` | root | Restore a dump; stops the app stack, restores, starts it again |
 | `docker compose -f deploy/observability/docker-compose.yml up -d` | root | Start Collector, Tempo, Prometheus, Loki and Grafana |
 | `docker compose -f deploy/app/docker-compose.yml up -d --scale runner=3` | root | Start the web app, backend and three runners |
 | `docker compose -f deploy/app/docker-compose.yml run --rm --build mobile` | root | Build the Android APK into `dist/android/client.apk` (served at http://localhost:4321/client.apk) |

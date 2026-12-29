@@ -4,6 +4,7 @@ import {
   type IncomingWebhook,
   type WebhookResponse,
 } from '../../workflow';
+import { retryAfterMs } from '../shared/http';
 import { twitchClientId } from './twitch.client';
 
 const TOKEN_URL = 'https://id.twitch.tv/oauth2/token';
@@ -233,13 +234,6 @@ function statusError(operation: string, response: Response): ActionError {
     `Twitch ${operation} status ${response.status}`,
     response.status >= 500 ? 'retryable' : 'fatal',
   );
-}
-
-function retryAfterMs(response: Response): number | undefined {
-  const reset = Number(response.headers.get('ratelimit-reset'));
-  if (!Number.isFinite(reset) || reset <= 0) return undefined;
-  const wait = reset * 1000 - Date.now();
-  return wait > 0 ? wait : undefined;
 }
 
 function header(req: IncomingWebhook, name: string): string | undefined {

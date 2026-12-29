@@ -51,4 +51,4 @@ Redis is scaled to zero. The runner logs show it cannot reach the queue. That is
 
 ## Limits
 
-The kind node must be able to pull `ghcr.io/gerardpollorebozado/surface-volume/*`. Postgres data is a volume inside the cluster and disappears with `kind delete cluster --name surface`.
+The kind node must be able to pull `ghcr.io/gerardpollorebozado/surface-volume/*`. Postgres data is a volume inside the cluster and disappears with `kind delete cluster --name surface`. Hourly dumps go to the separate PVC `postgres-backups` (CronJob `postgres-backup`); restore steps are in [SYS-BACKUP](SYS-BACKUP.md).

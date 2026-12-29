@@ -1,5 +1,6 @@
 import { ActionError, type ActionDefinition } from '../../../workflow';
 import type { ActionPlan, PlanCall } from '../../../workflow/action-plan';
+import { bearerJsonHeaders } from '../../shared/http';
 import { getAccessToken } from '../spotify.client';
 import { listInput, spotifyId } from '../spotify.inputs';
 
@@ -41,11 +42,7 @@ function call(ids: string[], index: number, token: string): PlanCall {
     id: `save_${index + 1}`,
     method: 'PUT',
     url: URL,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    },
+    headers: bearerJsonHeaders(token),
     body: { ids },
     outputs: { saved: '$.saved' },
   };

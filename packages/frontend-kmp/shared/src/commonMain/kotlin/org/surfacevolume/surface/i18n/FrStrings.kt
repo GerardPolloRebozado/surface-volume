@@ -262,6 +262,7 @@ internal val FrStrings: Map<S, String> = mapOf(
     S.TemplatesLead to "Copiez un modèle, puis changez le déclencheur et les étapes. Rien ne s’exécute avant l’activation.",
     S.TemplatesEmpty to "Aucun modèle disponible pour l’instant.",
     S.TemplatesUse to "Utiliser le modèle",
+    S.TemplateCreated to "Workflow créé depuis le modèle",
     S.SettingsDarkMode to "Mode sombre",
     S.SettingsDarkModeHint to "Suit le réglage de votre système tant que vous ne le changez pas ici.",
     S.SettingsSessions to "Sessions",

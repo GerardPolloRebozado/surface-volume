@@ -1,9 +1,9 @@
 import type { ActionDefinition, RunContext } from '../../../workflow';
-import { botHeaders, DISCORD_API } from '../discord.client';
+import { botHeaders, DISCORD_API, discordInputId } from '../discord.client';
 import { inviteOutputFields, inviteSample } from '../discord.outputs';
 
 function path(ctx: RunContext): string {
-  return `/channels/${encodeURIComponent(String(ctx.inputs?.channelId ?? '').trim())}/invites`;
+  return `/channels/${discordInputId(ctx, 'channelId')}/invites`;
 }
 
 export const createInviteAction: ActionDefinition = {

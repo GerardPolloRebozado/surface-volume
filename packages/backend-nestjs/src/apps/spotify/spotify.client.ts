@@ -5,6 +5,7 @@ import {
   type RunContext,
   type VerifiedCredential,
 } from '../../workflow';
+import { requireAccessToken, retryAfterMs } from '../shared/http';
 
 const API = 'https://api.spotify.com/v1';
 const TOKEN_URL = 'https://accounts.spotify.com/api/token';
@@ -19,11 +20,7 @@ export const SPOTIFY_ACCOUNT_SCOPES = [
 
 /** Reads the OAuth access token from the run context, or fails as auth_expired. */
 export function getAccessToken(ctx: RunContext): string {
-  const token = ctx.credential?.credentials?.accessToken;
-  if (typeof token !== 'string' || token.length === 0) {
-    throw new ActionError('Missing Spotify access token', 'auth_expired');
-  }
-  return token;
+  return requireAccessToken(ctx.credential?.credentials, 'Spotify');
 }
 
 interface SpotifyProfile {
@@ -38,7 +35,7 @@ interface SpotifyProfile {
 export async function verifySpotify(
   credentials: Record<string, unknown>,
 ): Promise<VerifiedCredential> {
-  const token = readToken(credentials.accessToken);
+  const token = requireAccessToken(credentials, 'Spotify');
   const profile = await spotifyGet<SpotifyProfile>(token, '/me');
   const id = profile.id;
   if (typeof id !== 'string' || id.length === 0) {
@@ -124,13 +121,6 @@ export async function refreshSpotify(
   };
 }
 
-function readToken(value: unknown): string {
-  if (typeof value !== 'string' || value.length === 0) {
-    throw new ActionError('Missing Spotify access token', 'auth_expired');
-  }
-  return value;
-}
-
 export async function spotifyGet<T>(token: string, path: string): Promise<T> {
   const url = path.startsWith(`${API}/`) ? path : `${API}${path}`;
   let response: Response;
@@ -154,13 +144,10 @@ export async function spotifyGet<T>(token: string, path: string): Promise<T> {
     throw await forbiddenError(response);
   }
   if (response.status === 429) {
-    const retryAfter = Number(response.headers.get('retry-after'));
     throw new ActionError(
       'Spotify rate limit',
       'rate_limited',
-      Number.isFinite(retryAfter) && retryAfter > 0
-        ? retryAfter * 1000
-        : undefined,
+      retryAfterMs(response),
     );
   }
   if (!response.ok) {

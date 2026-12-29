@@ -1,5 +1,12 @@
-import type { TemplateEntry, TemplateFile } from '@/data/contract'
+import type { TemplateDetail, TemplateEntry, TemplateFile } from '@/data/contract'
 import { PUBLIC_BACKEND_URL } from './api-client'
+
+export interface TemplateQuery {
+  q?: string
+  app?: string
+  scope?: 'mine' | 'public'
+  sort?: 'recent' | 'popular'
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${PUBLIC_BACKEND_URL}${path}`, {
@@ -15,8 +22,42 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T
 }
 
-export function listTemplates(): Promise<TemplateEntry[]> {
-  return request<TemplateEntry[]>('/templates')
+function queryString(query: TemplateQuery = {}): string {
+  const params = new URLSearchParams()
+  if (query.q) params.set('q', query.q)
+  if (query.app) params.set('app', query.app)
+  if (query.scope) params.set('scope', query.scope)
+  if (query.sort) params.set('sort', query.sort)
+  const text = params.toString()
+  return text ? `?${text}` : ''
+}
+
+export function listTemplates(query: TemplateQuery = {}): Promise<TemplateEntry[]> {
+  return request<TemplateEntry[]>(`/templates${queryString(query)}`)
+}
+
+export function getTemplate(id: string): Promise<TemplateDetail> {
+  return request<TemplateDetail>(`/templates/${encodeURIComponent(id)}`)
+}
+
+export function getSharedTemplate(token: string): Promise<TemplateDetail> {
+  return request<TemplateDetail>(`/templates/shared/${encodeURIComponent(token)}`)
+}
+
+export function importSharedTemplate(token: string): Promise<TemplateEntry> {
+  return request<TemplateEntry>(`/templates/shared/${encodeURIComponent(token)}/import`, {
+    method: 'POST',
+  })
+}
+
+export function setTemplateVisibility(
+  id: string,
+  visibility: string,
+): Promise<TemplateEntry> {
+  return request<TemplateEntry>(`/templates/${encodeURIComponent(id)}/visibility`, {
+    method: 'PATCH',
+    body: JSON.stringify({ visibility }),
+  })
 }
 
 export function exportTemplate(workflowId: string): Promise<TemplateFile> {
@@ -44,6 +85,13 @@ export function importTemplate(file: TemplateFile): Promise<TemplateEntry> {
   })
 }
 
-export function useTemplate(id: string): Promise<unknown> {
-  return request('/templates/' + encodeURIComponent(id) + '/use', { method: 'POST', body: '{}' })
+export function useTemplate(
+  id: string,
+  token?: string,
+  connections?: Record<string, string>,
+): Promise<unknown> {
+  return request(`/templates/${encodeURIComponent(id)}/use`, {
+    method: 'POST',
+    body: JSON.stringify({ token, connections }),
+  })
 }

@@ -8,9 +8,10 @@ import {
   contextCredential,
   type MastodonNotification,
 } from '../mastodon.client';
+import { seedOrAdvanceSnowflake } from '../../shared/poll-cursor';
 import {
-  latestNotificationId,
   NOTIFICATION_CURSOR,
+  notificationId,
   toNotificationEvent,
 } from '../mastodon.parse';
 import {
@@ -45,19 +46,6 @@ function selectedTypes(ctx: RunContext): string[] {
 function asList(outputs: Record<string, unknown>): MastodonNotification[] {
   const value = outputs?.notifications;
   return Array.isArray(value) ? (value as MastodonNotification[]) : [];
-}
-
-function newerThan(
-  items: MastodonNotification[],
-  cursor: string,
-): MastodonNotification[] {
-  return items.filter((item) => {
-    try {
-      return BigInt(item.id) > BigInt(cursor);
-    } catch {
-      return item.id > cursor;
-    }
-  });
 }
 
 export const newNotificationTrigger: PollingTrigger = {
@@ -107,17 +95,13 @@ export const newNotificationTrigger: PollingTrigger = {
     outputs: Record<string, unknown>,
     ctx: RunContext,
   ): Promise<TriggerEvent[]> {
-    const items = asList(outputs);
-    const latest = latestNotificationId(items);
-    const previous = await ctx.store.get<string>(NOTIFICATION_CURSOR);
-
-    if (previous === undefined) {
-      if (latest) await ctx.store.set(NOTIFICATION_CURSOR, latest);
-      return [];
-    }
-
-    const events = newerThan(items, previous).map(toNotificationEvent);
-    if (latest) await ctx.store.set(NOTIFICATION_CURSOR, latest);
-    return events;
+    const newer = await seedOrAdvanceSnowflake(
+      ctx.store,
+      NOTIFICATION_CURSOR,
+      asList(outputs),
+      notificationId,
+    );
+    if (newer === undefined) return [];
+    return newer.map(toNotificationEvent);
   },
 };

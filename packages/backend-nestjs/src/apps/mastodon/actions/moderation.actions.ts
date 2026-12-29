@@ -1,58 +1,6 @@
 import type { ActionDefinition } from '../../../workflow';
-import { contextCredential, idempotencyKey, request } from '../mastodon.client';
 import { accountOutputFields, accountSample } from '../mastodon.outputs';
-import { stringValue } from './status.actions';
-
-type Ctx = {
-  inputs: Record<string, unknown>;
-  credential?: { credentials: Record<string, unknown> };
-  runId?: string;
-  nodeId?: string;
-};
-
-function planFor(
-  ctx: Ctx,
-  id: string,
-  path: string,
-  body?: Record<string, unknown>,
-) {
-  const credential = contextCredential(ctx as never);
-  return {
-    calls: [
-      {
-        id,
-        method: 'POST' as const,
-        url: `${credential.instanceUrl}${path}`,
-        headers: {
-          Accept: 'application/json',
-          Authorization: `Bearer ${credential.accessToken}`,
-          'Idempotency-Key': idempotencyKey(ctx),
-        },
-        body,
-        outputs: {
-          id: '$.id',
-          acct: '$.acct',
-          displayName: '$.display_name',
-          followers: '$.followers_count',
-          statuses: '$.statuses_count',
-        },
-      },
-    ],
-  };
-}
-
-async function runCall(
-  ctx: Ctx,
-  path: string,
-  body?: Record<string, unknown>,
-): Promise<Record<string, unknown>> {
-  const credential = contextCredential(ctx as never);
-  return request<Record<string, unknown>>(credential, path, {
-    method: 'POST',
-    body: body ? JSON.stringify(body) : undefined,
-    headers: { 'Idempotency-Key': idempotencyKey(ctx) },
-  });
-}
+import { mastodonPlan, mastodonRun, stringValue } from '../mastodon.plan';
 
 const accountIdField = {
   key: 'id',
@@ -62,12 +10,22 @@ const accountIdField = {
   helpText: 'Use an output reference, e.g. {{ trigger.accountId }}',
 };
 
+const accountOutputs = {
+  id: '$.id',
+  acct: '$.acct',
+  displayName: '$.display_name',
+  followers: '$.followers_count',
+  statuses: '$.statuses_count',
+};
+
 function accountAction(
   key: string,
   name: string,
   description: string,
   suffix: string,
 ): ActionDefinition {
+  const pathFor = (ctx: { inputs: Record<string, unknown> }) =>
+    `/api/v1/accounts/${encodeURIComponent(stringValue(ctx.inputs.id))}/${suffix}`;
   return {
     key,
     name,
@@ -76,17 +34,15 @@ function accountAction(
     outputFields: accountOutputFields,
     sample: accountSample,
     plan(ctx) {
-      return planFor(
-        ctx,
-        key,
-        `/api/v1/accounts/${encodeURIComponent(stringValue(ctx.inputs.id))}/${suffix}`,
-      );
+      return mastodonPlan(ctx, {
+        id: key,
+        method: 'POST',
+        path: pathFor(ctx),
+        outputs: accountOutputs,
+      });
     },
     run(ctx) {
-      return runCall(
-        ctx,
-        `/api/v1/accounts/${encodeURIComponent(stringValue(ctx.inputs.id))}/${suffix}`,
-      );
+      return mastodonRun(ctx, pathFor(ctx), 'POST');
     },
   };
 }
@@ -145,49 +101,28 @@ export const reportAccount: ActionDefinition = {
   ],
   sample: { id: '7', comment: 'Spam' },
   plan(ctx) {
-    const body: Record<string, unknown> = {
-      account_id: stringValue(ctx.inputs.id),
-      comment: stringValue(ctx.inputs.comment),
-    };
-    const ids = stringValue(ctx.inputs.statusIds)
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean);
-    if (ids.length > 0) body.status_ids = ids;
-
-    const credential = contextCredential(ctx as never);
-    return {
-      calls: [
-        {
-          id: 'report',
-          method: 'POST',
-          url: `${credential.instanceUrl}/api/v1/reports`,
-          headers: {
-            Accept: 'application/json',
-            Authorization: `Bearer ${credential.accessToken}`,
-            'Idempotency-Key': idempotencyKey(ctx),
-          },
-          body,
-          outputs: { id: '$.id', comment: '$.comment' },
-        },
-      ],
-    };
-  },
-  run(ctx) {
-    const body: Record<string, unknown> = {
-      account_id: stringValue(ctx.inputs.id),
-      comment: stringValue(ctx.inputs.comment),
-    };
-    const ids = stringValue(ctx.inputs.statusIds)
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean);
-    if (ids.length > 0) body.status_ids = ids;
-    const credential = contextCredential(ctx as never);
-    return request<Record<string, unknown>>(credential, '/api/v1/reports', {
+    return mastodonPlan(ctx, {
+      id: 'report',
       method: 'POST',
-      body: JSON.stringify(body),
-      headers: { 'Idempotency-Key': idempotencyKey(ctx) },
+      path: '/api/v1/reports',
+      body: reportBody(ctx.inputs),
+      outputs: { id: '$.id', comment: '$.comment' },
     });
   },
+  run(ctx) {
+    return mastodonRun(ctx, '/api/v1/reports', 'POST', reportBody(ctx.inputs));
+  },
 };
+
+function reportBody(inputs: Record<string, unknown>): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    account_id: stringValue(inputs.id),
+    comment: stringValue(inputs.comment),
+  };
+  const ids = stringValue(inputs.statusIds)
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (ids.length > 0) body.status_ids = ids;
+  return body;
+}

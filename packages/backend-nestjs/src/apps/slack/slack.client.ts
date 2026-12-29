@@ -1,5 +1,6 @@
 import { ActionError } from '../../workflow';
 import type { RunContext, VerifiedCredential } from '../../workflow';
+import { requireAccessToken, retryAfterMs } from '../shared/http';
 
 export const SLACK_API = 'https://slack.com/api';
 
@@ -61,20 +62,11 @@ interface PermalinkResponse extends SlackResponse {
 }
 
 export function readAccessToken(credentials: Record<string, unknown>): string {
-  const token = credentials.accessToken;
-  if (typeof token !== 'string' || token.length === 0) {
-    throw new ActionError('Missing Slack access token', 'auth_expired');
-  }
-  return token;
+  return requireAccessToken(credentials, 'Slack');
 }
 
 export function getAccessToken(ctx: RunContext): string {
   return readAccessToken(ctx.credential?.credentials ?? {});
-}
-
-function retryAfterMs(res: Response): number | undefined {
-  const seconds = Number(res.headers.get('retry-after'));
-  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : undefined;
 }
 
 export async function slackFetch<T extends SlackResponse>(
