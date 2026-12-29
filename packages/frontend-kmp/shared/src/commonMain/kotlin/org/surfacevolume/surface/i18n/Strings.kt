@@ -8,6 +8,8 @@ import org.surfacevolume.core.RelativeTimeWords
 internal val catalogs: Map<Language, Map<S, String>> = mapOf(
     Language.EN to EnStrings,
     Language.FR to FrStrings,
+    Language.CA to CaStrings,
+    Language.ES to EsStrings,
 )
 
 internal fun lookup(catalog: Map<S, String>, key: S): String =
