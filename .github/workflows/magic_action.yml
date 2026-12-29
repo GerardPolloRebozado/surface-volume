@@ -420,3 +420,38 @@ jobs:
 
       - name: Audit web
         run: pnpm --filter surface-web audit --audit-level high
+
+  secret-scan:
+    name: Secret scan
+    if: ${{ !inputs.gcp_deploy }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Prepare reports
+        run: mkdir -p gitleaks-reports
+
+      - name: Scan working tree
+        run: |
+          docker run --rm \
+            -v "$PWD":/repo -v "$PWD/gitleaks-reports":/out -w /repo \
+            zricethezav/gitleaks:latest detect --no-git --config .gitleaks.toml \
+            --no-banner --redact --report-format json \
+            --report-path /out/gitleaks-tree.json
+
+      - name: Scan full history
+        run: |
+          docker run --rm \
+            -v "$PWD":/repo -v "$PWD/gitleaks-reports":/out -w /repo \
+            --security-opt=label=disable zricethezav/gitleaks:latest detect \
+            --config .gitleaks.toml --no-banner --redact --log-opts=--all \
+            --report-format json --report-path /out/gitleaks-history.json
+
+      - name: Upload reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gitleaks-reports
+          path: gitleaks-reports/

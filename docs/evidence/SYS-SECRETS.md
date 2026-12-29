@@ -116,18 +116,18 @@ report `no leaks found`.
 
 ## CI
 
-| Check | Where it belongs | Requirement |
+| Check | Where it runs | Requirement |
 |---|---|---|
-| `scan-secrets.sh` | intended PR and push gate | `actions/checkout` with `fetch-depth: 0`, gitleaks on `PATH`; full history is needed for the commit allowlist |
-| `check-logs-for-secrets.sh` | `workflow_dispatch` or nightly | Docker + Compose v2 on the runner; builds the three images and needs the stack ports free |
+| `Secret scan` in `.github/workflows/magic_action.yml` | every pull request, push to `dev`/`main`, and `workflow_dispatch` | `actions/checkout` with `fetch-depth: 0`, gitleaks `zricethezav/gitleaks:latest` via Docker; full history is needed for the commit allowlist. Fails on any finding and uploads `gitleaks-reports` |
+| `check-logs-for-secrets.sh` | local / manual | Docker + Compose v2; builds the three images and needs the stack ports free |
 
-Neither check is currently wired into `.github/workflows/magic_action.yml`; both
-are local/manual commands. The CI gate remains an open item, not a claim of
-automation.
+The PR gate runs the same two `gitleaks detect` invocations as
+`scripts/scan-secrets.sh` (working tree and `--log-opts=--all` history) with
+`.gitleaks.toml` and `--redact`, so reports never contain literal secrets. The
+log check stays out of the PR gate to avoid rebuilding three images on every push.
 
 The log check creates `surface-net` if it is missing, so a fresh runner needs no
-manual setup. Keeping it out of the PR gate avoids rebuilding three images on every
-push; the tree-and-history scan is the fast check that fails a PR.
+manual setup.
 
 ## Limits
 

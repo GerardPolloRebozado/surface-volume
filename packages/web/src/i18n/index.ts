@@ -1,6 +1,8 @@
 import { createContext, useContext } from 'react'
 
+import { ca } from './ca'
 import { en } from './en'
+import { es } from './es'
 import { fr } from './fr'
 import { DEFAULT_LOCALE, intlLocale, type Locale } from './locales'
 
@@ -12,7 +14,7 @@ export type MessageParams = Record<string, string | number>
 
 export type Translate = (key: MessageKey, params?: MessageParams) => string
 
-const catalogs: Record<Locale, Catalog> = { en, fr }
+const catalogs: Record<Locale, Catalog> = { en, fr, ca, es }
 
 function interpolate(template: string, params?: MessageParams): string {
   if (!params) return template
