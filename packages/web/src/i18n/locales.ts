@@ -1,4 +1,4 @@
-export const LOCALES = ['en', 'fr'] as const
+export const LOCALES = ['en', 'fr', 'ca', 'es'] as const
 
 export type Locale = (typeof LOCALES)[number]
 
@@ -9,11 +9,15 @@ export const LOCALE_COOKIE = 'area.lang'
 export const LOCALE_NAMES: Record<Locale, string> = {
   en: 'English',
   fr: 'Français',
+  ca: 'Català',
+  es: 'Español',
 }
 
 const INTL_LOCALES: Record<Locale, string> = {
   en: 'en-GB',
   fr: 'fr-FR',
+  ca: 'ca-ES',
+  es: 'es-ES',
 }
 
 export function isLocale(value: unknown): value is Locale {
