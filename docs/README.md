@@ -41,7 +41,8 @@ parallel; each duplicate carries a numbering note.
 [SYS-BACKUP](evidence/SYS-BACKUP.md),
 [SYS-OBS](evidence/SYS-OBS.md), [SYS-HEALTH](evidence/SYS-HEALTH.md),
 [AI-NODE](evidence/AI-NODE.md), [ENG-ADMIN](evidence/ENG-ADMIN.md),
-[ENG-RETRY](evidence/ENG-RETRY.md) and [ENG-ADR](evidence/ENG-ADR.md).
+[ENG-RETRY](evidence/ENG-RETRY.md), [ENG-ADR](evidence/ENG-ADR.md) and
+[demo workflow](evidence/demo-workflow.md).
 [Security evidence](security/) adds [SSRF](security/ssrf.md),
 [dependency scanning](security/dependency-scanning.md) and the
 [GDPR data inventory](security/gdpr-data-inventory.md).
