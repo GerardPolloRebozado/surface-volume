@@ -43,9 +43,37 @@ Lint is `pnpm --filter backend-nestjs run lint:check` (ESLint flat config in
 | `kotlin` | `:androidApp:lintDebug`, `:core:jvmTest :shared:jvmTest`, `:androidApp:assembleDebug` |
 
 `test:openapi` (`test/openapi.e2e-spec.ts`) boots `AppModule`, serves the document
-built by `src/openapi.ts` (the same one `main.ts` serves) and fails once per MVP
-route missing from `GET /api-json`. Add a route to `MVP_ROUTES` when a client starts
-calling it.
+built by `src/openapi.ts` (the same one `main.ts` serves) and compares it with the
+routes Nest actually registered and with what they actually answer. ts-jest runs the
+`@nestjs/swagger` compiler plugin with the options from `nest-cli.json`
+(`test/swagger-plugin-transformer.js`), so the test sees the same document as
+`nest build`. It fails when:
+
+- a registered route is missing from the document, the document lists a route that
+  does not exist, two handlers share a method and path, or a route is hidden with
+  `@ApiExcludeController`/`@ApiExcludeEndpoint` without being in
+  `EXCLUDED_FROM_OPENAPI` (only `/internal/*`, which the runner calls);
+- a route in `CLIENT_ROUTES` disappears;
+- an operation has no summary, an undeclared path parameter, a success status other
+  than the one the handler sends (`@HttpCode`, else 201 for POST, 200 otherwise), a
+  2xx body without a concrete schema (a bare `{ type: object }` counts as none), or an
+  error response without a schema;
+- a route that is not `@Public()` lacks bearer security and an `ErrorResponseDto`
+  401, or a `@Public()` route declares bearer security; a `RolesGuard` route lacks
+  a 403;
+- a route whose `@Body()` or `@Query()` class has validation rules does not
+  document a 400;
+- a real call answers with a status the operation does not document, or with a body
+  that does not match the documented schema. Validation is strict: a property the
+  server returns but the schema does not declare fails (`test/openapi-schema.ts`).
+  Calls cover every protected route anonymously (401), every admin route as a
+  non-admin (403), the signed-in reads, unknown ids (404), invalid bodies and
+  queries (400), and a workflow lifecycle with a manual run, so the run
+  endpoints are checked with real rows.
+  The test signs up a throwaway user and erases it through `POST /gdpr/erasure`.
+
+Protected controllers use `@ApiAuthenticated()` (`src/common/`); error responses use
+`ErrorResponseDto`. Add a route to `CLIENT_ROUTES` when a client starts calling it.
 
 Client generation: the old `build.yml` was removed in `c472b86`. The `openapi` job
 replaces it: it starts the built server, fetches `/api-json`, runs

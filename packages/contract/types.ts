@@ -97,6 +97,7 @@ export interface ConnectionResource {
   appName: string
   account: string | null
   status: ConnectionStatus
+  lastError?: string | null
 }
 
 export interface WorkflowListItem {
@@ -131,7 +132,7 @@ export interface CatalogueField {
   secret?: boolean
   helpText?: string
   default?: unknown
-  choices?: { value: string; label: string }[]
+  choices?: Record<string, string>
   list?: boolean
 }
 
@@ -240,6 +241,8 @@ export interface CustomTrigger {
 
 export interface CustomConnectorSpec {
   name: string
+  color?: string
+  icon?: string
   auth: { type: 'none' | 'api_key'; fields?: CustomField[]; tokenField?: string }
   verifyUrl?: string
   authHeaders?: Record<string, string>
@@ -275,6 +278,7 @@ export interface ActionPlan {
 export interface OidcProvider {
   id: string
   name: string
+  iconUrl: string | null
 }
 
 export interface OidcAuthorizeResponse {
@@ -501,4 +505,15 @@ export interface TemplateEntry {
 
 export interface TemplateDetail extends TemplateEntry {
   definition: Record<string, unknown>
+}
+
+export interface ErrorResponse {
+  statusCode: number
+  message: string | string[]
+  error?: string
+  errorCode?: string
+}
+
+export interface ReasonErrorResponse {
+  reason: string
 }

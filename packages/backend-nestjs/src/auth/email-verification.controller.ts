@@ -19,6 +19,8 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { ApiAuthenticated } from '../common/api-authenticated.decorator.js';
+import { ErrorResponseDto } from '../common/error-response.dto.js';
 import { User } from '../generated/prisma/client';
 import { VerifyEmailDto, VerifyEmailResponseDto } from './auth.dto.js';
 
@@ -39,6 +41,7 @@ export class EmailVerificationController {
   })
   @ApiBadRequestResponse({
     description: 'Invalid or expired link',
+    type: ErrorResponseDto,
   })
   async verify(@Body() body: VerifyEmailDto): Promise<VerifyEmailResponseDto> {
     const verified = await this.emailVerificationService.verify(body.token);
@@ -50,12 +53,14 @@ export class EmailVerificationController {
 
   @Post('verification')
   @HttpCode(202)
+  @ApiAuthenticated()
   @ApiOperation({ summary: 'Resend verification email to current user' })
   @ApiAcceptedResponse({
     description: 'Verification email sent',
   })
   @ApiConflictResponse({
     description: 'Email address already verified',
+    type: ErrorResponseDto,
   })
   async resend(@CurrentUser() user: User): Promise<void> {
     if (user.emailVerifiedAt) {

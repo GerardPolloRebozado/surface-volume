@@ -1,13 +1,25 @@
+import { Public } from '@nestjs/authentication';
 import { Controller, Get } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import {
+  ApiOkResponse,
+  ApiOperation,
+  ApiProperty,
+  ApiTags,
+} from '@nestjs/swagger';
+
+export class PingDto {
+  @ApiProperty({ enum: ['ok'] })
+  status: 'ok';
+}
 
 @Controller('ping')
 @ApiTags('ping')
+@Public()
 export class PingController {
   @Get()
-  @ApiOperation({ summary: 'Health check endpoint' })
-  @ApiResponse({ status: 200, description: 'Server is running' })
-  ping() {
+  @ApiOperation({ summary: 'Check that the API answers' })
+  @ApiOkResponse({ description: 'Server is running', type: PingDto })
+  ping(): PingDto {
     return { status: 'ok' };
   }
 }

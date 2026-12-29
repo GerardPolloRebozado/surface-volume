@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { APP_PIPE } from '@nestjs/core';
+import { requestValidationPipe } from './common/request-validation';
 import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -89,7 +91,10 @@ const crons =
     TemplatesModule,
   ],
   controllers: [AppController, PingController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    { provide: APP_PIPE, useFactory: requestValidationPipe },
+  ],
 })
 export class AppModule {
   static setupSwagger(app: INestApplication): void {

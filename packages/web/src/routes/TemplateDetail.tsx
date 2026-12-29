@@ -106,7 +106,7 @@ function Detail({ id }: { id: string }) {
                       >
                         <option value="">—</option>
                         {connections.filter((item) => item.appId === app && item.status === 'active').map((item) => (
-                          <option key={item.id} value={item.id}>{item.displayName}</option>
+                          <option key={item.id} value={item.id}>{item.account ?? item.appName}</option>
                         ))}
                       </select>
                     </label>

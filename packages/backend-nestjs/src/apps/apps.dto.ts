@@ -1,4 +1,9 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptions,
+  ApiPropertyOptional,
+  getSchemaPath,
+} from '@nestjs/swagger';
 import { IsObject } from 'class-validator';
 
 export const CATALOGUE_SCHEMA_VERSION = '1.0';
@@ -33,7 +38,15 @@ export class AppFieldDto {
   @ApiPropertyOptional()
   helpText?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({
+    oneOf: [
+      { type: 'string' },
+      { type: 'number' },
+      { type: 'boolean' },
+      { type: 'array', items: { type: 'string' } },
+      { type: 'object', additionalProperties: true },
+    ],
+  })
   default?: unknown;
 
   @ApiPropertyOptional()
@@ -48,6 +61,14 @@ export class AppFieldDto {
   })
   choices?: Record<string, string>;
 }
+
+const FIELDS_BY_KEY: ApiPropertyOptions = {
+  type: 'object',
+  additionalProperties: {
+    type: 'array',
+    items: { $ref: getSchemaPath(AppFieldDto) },
+  },
+};
 
 export class AppAuthDto {
   @ApiProperty({
@@ -81,28 +102,16 @@ export class AppCatalogueDto {
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
   actions: Record<string, string>;
 
-  @ApiProperty({
-    type: 'object',
-    additionalProperties: { type: 'object' },
-  })
+  @ApiProperty(FIELDS_BY_KEY)
   triggerFields: Record<string, AppFieldDto[]>;
 
-  @ApiProperty({
-    type: 'object',
-    additionalProperties: { type: 'object' },
-  })
+  @ApiProperty(FIELDS_BY_KEY)
   actionFields: Record<string, AppFieldDto[]>;
 
-  @ApiProperty({
-    type: 'object',
-    additionalProperties: { type: 'object' },
-  })
+  @ApiProperty(FIELDS_BY_KEY)
   triggerOutputs: Record<string, AppFieldDto[]>;
 
-  @ApiProperty({
-    type: 'object',
-    additionalProperties: { type: 'object' },
-  })
+  @ApiProperty(FIELDS_BY_KEY)
   actionOutputs: Record<string, AppFieldDto[]>;
 
   @ApiProperty({
