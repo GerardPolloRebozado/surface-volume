@@ -19,8 +19,8 @@ to `IMPLEMENTED`. The rest of this snapshot still describes the 1 December tree.
 
 **Bottom line (1 December):** the common base is largely implemented (OIDC, EN/FR,
 the WCAG audit and generic key-path validation were the holes; CI lint/test/build
-and an OpenAPI route test now run on PRs). OIDC was closed on 7 December; EN/FR
-and the WCAG audits were closed later. Generic key-path validation remains. Of the
+and an OpenAPI route test now run on PRs). OIDC was closed on 7 December; EN/FR,
+the WCAG audits and declared key-path validation were closed later. Of the
 24 catalogue features, **4 are implemented, 9 are partial, 11 are absent**.
 GitHub state is not reliable: two delivered issues are still open and one
 implemented feature was reverted — see [§4](#4-github-issues-vs-reality).

@@ -97,4 +97,13 @@ describe('web accessibility contracts', () => {
     assert.doesNotMatch(builder, /window\.location\.href = appId/)
     assert.doesNotMatch(builder, /field\.choices\.map/)
   })
+
+  it('lets the audit script take Node, JDK, and Android paths from the environment', () => {
+    const script = readFileSync(join(root, '../../../scripts/audit-a11y.sh'), 'utf8')
+    assert.doesNotMatch(script, /\/opt\/homebrew/)
+    assert.match(script, /NODE_BIN/)
+    assert.match(script, /JAVA_HOME/)
+    assert.match(script, /ANDROID_HOME/)
+    assert.match(script, /ANDROID_SDK_ROOT/)
+  })
 })

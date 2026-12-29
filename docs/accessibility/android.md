@@ -12,6 +12,8 @@ This audit uses **WCAG 2.2 AA**. Automated Android checks cover less of WCAG tha
 bash scripts/audit-a11y.sh
 ```
 
+The script uses `java` and the Android SDK from `PATH`. Optional overrides: `JAVA_HOME`, `ANDROID_HOME` or `ANDROID_SDK_ROOT`.
+
 Android portion:
 
 ```bash

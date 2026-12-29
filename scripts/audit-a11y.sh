@@ -5,12 +5,33 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPORTS="$ROOT/docs/accessibility/reports"
 WEB_URL="${A11Y_WEB_URL:-http://localhost:4321}"
 API_URL="${A11Y_API_URL:-http://localhost:8080}"
-JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home}"
-ANDROID_HOME="${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}"
-NODE_BIN="${NODE_BIN:-/opt/homebrew/opt/node@24/bin}"
 
-export PATH="$NODE_BIN:$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-export JAVA_HOME ANDROID_HOME ANDROID_SDK_ROOT="$ANDROID_HOME"
+prepend_dir() {
+  local dir="$1"
+  if [[ -n "$dir" && -d "$dir" ]]; then
+    PATH="$dir:$PATH"
+  fi
+}
+
+if [[ -n "${NODE_BIN:-}" ]]; then
+  if [[ -d "$NODE_BIN" ]]; then
+    prepend_dir "$NODE_BIN"
+  elif [[ -x "$NODE_BIN" ]]; then
+    prepend_dir "$(dirname "$NODE_BIN")"
+  fi
+fi
+if [[ -n "${JAVA_HOME:-}" ]]; then
+  prepend_dir "$JAVA_HOME/bin"
+  export JAVA_HOME
+fi
+ANDROID_SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+if [[ -n "$ANDROID_SDK" ]]; then
+  export ANDROID_HOME="$ANDROID_SDK"
+  export ANDROID_SDK_ROOT="$ANDROID_SDK"
+  prepend_dir "$ANDROID_SDK/platform-tools"
+  prepend_dir "$ANDROID_SDK/emulator"
+fi
+export PATH
 export A11Y_WEB_URL="$WEB_URL" A11Y_API_URL="$API_URL"
 unset PLAYWRIGHT_BROWSERS_PATH
 

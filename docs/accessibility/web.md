@@ -14,7 +14,7 @@ API on `:8080` and web on `:4321` must already be up. Then:
 bash scripts/audit-a11y.sh
 ```
 
-That script unsets `PLAYWRIGHT_BROWSERS_PATH`, runs `tools/a11y/contrast.mjs` and `tools/a11y/web-audit.mjs`, then `:androidApp:lintDebug` and `:shared:jvmTest`. Committed raw output lives in [`reports/`](reports/) (`contrast.json`, `contrast.txt`, `web-axe.json`, `web-summary.json`, `web-audit.txt`, Android lint XML/HTML). The first run, before the fixes below, is kept in [`reports/baseline/`](reports/baseline/).
+That script uses `node`, `java`, and the Android SDK from `PATH`. Optional overrides: `NODE_BIN`, `JAVA_HOME`, `ANDROID_HOME` or `ANDROID_SDK_ROOT`. It unsets `PLAYWRIGHT_BROWSERS_PATH`, runs `tools/a11y/contrast.mjs` and `tools/a11y/web-audit.mjs`, then `:androidApp:lintDebug` and `:shared:jvmTest`. Committed raw output lives in [`reports/`](reports/) (`contrast.json`, `contrast.txt`, `web-axe.json`, `web-summary.json`, `web-audit.txt`, Android lint XML/HTML). The first run, before the fixes below, is kept in [`reports/baseline/`](reports/baseline/).
 
 Web-only re-run:
 
