@@ -1,5 +1,6 @@
 import type { AppCatalogueEntry, ConnectionResource, CustomConnectorResource, CustomConnectorSpec } from '@/data/contract'
 import { PUBLIC_BACKEND_URL } from './api-client'
+import { apiError } from './api-error'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${PUBLIC_BACKEND_URL}${path}`, {
@@ -7,10 +8,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) },
     credentials: 'include',
   })
-  if (!response.ok) {
-    const detail = await response.text().catch(() => '')
-    throw new Error(detail || `Request failed (${response.status})`)
-  }
+  if (!response.ok) throw await apiError(response)
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
 }

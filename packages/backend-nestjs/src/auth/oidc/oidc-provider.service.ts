@@ -30,6 +30,8 @@ export interface OidcProviderRecord {
   allowedRedirectUris: string[];
   timeoutMs: number;
   allowHttp: boolean;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 @Injectable()
@@ -207,6 +209,8 @@ export class OidcProviderService {
       allowedRedirectUris: [DEFAULT_REDIRECT_URI],
       timeoutMs: 10_000,
       allowHttp: ALLOW_HTTP,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
     } as OidcProviderRecord;
   }
 }
