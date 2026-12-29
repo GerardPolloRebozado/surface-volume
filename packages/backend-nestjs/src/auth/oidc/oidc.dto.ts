@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString, MinLength } from 'class-validator';
 
-export class OidcProviderDto {
+export class OidcSignInProviderDto {
   @ApiProperty({ example: 'epitech', description: 'Provider id used in URLs' })
   id: string;
 
@@ -10,11 +10,17 @@ export class OidcProviderDto {
     description: 'Human-readable provider name',
   })
   name: string;
+
+  @ApiProperty({
+    nullable: true,
+    description: 'Icon shown on the sign-in button',
+  })
+  iconUrl: string | null;
 }
 
 export class OidcProvidersResponseDto {
-  @ApiProperty({ type: [OidcProviderDto] })
-  providers: OidcProviderDto[];
+  @ApiProperty({ type: [OidcSignInProviderDto] })
+  providers: OidcSignInProviderDto[];
 }
 
 export class OidcAuthorizeQueryDto {
@@ -46,13 +52,20 @@ export class OidcAuthorizeResponseDto {
 }
 
 export class OidcCallbackQueryDto {
-  @ApiProperty({ description: 'Authorization code returned by the provider' })
+  @ApiPropertyOptional({
+    description:
+      'Authorization code returned by the provider; absent when the provider reports an error',
+  })
+  @IsOptional()
   @IsString()
-  code: string;
+  code?: string;
 
-  @ApiProperty({ description: 'State returned unchanged by the provider' })
+  @ApiPropertyOptional({
+    description: 'State returned unchanged by the provider',
+  })
+  @IsOptional()
   @IsString()
-  state: string;
+  state?: string;
 }
 
 export class OidcCallbackDto {

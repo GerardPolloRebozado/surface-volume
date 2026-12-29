@@ -1,15 +1,6 @@
-import type { ErrorKind, RunStatus } from '@/data/contract'
+import type { WorkflowRun } from '@/data/contract'
 
-export interface RunListItem {
-  id: string
-  workflowId: string
-  status: RunStatus
-  mode: string
-  queuedAt: string
-  startedAt: string | null
-  finishedAt: string | null
-  errorKind: ErrorKind | null
-  errorMessage: string | null
+export interface RunListItem extends WorkflowRun {
   workflow: { name: string }
 }
 

@@ -1,5 +1,6 @@
-import type { TemplateDetail, TemplateEntry, TemplateFile } from '@/data/contract'
+import type { TemplateDetail, TemplateEntry, TemplateFile, WorkflowResource } from '@/data/contract'
 import { PUBLIC_BACKEND_URL } from './api-client'
+import { apiError } from './api-error'
 
 export interface TemplateQuery {
   q?: string
@@ -14,11 +15,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) },
     credentials: 'include',
   })
-  if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as { message?: string | string[] } | null
-    const message = Array.isArray(body?.message) ? body?.message.join(', ') : body?.message
-    throw new Error(message ?? `Request failed (${response.status})`)
-  }
+  if (!response.ok) throw await apiError(response)
   return (await response.json()) as T
 }
 
@@ -89,7 +86,7 @@ export function useTemplate(
   id: string,
   token?: string,
   connections?: Record<string, string>,
-): Promise<unknown> {
+): Promise<WorkflowResource> {
   return request(`/templates/${encodeURIComponent(id)}/use`, {
     method: 'POST',
     body: JSON.stringify({ token, connections }),

@@ -1,10 +1,17 @@
 import { Public } from '@nestjs/authentication';
 import { Controller, Get } from '@nestjs/common';
+import {
+  ApiOkResponse,
+  ApiOperation,
+  ApiServiceUnavailableResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { HealthCheck, HealthCheckService } from '@nestjs/terminus';
 import { AuthProvidersHealthIndicator } from './auth-providers.health';
 import { DatabaseHealthIndicator } from './database.health';
 import { RedisHealthIndicator } from './redis.health';
 import { WorkerHealthIndicator } from './worker.health';
+import { LivenessDto, ReadinessDto } from './health.dto';
 
 export type LivenessBody = {
   status: 'ok';
@@ -21,6 +28,7 @@ export function livenessBody(
 }
 
 @Public()
+@ApiTags('Health')
 @Controller('health')
 export class HealthController {
   constructor(
@@ -32,12 +40,19 @@ export class HealthController {
   ) {}
 
   @Get()
+  @ApiOperation({ summary: 'Liveness: the process is up' })
+  @ApiOkResponse({ type: LivenessDto })
   liveness(): LivenessBody {
     return livenessBody();
   }
 
   @Get('ready')
-  @HealthCheck()
+  @HealthCheck({ swaggerDocumentation: false })
+  @ApiOperation({
+    summary: 'Readiness: database, Redis, worker and auth providers',
+  })
+  @ApiOkResponse({ type: ReadinessDto })
+  @ApiServiceUnavailableResponse({ type: ReadinessDto })
   readiness() {
     return this.health.check([
       () => this.database.pingCheck(),

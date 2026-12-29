@@ -346,9 +346,15 @@ object MobileApi {
             val body = serializerJson.encodeToString(OidcCallbackRequest(code, state, redirectUri))
             val response = request(config, "/auth/oidc/callback", HttpMethod.Post, body, client)
             if (response.status == HttpStatusCode.Conflict) {
-                val error = response.body<OidcLinkRequiredResponse>()
-                if (error.code == "LINK_REQUIRED") {
-                    return OidcCallbackOutcome.LinkRequired(error.linkToken, error.email)
+                val linkRequired = try {
+                    response.body<OidcLinkRequiredResponse>()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
+                if (linkRequired?.code == "LINK_REQUIRED") {
+                    return OidcCallbackOutcome.LinkRequired(linkRequired.linkToken, linkRequired.email)
                 }
             }
             if (!response.status.isSuccess()) {

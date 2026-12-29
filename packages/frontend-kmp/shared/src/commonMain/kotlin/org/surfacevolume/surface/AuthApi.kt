@@ -96,7 +96,7 @@ object AuthApi {
     suspend fun signOut(config: ApiConfig, token: String?): Result<Boolean> {
         val client = createClient(config.baseUrl)
         return try {
-            val response: HttpResponse<kotlin.Unit> = client.authControllerSignOut()
+            val response = client.authControllerSignOut()
             AuthSession.clear()
             Result.success(response.success)
         } catch (e: Exception) {

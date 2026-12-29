@@ -145,7 +145,7 @@ jobs:
       - name: Migrate
         run: pnpm exec prisma migrate deploy
 
-      - name: MVP routes are in the served OpenAPI document
+      - name: Served OpenAPI document matches the API
         run: pnpm run test:openapi
 
       - name: Build

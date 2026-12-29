@@ -7,6 +7,7 @@ import type {
   AdminUserRole,
 } from '@/data/contract'
 import { PUBLIC_BACKEND_URL } from './api-client'
+import { apiError } from './api-error'
 
 export interface AdminUserQuery {
   q?: string
@@ -22,11 +23,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) },
     credentials: 'include',
   })
-  if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as { message?: string | string[] } | null
-    const message = Array.isArray(body?.message) ? body?.message.join(', ') : body?.message
-    throw new Error(message ?? `Request failed (${response.status})`)
-  }
+  if (!response.ok) throw await apiError(response)
   return (await response.json()) as T
 }
 

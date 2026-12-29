@@ -1,5 +1,6 @@
 import type { RunDetail, WorkflowListItem, WorkflowResource } from '@/data/contract'
 import { PUBLIC_BACKEND_URL } from './api-client'
+import { apiError } from './api-error'
 
 async function request<T>(
   path: string,
@@ -11,10 +12,7 @@ async function request<T>(
     // The HttpOnly cookie is sent by the browser; JS never handles a token.
     credentials: 'include',
   })
-  if (!response.ok) {
-    const detail = await response.text().catch(() => '')
-    throw new Error(detail || `Request failed (${response.status})`)
-  }
+  if (!response.ok) throw await apiError(response)
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
 }

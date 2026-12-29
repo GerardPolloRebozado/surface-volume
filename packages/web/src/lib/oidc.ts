@@ -1,10 +1,7 @@
+import type { OidcProvider } from '@/data/contract'
 import { PUBLIC_BACKEND_URL } from './api-client'
 
-export interface OidcProvider {
-  id: string
-  name: string
-  iconUrl?: string | null
-}
+export type { OidcProvider }
 
 export interface OidcAuthorizeResult {
   url: string

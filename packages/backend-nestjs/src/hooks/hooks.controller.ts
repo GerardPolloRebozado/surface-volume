@@ -1,10 +1,45 @@
 import { Public } from '@nestjs/authentication';
 import { Controller, Get, Param, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import {
+  ApiExtraModels,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+  ApiUnauthorizedResponse,
+  getSchemaPath,
+} from '@nestjs/swagger';
+import { ErrorResponseDto } from '../common/error-response.dto';
 import { HooksService, type WebhookRequest } from './hooks.service';
+import { SlackEventAckDto, WebhookAckDto } from './hooks.dto';
 import { SlackEventsService } from './slack-events.service';
 
+const WEBHOOK_ANSWER = {
+  description:
+    'Event accepted, or the answer a provider handshake expects (for example an echoed challenge)',
+  schema: {
+    oneOf: [
+      { $ref: getSchemaPath(WebhookAckDto) },
+      { type: 'object', additionalProperties: true },
+      { type: 'string' },
+    ],
+  },
+};
+
+const UNKNOWN_HOOK = {
+  description: 'No enabled webhook trigger has this token',
+  type: ErrorResponseDto,
+};
+
+const BAD_SIGNATURE = {
+  description: 'The provider signature does not verify',
+  type: ErrorResponseDto,
+};
+
 @Public()
+@ApiTags('Hooks')
+@ApiExtraModels(WebhookAckDto)
 @Controller('hooks')
 export class HooksController {
   constructor(
@@ -13,6 +48,13 @@ export class HooksController {
   ) {}
 
   @Post('slack/:appId')
+  @ApiOperation({ summary: 'Receive a Slack Events API delivery' })
+  @ApiOkResponse({ type: SlackEventAckDto })
+  @ApiUnauthorizedResponse(BAD_SIGNATURE)
+  @ApiNotFoundResponse({
+    description: 'Unknown Slack app id',
+    type: ErrorResponseDto,
+  })
   async slackEvents(
     @Param('appId') appId: string,
     @Req() request: Request,
@@ -26,6 +68,10 @@ export class HooksController {
   }
 
   @Get(':token')
+  @ApiOperation({ summary: 'Answer a provider webhook verification request' })
+  @ApiOkResponse(WEBHOOK_ANSWER)
+  @ApiUnauthorizedResponse(BAD_SIGNATURE)
+  @ApiNotFoundResponse(UNKNOWN_HOOK)
   async handshake(
     @Param('token') token: string,
     @Req() request: Request,
@@ -35,6 +81,10 @@ export class HooksController {
   }
 
   @Post(':token')
+  @ApiOperation({ summary: 'Receive a provider webhook delivery' })
+  @ApiOkResponse(WEBHOOK_ANSWER)
+  @ApiUnauthorizedResponse(BAD_SIGNATURE)
+  @ApiNotFoundResponse(UNKNOWN_HOOK)
   async receive(
     @Param('token') token: string,
     @Req() request: Request,

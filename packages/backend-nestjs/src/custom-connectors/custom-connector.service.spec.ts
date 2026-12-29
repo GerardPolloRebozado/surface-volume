@@ -8,10 +8,14 @@ jest.mock('@nestjs/swagger', () => ({
 jest.mock('@nestjs/common', () => ({
   Injectable: () => () => undefined,
   NotFoundException: class extends Error {},
+  BadRequestException: class BadRequestException extends Error {},
+  ConflictException: class ConflictException extends Error {},
 }));
 
 jest.mock('../prisma/prisma.service', () => ({ PrismaService: class {} }));
 
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client.js';
 import { CustomConnectorService } from './custom-connector.service';
 import type { CustomConnectorSpec } from './custom-connector.types';
 
@@ -92,5 +96,31 @@ describe('CustomConnectorService', () => {
         where: expect.objectContaining({ ownerId: 'user-1' }),
       }),
     );
+  });
+
+  it('rejects an invalid spec as a bad request', async () => {
+    const prisma = makePrisma();
+    const service = new CustomConnectorService(prisma as never);
+    const invalid = { ...spec, actions: [], triggers: [] };
+
+    await expect(
+      service.create('user-1', { slug: 'acme', spec: invalid } as never),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rejects a slug the owner already uses as a conflict', async () => {
+    const duplicate = new Prisma.PrismaClientKnownRequestError('duplicate', {
+      code: 'P2002',
+      clientVersion: 'test',
+    });
+    const prisma = {
+      ...makePrisma(),
+      $transaction: jest.fn().mockRejectedValue(duplicate),
+    };
+    const service = new CustomConnectorService(prisma as never);
+
+    await expect(
+      service.create('user-1', { slug: 'acme', spec } as never),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 });

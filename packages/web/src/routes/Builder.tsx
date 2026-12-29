@@ -615,7 +615,7 @@ function BuilderInner({
     setMessage('')
     setMessageAlert(false)
     try {
-      await saveWorkflow(workflowId, { name, definition: definition() })
+      await saveWorkflow(workflowId, { name: name.trim() || t('workflows.untitled'), definition: definition() })
       setDirty(false)
       setSaved(true)
       return true
