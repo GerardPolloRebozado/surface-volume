@@ -52,5 +52,9 @@ grep -q 'image_tag: ${{ github.sha }}' "$magic" || fail "GCP after images does n
 if grep -q 'workflow_run:' "$deploy"; then
   fail "Deploy still starts from every MAGIC ACTION completion"
 fi
+run_tf="$root/deploy/gcp/run.tf"
+latest=$(grep -c 'TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST' "$run_tf" || true)
+[ "$latest" = "3" ] || fail "Cloud Run services must send 100% traffic to LATEST"
+grep -q 'serve-latest.sh' "$deploy" || fail "Deploy does not unstick pinned Cloud Run traffic after apply"
 
 printf 'ok\n'

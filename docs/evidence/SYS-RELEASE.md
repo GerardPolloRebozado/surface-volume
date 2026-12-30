@@ -65,11 +65,11 @@ gh workflow run deploy.yml --repo GerardPolloRebozado/surface-volume
 gh workflow run deploy.yml --repo GerardPolloRebozado/surface-volume -f image_tag=<short-sha>
 ```
 
-A push to `main` runs Deploy after the image job publishes GHCR tags (`production`, `latest`, and the short SHA). That call does not wait for the GitHub Release job. With `DEPLOY=false` that run only destroys. Monday’s scheduled MAGIC ACTION does not deploy.
+A push to `main` runs Deploy after the image job publishes GHCR tags (`production`, `latest`, and the short SHA). That call does not wait for the GitHub Release job. After apply, traffic is forced to the latest Cloud Run revision so a previous rollback cannot keep serving an old image. With `DEPLOY=false` that run only destroys. Monday’s scheduled MAGIC ACTION does not deploy.
 
 ### Rollback
 
-Deploy records the Cloud Run revisions that are serving, applies the new tag, then checks `/health` and `/api/health`. If the commit or version does not match, it runs `gcloud run services update-traffic` back to those revisions and the job fails. No one has to click a console button.
+Deploy records the Cloud Run revisions that are serving, applies the new tag, sends 100% of traffic to LATEST, then checks `/health` and `/api/health`. If the commit or version does not match, it runs `gcloud run services update-traffic` back to those revisions and the job fails. No one has to click a console button. The next successful apply unsticks that pin.
 
 To show it: deploy a real tag first (so a previous revision exists), then:
 

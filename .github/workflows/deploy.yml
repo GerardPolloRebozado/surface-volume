@@ -126,6 +126,12 @@ jobs:
             -var="observability=${TF_VAR_observability}" \
             -var="image_tag=${{ steps.target.outputs.tag }}"
 
+      - name: Send traffic to the new revisions
+        if: steps.target.outputs.enabled == 'true'
+        run: |
+          sh deploy/gcp/serve-latest.sh "$GCP_PROJECT" "$GCP_REGION" \
+            surface-backend surface-web surface-runner
+
       - name: Grafana URL
         working-directory: deploy/gcp
         run: |
