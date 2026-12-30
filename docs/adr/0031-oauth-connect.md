@@ -1,4 +1,4 @@
-# ADR 0019 — Delegated OAuth connect
+# ADR 0031 — Delegated OAuth connect
 
 - Status: Accepted
 - Date: 2026-12-13

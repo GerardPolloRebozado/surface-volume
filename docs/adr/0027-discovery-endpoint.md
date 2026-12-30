@@ -1,4 +1,4 @@
-# ADR 0015 — Public service discovery endpoint
+# ADR 0027 — Public service discovery endpoint
 
 - Status: **Accepted**
 - Date: 2026-12-07

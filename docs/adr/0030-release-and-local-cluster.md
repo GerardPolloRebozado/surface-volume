@@ -1,4 +1,4 @@
-# ADR 0017 — Release switch and local Kubernetes
+# ADR 0030 — Release switch and local Kubernetes
 
 - Status: **Accepted**
 - Date: 2026-12-07
