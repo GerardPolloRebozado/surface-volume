@@ -156,6 +156,11 @@ resource "google_cloud_run_v2_service" "backend" {
     }
   }
 
+  traffic {
+    type    = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST"
+    percent = 100
+  }
+
   depends_on = [
     google_secret_manager_secret_iam_member.jwt,
     google_secret_manager_secret_iam_member.internal,
@@ -246,6 +251,11 @@ resource "google_cloud_run_v2_service" "web" {
         timeout_seconds       = 5
       }
     }
+  }
+
+  traffic {
+    type    = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST"
+    percent = 100
   }
 
   depends_on = [google_cloud_run_v2_service.backend]
@@ -341,6 +351,11 @@ resource "google_cloud_run_v2_service" "runner" {
         }
       }
     }
+  }
+
+  traffic {
+    type    = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST"
+    percent = 100
   }
 
   depends_on = [
