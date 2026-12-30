@@ -54,7 +54,11 @@ Record on a machine with the full stack running (datastores, API, runner, web):
 Automated rehearsal of exactly this flow was run on 2026-12-30 (headless
 browser): sign-in, builder test run succeeded, run detail showed all six
 steps with interpolated inputs, no dead letters (recorded on issue #258).
-The recording itself is still to capture before the defence.
+A screen recording of that automated run is committed at
+[demo-recording.webm](defence/demo-recording.webm): sign-in as the seeded
+demo user, builder test run to "Run Succeeded", then the run detail page.
+Re-record with a real browser before the defence if a human-paced take is
+preferred; the steps above are the script.
 
 ## Rehearsal checklist (2027-01-02)
 
