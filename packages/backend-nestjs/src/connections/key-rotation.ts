@@ -101,7 +101,9 @@ export function planAadBinding(
 
   for (const row of rows) {
     try {
-      if (crypto.isBoundToConnection(row.connection, row.blob, row.keyVersion)) {
+      if (
+        crypto.isBoundToConnection(row.connection, row.blob, row.keyVersion)
+      ) {
         plan.current += 1;
         continue;
       }

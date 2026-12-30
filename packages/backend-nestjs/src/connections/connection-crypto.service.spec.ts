@@ -165,12 +165,14 @@ describe('ConnectionCryptoService', () => {
       { accessToken: token },
     );
 
-    expect(crypto.decryptForConnection(identity, credentialsEnc, keyVersion)).toEqual({
+    expect(
+      crypto.decryptForConnection(identity, credentialsEnc, keyVersion),
+    ).toEqual({
       accessToken: token,
     });
-    expect(crypto.isBoundToConnection(identity, credentialsEnc, keyVersion)).toBe(
-      true,
-    );
+    expect(
+      crypto.isBoundToConnection(identity, credentialsEnc, keyVersion),
+    ).toBe(true);
     const otherRow = { ...identity, userId: 'user-2' };
     expect(() =>
       crypto.decryptForConnection(otherRow, credentialsEnc, keyVersion),
@@ -190,10 +192,18 @@ describe('ConnectionCryptoService', () => {
     };
 
     expect(
-      crypto.decryptForConnection(identity, legacy.credentialsEnc, legacy.keyVersion),
+      crypto.decryptForConnection(
+        identity,
+        legacy.credentialsEnc,
+        legacy.keyVersion,
+      ),
     ).toEqual({ accessToken: token });
     expect(
-      crypto.isBoundToConnection(identity, legacy.credentialsEnc, legacy.keyVersion),
+      crypto.isBoundToConnection(
+        identity,
+        legacy.credentialsEnc,
+        legacy.keyVersion,
+      ),
     ).toBe(false);
   });
 });

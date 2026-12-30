@@ -89,7 +89,10 @@ export class RunContextService {
           accessToken: tokens.accessToken,
           refreshToken: tokens.refreshToken ?? refreshToken,
         };
-        const encrypted = this.crypto.encryptForConnection(identity, credentials);
+        const encrypted = this.crypto.encryptForConnection(
+          identity,
+          credentials,
+        );
         const expiresAt = new Date(tokens.expiresAt ?? Date.now() + 3_600_000);
         await this.prisma.connection.update({
           where: { id: connection.id },
