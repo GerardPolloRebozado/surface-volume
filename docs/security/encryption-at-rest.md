@@ -182,6 +182,15 @@ PASS  marker in runner log (0)
 SEC-CRYPTO: all checks passed.
 ```
 
+Re-run on 2026-12-30 with a row-binding section added (now section 8; the logs
+section is 9): all checks passed again. Section 8 stores a second bound
+connection, copies the first row's `credentials_enc` onto it in Postgres, and
+decryption under the second row's identity is refused with the integrity-check
+error; after the original ciphertext is restored it decrypts again. The same
+re-run fixed a pre-existing section 7 query bug: the script nulls `last_error`
+and then concatenated it into the status string, which made the whole string
+NULL and the check fail.
+
 The ciphertext row shows the stored layout: a 12-byte IV, a 16-byte GCM tag, then
 the ciphertext. The 118-byte blob for a 90-byte JSON object is 28 bytes of IV and
 tag plus ciphertext of the same length as the plaintext.
@@ -193,7 +202,9 @@ Unit tests (`jest src/connections src/internal src/triggers`, 2026-12-19): 4 sui
   a flipped byte in the IV, the tag or the ciphertext is refused, and the error
   does not echo the token; a v1 blob still decrypts after rotation to v2 while
   v1 is listed in `CONNECTION_KEYS_PREVIOUS`; a missing v1 key raises the distinct
-  `CredentialKeyringError`; key parsing errors.
+  `CredentialKeyringError`; key parsing errors; connection ciphertexts bound to
+  one row identity are refused under another, while legacy unbound rows still
+  decrypt until the binding backfill runs.
 - `planRotation`: old rows are re-encrypted, rows already current are skipped, and
   a tampered row is reported, not rewritten.
 - `connections.service.spec.ts`: `test()` on a tampered blob or a missing key
