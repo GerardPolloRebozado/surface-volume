@@ -543,7 +543,7 @@ Private packages need `docker login ghcr.io` with a GitHub token that can read p
 
 One-time, outside the destroy switch: a service account key in GitHub secret `GCP_SA_KEY`, and GitHub secrets `JWT_SECRET`, `INTERNAL_SERVICE_TOKEN`, `CONNECTION_KEY`. The workflow creates the state bucket `gs://light-scarab-516215-q1-tfstate` and does not delete it.
 
-Set the Actions variable `DEPLOY` to `true` or `false`, then:
+Set the Actions variable `DEPLOY` to `true` or `false`. A push to `main` applies that value after the images are on GHCR. To run it by hand:
 
 ```bash
 gh workflow run deploy.yml --repo GerardPolloRebozado/surface-volume -f image_tag=production
