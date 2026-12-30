@@ -95,7 +95,10 @@ export class ConnectionsService {
       throw new ConflictException('This account is already connected');
     }
 
-    const encrypted = this.crypto.encrypt(credentials);
+    const encrypted = this.crypto.encryptForConnection(
+      { userId, appId: dto.appId, externalAccountId },
+      credentials,
+    );
     const created = await this.prisma.connection.create({
       data: {
         userId,
@@ -131,7 +134,10 @@ export class ConnectionsService {
     }
 
     const identity = await this.verify(app.verify, credentials);
-    const encrypted = this.crypto.encrypt(credentials);
+    const encrypted = this.crypto.encryptForConnection(
+      { userId, appId, externalAccountId: identity.externalAccountId },
+      credentials,
+    );
     const expiresAt = identity.expiresAt ?? tokenExpiresAt ?? null;
     const existing = await this.prisma.connection.findFirst({
       where: { userId, appId, externalAccountId: identity.externalAccountId },
@@ -336,8 +342,22 @@ export class ConnectionsService {
     return 'Could not verify the credentials';
   }
 
-  private decrypt(row: { credentialsEnc: Uint8Array; keyVersion: number }) {
-    return this.crypto.decrypt(row.credentialsEnc, row.keyVersion);
+  private decrypt(row: {
+    credentialsEnc: Uint8Array;
+    keyVersion: number;
+    userId: string;
+    appId: string;
+    externalAccountId: string;
+  }) {
+    return this.crypto.decryptForConnection(
+      {
+        userId: row.userId,
+        appId: row.appId,
+        externalAccountId: row.externalAccountId,
+      },
+      row.credentialsEnc,
+      row.keyVersion,
+    );
   }
 
   private async own(userId: string, id: string) {

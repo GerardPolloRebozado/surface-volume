@@ -60,7 +60,13 @@ export class RunContextService {
   }
 
   private async credentialFor(connection: Connection): Promise<AppCredential> {
-    let credentials = this.crypto.decrypt(
+    const identity = {
+      userId: connection.userId,
+      appId: connection.appId,
+      externalAccountId: connection.externalAccountId,
+    };
+    let credentials = this.crypto.decryptForConnection(
+      identity,
       connection.credentialsEnc,
       connection.keyVersion,
     );
@@ -83,7 +89,7 @@ export class RunContextService {
           accessToken: tokens.accessToken,
           refreshToken: tokens.refreshToken ?? refreshToken,
         };
-        const encrypted = this.crypto.encrypt(credentials);
+        const encrypted = this.crypto.encryptForConnection(identity, credentials);
         const expiresAt = new Date(tokens.expiresAt ?? Date.now() + 3_600_000);
         await this.prisma.connection.update({
           where: { id: connection.id },
