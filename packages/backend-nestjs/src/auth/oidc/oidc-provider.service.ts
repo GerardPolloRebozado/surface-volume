@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { ConnectionCryptoService } from '../../connections/connection-crypto.service';
 import { assertAllowedRedirectUri, loadOidcConfig } from './oidc.config.loader';
 
 const APP_URL = process.env.APP_URL ?? 'http://localhost:8080';
@@ -36,7 +37,30 @@ export interface OidcProviderRecord {
 
 @Injectable()
 export class OidcProviderService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly crypto: ConnectionCryptoService,
+  ) {}
+
+  private secretFields(secret: string | null | undefined): {
+    clientSecret: null;
+    clientSecretEnc: Uint8Array<ArrayBuffer> | null;
+    clientSecretKeyVersion: number | null;
+  } {
+    if (!secret) {
+      return {
+        clientSecret: null,
+        clientSecretEnc: null,
+        clientSecretKeyVersion: null,
+      };
+    }
+    const encrypted = this.crypto.encryptSecret(secret);
+    return {
+      clientSecret: null,
+      clientSecretEnc: encrypted.secretEnc,
+      clientSecretKeyVersion: encrypted.keyVersion,
+    };
+  }
 
   private envProviders(): OidcProviderRecord[] {
     return loadOidcConfig(process.env).providers.map((p) => ({
@@ -109,7 +133,7 @@ export class OidcProviderService {
         name: data.name,
         issuer: data.issuer,
         clientId: data.clientId,
-        clientSecret: data.clientSecret ?? null,
+        ...this.secretFields(data.clientSecret),
         scopes: data.scopes ?? 'openid profile email',
         enabled: data.enabled ?? true,
       },
@@ -145,7 +169,7 @@ export class OidcProviderService {
         ...(data.issuer !== undefined ? { issuer: data.issuer } : {}),
         ...(data.clientId !== undefined ? { clientId: data.clientId } : {}),
         ...(data.clientSecret !== undefined
-          ? { clientSecret: data.clientSecret }
+          ? this.secretFields(data.clientSecret)
           : {}),
         ...(data.scopes !== undefined ? { scopes: data.scopes } : {}),
         ...(data.enabled !== undefined ? { enabled: data.enabled } : {}),
@@ -190,6 +214,8 @@ export class OidcProviderService {
     issuer: string;
     clientId: string;
     clientSecret: string | null;
+    clientSecretEnc: Uint8Array | null;
+    clientSecretKeyVersion: number | null;
     scopes: string;
     enabled: boolean;
     createdAt: Date;
@@ -200,7 +226,12 @@ export class OidcProviderService {
       name: row.name,
       issuer: row.issuer.replace(/\/$/, ''),
       clientId: row.clientId,
-      clientSecret: row.clientSecret,
+      clientSecret: row.clientSecretEnc
+        ? this.crypto.decryptSecret(
+            row.clientSecretEnc,
+            row.clientSecretKeyVersion,
+          )
+        : row.clientSecret,
       scopes: row.scopes || 'openid profile email',
       enabled: row.enabled,
       redirectUri: DEFAULT_REDIRECT_URI,
