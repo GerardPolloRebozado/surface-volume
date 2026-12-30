@@ -216,6 +216,7 @@ Unit tests (`jest src/connections src/internal src/triggers`, 2026-12-19): 4 sui
 | Connection test: `ok: false` with an operator-actionable message, connection stays `active` | `src/connections/connections.service.ts` (`test`) |
 | Webhook secret that fails to decrypt: `401` | `src/hooks/hooks.service.ts` (`webhookSecret`) |
 | Re-encryption job for key rotation | `scripts/rotate-connection-key.ts`, `src/connections/key-rotation.ts` |
+| Row-binding backfill for legacy connection rows | `scripts/bind-connection-aad.ts` (`pnpm connections:bind-aad`) |
 | Credentials leave the API only inside a plan sent to the runner over the internal API, in request headers; they are never in Redis, `RunStep.inputs`, URLs or logs | `docs/agents/credentials.md`, runner `redaction.rs` |
 
 ### Key provisioning
@@ -323,11 +324,14 @@ from a run that never happened:
   env file gets both the key and the data. This protects dumps, backups, replicas
   and read-only database access, not a compromised application server. A KMS or
   HSM with envelope encryption would narrow this; it is not implemented.
-- **No row binding.** The blob carries no associated data, so an attacker who can
-  *write* to the database can copy a valid blob from one user's row to another's.
-  GCM accepts it, because the blob is authentic, only misplaced. A one-byte change
-  is detected; a whole-blob swap is not. Binding `connection.id` as GCM AAD would
-  close this.
+- **Row binding (connections only).** Connection credentials are AES-GCM
+  encrypted with AAD `userId + appId + externalAccountId`, so a blob copied
+  from one connection row to another fails the integrity check on use. Rows
+  encrypted before binding existed are still readable through a legacy
+  no-AAD fallback until `pnpm --filter backend-nestjs run connections:bind-aad`
+  re-encrypts them (run it after deploying the binding code; `rotate:key`
+  also binds connection rows it rotates). The other `*_enc` columns
+  (webhook secrets, OAuth verifiers, MFA seeds) carry no AAD.
 - **Decrypted values in memory.** The API holds decrypted credentials while it
   builds a plan, and the runner holds the bearer header for one call. A heap dump
   of either process would contain them.
