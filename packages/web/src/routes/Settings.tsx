@@ -103,7 +103,7 @@ function Settings({ user }: { user: AuthUser }) {
       <div className="scroll flex-1 overflow-auto">
         <Page maxWidth={720}>
           <div className="card flex items-center gap-4 p-4">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent-soft text-[15px] font-semibold text-accent">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent-soft text-[15px] font-semibold text-ink">
               {initials(user)}
             </span>
             <div className="min-w-0 flex-1">

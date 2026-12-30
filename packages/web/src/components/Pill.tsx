@@ -4,7 +4,7 @@ const TONE_CLASS = {
   ok: 'bg-ok-soft text-ok',
   bad: 'bg-bad-soft text-bad',
   warn: 'bg-warn-soft text-warn',
-  accent: 'bg-accent-soft text-accent',
+  accent: 'bg-accent-soft text-ink',
   neutral: 'bg-fill text-mute',
 } as const
 

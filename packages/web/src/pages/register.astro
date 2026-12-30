@@ -9,6 +9,8 @@ const providers = await fetchOidcProviders(BACKEND_URL).catch(() => [])
 const locale = Astro.locals.locale
 const t = translator(locale)
 ---
-<Base title={t('page.title', { page: t('nav.register') })}>
-  <RegisterRoute client:load locale={locale} providers={providers} />
+<Base title={t('page.title', { page: t('nav.register') })} publicShell>
+  <main id="main" tabindex="-1">
+    <RegisterRoute client:load locale={locale} providers={providers} />
+  </main>
 </Base>

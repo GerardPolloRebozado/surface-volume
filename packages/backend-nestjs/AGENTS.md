@@ -46,6 +46,10 @@ have a fetch helper.
 - Time comes from `new Date()`, except where a function accepts `from` for tests.
 - One module per domain; providers are injected, not imported as singletons.
 - `prisma/schema.prisma` is the only schema. Never edit `src/generated/prisma`.
+- Request DTOs are enforced by the global `ValidationPipe` (ADR 0025). A route
+  with a validated body or query documents `@ApiInvalidRequest()`; a protected
+  controller uses `@ApiAuthenticated()`; error responses use `ErrorResponseDto`.
+  `pnpm test:openapi` fails when any of these is missing.
 
 ## Adding a route
 

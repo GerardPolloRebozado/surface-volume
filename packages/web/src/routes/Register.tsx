@@ -80,7 +80,7 @@ function Register({ providers = [] }: RegisterProps) {
       </div>
       <Page maxWidth={420}>
         <form className="card p-6" onSubmit={submit}>
-          <div className="text-[15px] font-semibold">{t('register.title')}</div>
+          <h1 className="text-[15px] font-semibold">{t('register.title')}</h1>
           <div className="mt-1 text-[12.5px] text-mute">
             {t('register.subtitle')}
           </div>
@@ -124,10 +124,12 @@ function Register({ providers = [] }: RegisterProps) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="input mt-1.5 w-full"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? 'register-error' : 'register-password-hint'}
           />
-          <div className="mt-1 text-[11px] text-faint">{t('register.passwordHint')}</div>
+          <div id="register-password-hint" className="mt-1 text-[11px] text-faint">{t('register.passwordHint')}</div>
 
-          {error ? <div className="mt-3 text-[12px] text-bad">{error}</div> : null}
+          {error ? <div id="register-error" role="alert" className="mt-3 text-[12px] text-bad">{error}</div> : null}
 
           <button type="submit" className="btn btn-accent mt-4 w-full" disabled={busy}>
             <Icon name="plus" size={15} />
@@ -136,7 +138,7 @@ function Register({ providers = [] }: RegisterProps) {
 
           <div className="mt-4 text-center text-[12px] text-mute">
             {t('register.haveAccount')}{' '}
-            <a href="/signin" className="text-accent hover:underline">{t('register.signIn')}</a>
+            <a href="/signin" className="text-accent underline">{t('register.signIn')}</a>
           </div>
           <div className="mt-4">
             <LanguageSelect locale={locale} centered />

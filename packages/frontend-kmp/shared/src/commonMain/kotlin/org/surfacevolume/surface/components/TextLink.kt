@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -46,10 +47,11 @@ fun TextLink(
         textDecoration = if (hovered && underlineOnHover) TextDecoration.Underline else null,
         modifier = modifier
             .onFocusChanged { focused = it.isFocused }
-            .focusRing(focused, LocalAppColors.current.accentSoft, 6.dp)
+            .focusRing(focused, LocalAppColors.current.focus, 6.dp)
             .clip(RoundedCornerShape(6.dp))
             .hoverable(interaction)
             .clickable(role = Role.Button, onClick = onClick)
+            .defaultMinSize(minWidth = 24.dp, minHeight = 24.dp)
             .padding(horizontal = 2.dp, vertical = 4.dp),
     )
 }

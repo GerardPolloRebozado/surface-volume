@@ -22,12 +22,15 @@ import {
   PreviewActionDto,
   PreviewActionResponseDto,
 } from './apps.dto';
+import { ApiAuthenticated } from '../common/api-authenticated.decorator';
+import { ErrorResponseDto } from '../common/error-response.dto';
 import type { KeyValueStore } from '../workflow';
 import { CustomConnectorService } from '../custom-connectors/custom-connector.service';
 import { toAppCatalogueDto } from './apps.catalogue';
 import { PrismaService } from '../prisma/prisma.service';
 
 @ApiTags('apps')
+@ApiAuthenticated()
 @Controller('apps')
 export class AppsController {
   constructor(
@@ -58,8 +61,14 @@ export class AppsController {
     summary: 'Show the request an action would send, without sending it',
   })
   @ApiOkResponse({ type: PreviewActionResponseDto })
-  @ApiBadRequestResponse({ description: 'The inputs cannot form a request' })
-  @ApiNotFoundResponse({ description: 'The action has no preview' })
+  @ApiBadRequestResponse({
+    description: 'The inputs cannot form a request',
+    type: ErrorResponseDto,
+  })
+  @ApiNotFoundResponse({
+    description: 'The action has no preview',
+    type: ErrorResponseDto,
+  })
   async preview(
     @Param('appId') appId: string,
     @Param('actionKey') actionKey: string,

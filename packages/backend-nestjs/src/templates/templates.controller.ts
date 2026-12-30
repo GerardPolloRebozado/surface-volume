@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -10,10 +11,16 @@ import {
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
+  ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
+import { ApiInvalidRequest } from '../common/api-invalid-request.decorator';
+import { ApiAuthenticated } from '../common/api-authenticated.decorator';
+import { ErrorResponseDto } from '../common/error-response.dto';
+import { WorkflowSummaryDto } from '../workflow/workflow-list.dto';
 import { TemplatesService } from './templates.service';
 import {
   ExportTemplateDto,
@@ -27,6 +34,7 @@ import {
 } from './templates.dto';
 
 @ApiTags('templates')
+@ApiAuthenticated()
 @Controller('templates')
 export class TemplatesController {
   constructor(private readonly templates: TemplatesService) {}
@@ -34,6 +42,7 @@ export class TemplatesController {
   @Get()
   @ApiOperation({ summary: 'List marketplace and personal templates' })
   @ApiOkResponse({ type: [TemplateEntryDto] })
+  @ApiInvalidRequest()
   list(
     @CurrentUser() user: { id: string },
     @Query() query: ListTemplatesDto,
@@ -44,6 +53,7 @@ export class TemplatesController {
   @Get('shared/:token')
   @ApiOperation({ summary: 'Read an unlisted template with its share token' })
   @ApiOkResponse({ type: TemplateDetailDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
   shared(
     @CurrentUser() user: { id: string },
     @Param('token') token: string,
@@ -54,6 +64,7 @@ export class TemplatesController {
   @Post('shared/:token/import')
   @ApiOperation({ summary: 'Copy an unlisted template into your own library' })
   @ApiCreatedResponse({ type: TemplateEntryDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
   importShared(
     @CurrentUser() user: { id: string },
     @Param('token') token: string,
@@ -64,6 +75,7 @@ export class TemplatesController {
   @Get(':id')
   @ApiOperation({ summary: 'Read a template and its graph preview' })
   @ApiOkResponse({ type: TemplateDetailDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
   detail(
     @CurrentUser() user: { id: string },
     @Param('id') id: string,
@@ -72,8 +84,12 @@ export class TemplatesController {
   }
 
   @Post('export')
+  @HttpCode(200)
   @ApiOperation({ summary: 'Export a workflow as a portable template file' })
   @ApiOkResponse({ type: TemplateFileDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ErrorResponseDto })
+  @ApiInvalidRequest()
   export(
     @CurrentUser() user: { id: string },
     @Body() body: ExportTemplateDto,
@@ -84,6 +100,8 @@ export class TemplatesController {
   @Post('import')
   @ApiOperation({ summary: 'Validate and store a template file' })
   @ApiCreatedResponse({ type: TemplateEntryDto })
+  @ApiUnprocessableEntityResponse({ type: ErrorResponseDto })
+  @ApiInvalidRequest()
   import(
     @CurrentUser() user: { id: string },
     @Body() body: ImportTemplateDto,
@@ -94,6 +112,9 @@ export class TemplatesController {
   @Patch(':id/visibility')
   @ApiOperation({ summary: 'Publish, unlist or hide one of your templates' })
   @ApiOkResponse({ type: TemplateEntryDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ErrorResponseDto })
+  @ApiInvalidRequest()
   visibility(
     @CurrentUser() user: { id: string },
     @Param('id') id: string,
@@ -104,7 +125,10 @@ export class TemplatesController {
 
   @Post(':id/use')
   @ApiOperation({ summary: 'Create a workflow from a template' })
-  @ApiCreatedResponse()
+  @ApiCreatedResponse({ type: WorkflowSummaryDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ErrorResponseDto })
+  @ApiInvalidRequest()
   use(
     @CurrentUser() user: { id: string },
     @Param('id') id: string,

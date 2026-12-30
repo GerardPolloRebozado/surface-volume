@@ -8,11 +8,15 @@ import {
 import type { Response } from 'express';
 import { CurrentUser, Public } from '@nestjs/authentication';
 import {
+  ApiFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiQuery,
   ApiTags,
+  ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
+import { ApiAuthenticated } from '../common/api-authenticated.decorator';
+import { ErrorResponseDto } from '../common/error-response.dto';
 import { OAuthAuthorizeResponseDto } from './oauth-connect.dto';
 import {
   OAuthConnectService,
@@ -32,6 +36,11 @@ export class OAuthConnectController {
   @ApiQuery({ name: 'appId', type: String })
   @ApiQuery({ name: 'client', required: false, enum: ['web', 'mobile'] })
   @ApiOkResponse({ type: OAuthAuthorizeResponseDto })
+  @ApiUnprocessableEntityResponse({
+    description: 'Missing appId or unknown client',
+    type: ErrorResponseDto,
+  })
+  @ApiAuthenticated()
   async authorize(
     @CurrentUser() user: { id: string },
     @Query() query: Record<string, unknown>,
@@ -53,6 +62,9 @@ export class OAuthConnectController {
   @ApiQuery({ name: 'code', required: false, type: String })
   @ApiQuery({ name: 'state', required: false, type: String })
   @ApiQuery({ name: 'error', required: false, type: String })
+  @ApiFoundResponse({
+    description: 'Redirects to the client with the outcome of the flow',
+  })
   async callback(
     @Query() query: Record<string, unknown>,
     @Res({ passthrough: false }) res: Response,

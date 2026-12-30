@@ -188,7 +188,12 @@ internal fun BuilderScreen(
         message = null
         messageAlert = false
         return try {
-            MobileApi.saveWorkflow(api, workflowId, name, graph.definition())
+            MobileApi.saveWorkflow(
+                api,
+                workflowId,
+                name.trim().ifEmpty { translate(language, S.WorkflowsUntitled) },
+                graph.definition(),
+            )
             dirty = false
             true
         } catch (error: Exception) {

@@ -17,7 +17,6 @@ import {
   Public,
 } from '@nestjs/authentication';
 import {
-  ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiOkResponse,
@@ -26,6 +25,9 @@ import {
   ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { ApiInvalidRequest } from '../common/api-invalid-request.decorator.js';
+import { ApiAuthenticated } from '../common/api-authenticated.decorator.js';
+import { ErrorResponseDto } from '../common/error-response.dto.js';
 import {
   AuthRateLimitError,
   AuthRateLimitService,
@@ -36,6 +38,7 @@ import {
   RefreshTokenDto,
   SignInDto,
   SignInResponseDto,
+  SignOutResponseDto,
   SignUpDto,
   UserResponseDto,
 } from './auth.dto.js';
@@ -64,8 +67,13 @@ export class AuthController {
   })
   @ApiConflictResponse({
     description: 'Email or username already registered',
+    type: ErrorResponseDto,
   })
-  @ApiTooManyRequestsResponse({ description: 'Too many registration attempts' })
+  @ApiTooManyRequestsResponse({
+    description: 'Too many registration attempts',
+    type: ErrorResponseDto,
+  })
+  @ApiInvalidRequest()
   async signUp(
     @Body() body: SignUpDto,
     @Req() req: Request,
@@ -97,8 +105,13 @@ export class AuthController {
   })
   @ApiUnauthorizedResponse({
     description: 'Invalid email or password',
+    type: ErrorResponseDto,
   })
-  @ApiTooManyRequestsResponse({ description: 'Too many sign-in attempts' })
+  @ApiTooManyRequestsResponse({
+    description: 'Too many sign-in attempts',
+    type: ErrorResponseDto,
+  })
+  @ApiInvalidRequest()
   async signIn(
     @Body() body: SignInDto,
     @Req() req: Request,
@@ -131,7 +144,9 @@ export class AuthController {
   })
   @ApiUnauthorizedResponse({
     description: 'Invalid, expired, or revoked refresh token',
+    type: ErrorResponseDto,
   })
+  @ApiInvalidRequest()
   async refresh(
     @Body() body: RefreshTokenDto,
     @Req() req: Request,
@@ -147,7 +162,7 @@ export class AuthController {
   }
 
   @Get('me')
-  @ApiBearerAuth('bearer')
+  @ApiAuthenticated()
   @ApiOperation({ summary: 'Get profile of the currently authenticated user' })
   @ApiOkResponse({
     description: 'User profile retrieved successfully',
@@ -155,6 +170,7 @@ export class AuthController {
   })
   @ApiUnauthorizedResponse({
     description: 'Missing or invalid Bearer token',
+    type: ErrorResponseDto,
   })
   getMe(@CurrentUser() user: User): UserResponseDto {
     return {
@@ -169,17 +185,18 @@ export class AuthController {
 
   @Post('sign-out')
   @HttpCode(200)
-  @ApiBearerAuth('bearer')
+  @ApiAuthenticated()
   @ApiOperation({
     summary: 'Sign out and invalidate all tokens for current user',
   })
   @ApiOkResponse({
     description: 'Successfully signed out from all devices',
+    type: SignOutResponseDto,
   })
   async signOut(
     @CurrentUser() user: User,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<{ success: boolean }> {
+  ): Promise<SignOutResponseDto> {
     this.clearAuthCookies(res);
     await this.usersService.incrementTokenVersion(user.id);
     return { success: true };

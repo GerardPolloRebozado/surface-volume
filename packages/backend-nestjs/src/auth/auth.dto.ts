@@ -137,3 +137,8 @@ export class VerifyEmailResponseDto {
   })
   emailVerified: boolean;
 }
+
+export class SignOutResponseDto {
+  @ApiProperty({ example: true })
+  success: boolean;
+}

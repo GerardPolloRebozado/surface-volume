@@ -18,14 +18,21 @@ import {
 import type { Response } from 'express';
 import { CurrentUser, Public } from '@nestjs/authentication';
 import {
-  ApiBearerAuth,
+  ApiBadGatewayResponse,
+  ApiBadRequestResponse,
   ApiConflictResponse,
+  ApiFoundResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiQuery,
+  ApiResponse,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { ApiInvalidRequest } from '../../common/api-invalid-request.decorator.js';
+import { ApiAuthenticated } from '../../common/api-authenticated.decorator.js';
+import { ErrorResponseDto } from '../../common/error-response.dto.js';
 import { User } from '../../generated/prisma/client.js';
 import { OidcService, type OidcLoginResult } from './oidc.service.js';
 import {
@@ -79,12 +86,12 @@ export class OidcController {
     summary: 'Create an OIDC login state and return the authorize URL',
   })
   @ApiOkResponse({ type: OidcAuthorizeResponseDto })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  @ApiBadGatewayResponse({ type: ErrorResponseDto })
   async authorize(
     @Query() query: OidcAuthorizeQueryDto,
   ): Promise<OidcAuthorizeResponseDto> {
-    if (typeof query.redirectUri !== 'string' || !query.redirectUri) {
-      throw new ConflictException('redirectUri is required');
-    }
     const mobile =
       (query as OidcAuthorizeQueryDto & { mobile?: string }).mobile === '1';
     return this.handle(() =>
@@ -97,26 +104,33 @@ export class OidcController {
   @ApiOperation({
     summary: 'Browser OIDC callback; sets cookies and redirects to the web app',
   })
-  @ApiQuery({ name: 'code', type: String })
-  @ApiQuery({ name: 'state', type: String })
-  @ApiOkResponse({ description: 'Redirect to the configured post-login URL' })
-  @ApiUnauthorizedResponse({
-    description: 'Invalid, replayed or expired state',
+  @ApiQuery({ name: 'code', type: String, required: false })
+  @ApiQuery({ name: 'state', type: String, required: false })
+  @ApiFoundResponse({
+    description: 'Mobile login state: redirects to the app deep link',
   })
+  @ApiResponse({
+    status: 303,
+    description:
+      'Web login: sets cookies and redirects to the web app, or to sign-in with an error',
+  })
+  @ApiInvalidRequest()
   async browserCallback(
     @Query() query: OidcCallbackQueryDto,
     @Res({ passthrough: false }) res: Response,
   ): Promise<void> {
-    if (await this.oidc.isMobileState(query.state)) {
+    const code = query.code ?? '';
+    const state = query.state ?? '';
+    if (state && (await this.oidc.isMobileState(state))) {
       const target =
-        `surfacevolume://auth/callback?code=${encodeURIComponent(query.code)}` +
-        `&state=${encodeURIComponent(query.state)}`;
+        `surfacevolume://auth/callback?code=${encodeURIComponent(code)}` +
+        `&state=${encodeURIComponent(state)}`;
       res.redirect(302, target);
       return;
     }
     let result: OidcLoginResult;
     try {
-      result = await this.complete(query.code, query.state);
+      result = await this.complete(code, state);
     } catch (error) {
       if (error instanceof HttpException) {
         res.redirect(
@@ -152,16 +166,16 @@ export class OidcController {
     description: 'An existing local account must confirm the identity link',
     type: OidcLinkRequiredResponseDto,
   })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  @ApiUnauthorizedResponse({
+    description: 'Invalid, replayed or expired state',
+    type: ErrorResponseDto,
+  })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  @ApiBadGatewayResponse({ type: ErrorResponseDto })
   async nativeCallback(
     @Body() body: OidcCallbackDto,
   ): Promise<OidcCallbackResponseDto> {
-    if (
-      typeof body.code !== 'string' ||
-      typeof body.state !== 'string' ||
-      typeof body.redirectUri !== 'string'
-    ) {
-      throw new ConflictException('code, state and redirectUri are required');
-    }
     let result: OidcLoginResult;
     try {
       result = await this.complete(body.code, body.state, body.redirectUri);
@@ -196,19 +210,21 @@ export class OidcController {
 
   @Post('link')
   @HttpCode(200)
-  @ApiBearerAuth('bearer')
+  @ApiAuthenticated()
   @ApiOperation({
     summary: 'Link a pending OIDC identity to the signed-in local account',
   })
   @ApiOkResponse({ type: OidcLinkResponseDto })
-  @ApiUnauthorizedResponse({ description: 'Invalid link token or no session' })
+  @ApiUnauthorizedResponse({
+    description: 'Invalid link token or no session',
+    type: ErrorResponseDto,
+  })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
   async link(
     @CurrentUser() user: User,
     @Body() body: OidcLinkDto,
   ): Promise<OidcLinkResponseDto> {
-    if (typeof body.linkToken !== 'string' || !body.linkToken) {
-      throw new UnauthorizedException('linkToken is required');
-    }
     const { provider } = await this.handle(() =>
       this.oidc.link(user.id, body.linkToken),
     );
@@ -216,7 +232,7 @@ export class OidcController {
   }
 
   @Get('identities')
-  @ApiBearerAuth('bearer')
+  @ApiAuthenticated()
   @ApiOperation({
     summary: 'List the external identities linked to the current user',
   })
@@ -230,9 +246,11 @@ export class OidcController {
   }
 
   @Delete('identities/:provider')
-  @ApiBearerAuth('bearer')
+  @ApiAuthenticated()
   @ApiOperation({ summary: 'Unlink an external identity' })
   @ApiOkResponse({ type: OidcUnlinkResponseDto })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
   async unlink(
     @CurrentUser() user: User,
     @Param('provider') provider: string,

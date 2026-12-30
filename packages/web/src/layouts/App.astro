@@ -81,7 +81,7 @@ const isActive = (to: string) => (to === '/' ? active === '' || active === 'work
         <div class="side-label px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[.09em] text-faint">{t('nav.automation')}</div>
         <nav aria-label={t('nav.automation')} class="flex flex-col gap-0.5">
           {primary.map((item) => (
-            <a href={item.to} title={item.label} class:list={['side-link flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px]', isActive(item.to) ? 'bg-fill font-semibold text-ink' : 'text-mute hover:bg-fill hover:text-ink']}>
+            <a href={item.to} title={item.label} aria-label={item.label} class:list={['side-link flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px]', isActive(item.to) ? 'bg-fill font-semibold text-ink' : 'text-mute hover:bg-fill hover:text-ink']}>
               <Icon name={item.icon} size={17} className="shrink-0" />
               <span class="side-label truncate">{item.label}</span>
             </a>
@@ -90,26 +90,26 @@ const isActive = (to: string) => (to === '/' ? active === '' || active === 'work
         <div class="side-label mt-4 px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[.09em] text-faint">{t('nav.workspace')}</div>
         <nav aria-label={t('nav.workspace')} class="flex flex-col gap-0.5">
           {secondary.map((item) => (
-            <a href={item.to} title={item.label} class:list={['side-link flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px]', isActive(item.to) ? 'bg-fill font-semibold text-ink' : 'text-mute hover:bg-fill hover:text-ink']}>
+            <a href={item.to} title={item.label} aria-label={item.label} class:list={['side-link flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px]', isActive(item.to) ? 'bg-fill font-semibold text-ink' : 'text-mute hover:bg-fill hover:text-ink']}>
               <Icon name={item.icon} size={17} className="shrink-0" />
               <span class="side-label truncate">{item.label}</span>
             </a>
           ))}
         </nav>
         <div class="side-user mt-auto flex items-center gap-2.5 rounded-xl p-2">
-          <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent-soft text-[12px] font-semibold text-accent">{initials(user)}</span>
+          <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent-soft text-[12px] font-semibold text-ink">{initials(user)}</span>
           <span class="side-label min-w-0 flex-1">
             <span class="block truncate text-[12.5px] font-semibold">{user?.username ?? user?.email ?? t('nav.notSignedIn')}</span>
             <span class="block truncate text-[11px] text-mute">{user?.email ?? ''}</span>
           </span>
-          <a href="/api/auth/signout" class="side-signout btn btn-ghost btn-sm" title={t('nav.signOut')}>
+          <a href="/api/auth/signout" class="side-signout btn btn-ghost btn-sm" title={t('nav.signOut')} aria-label={t('nav.signOut')}>
             <Icon name="logout" size={15} className="side-when-collapsed" />
             <span class="side-label">{t('nav.signOut')}</span>
           </a>
         </div>
       </aside>
-      <main id="main" tabIndex={-1} class="flex h-screen min-w-0 flex-1 flex-col overflow-hidden">
-        <nav class="flex gap-1 border-b border-line bg-card px-4 py-2 text-[12px] lg:hidden">
+      <div class="flex h-screen min-w-0 flex-1 flex-col">
+        <nav class="flex flex-wrap gap-1 border-b border-line bg-card px-4 py-2 text-[12px] lg:hidden" aria-label={t('nav.sections')}>
           {[...primary, ...secondary].map((item) => (
             <a href={item.to} class="flex items-center gap-1.5 rounded-lg px-2 py-1 text-mute hover:bg-fill">
               <Icon name={item.icon} size={14} />
@@ -117,10 +117,12 @@ const isActive = (to: string) => (to === '/' ? active === '' || active === 'work
             </a>
           ))}
         </nav>
-        <div class="min-h-0 flex-1 overflow-hidden">
-          <slot />
-        </div>
-      </main>
+        <main id="main" tabIndex={-1} class="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div class="min-h-0 flex-1 overflow-hidden">
+            <slot />
+          </div>
+        </main>
+      </div>
     </div>
   </div>
 </Base>

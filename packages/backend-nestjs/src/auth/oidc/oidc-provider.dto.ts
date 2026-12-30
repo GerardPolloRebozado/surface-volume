@@ -20,8 +20,11 @@ export class OidcProviderDto {
   @ApiProperty({ example: 'Iv1.xxx...' })
   clientId: string;
 
-  @ApiPropertyOptional({ example: '...' })
-  clientSecret: string | null;
+  @ApiProperty({
+    description:
+      'Whether a client secret is stored; the secret is never returned',
+  })
+  hasClientSecret: boolean;
 
   @ApiProperty({ example: 'openid profile email' })
   scopes: string;
@@ -29,11 +32,19 @@ export class OidcProviderDto {
   @ApiProperty({ example: true })
   enabled: boolean;
 
-  @ApiProperty({ example: '2026-12-07T10:00:00.000Z' })
-  createdAt: Date;
+  @ApiProperty({
+    nullable: true,
+    example: '2026-12-07T10:00:00.000Z',
+    description: 'Null for a provider configured through the environment',
+  })
+  createdAt: Date | null;
 
-  @ApiProperty({ example: '2026-12-07T10:00:00.000Z' })
-  updatedAt: Date;
+  @ApiProperty({
+    nullable: true,
+    example: '2026-12-07T10:00:00.000Z',
+    description: 'Null for a provider configured through the environment',
+  })
+  updatedAt: Date | null;
 }
 
 export class CreateOidcProviderDto {
@@ -101,9 +112,4 @@ export class UpdateOidcProviderDto {
   @IsOptional()
   @IsBoolean()
   enabled?: boolean;
-}
-
-export class OidcProvidersListResponseDto {
-  @ApiProperty({ type: [OidcProviderDto] })
-  providers: OidcProviderDto[];
 }

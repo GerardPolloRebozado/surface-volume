@@ -65,7 +65,7 @@ gh workflow run deploy.yml --repo GerardPolloRebozado/surface-volume
 gh workflow run deploy.yml --repo GerardPolloRebozado/surface-volume -f image_tag=<short-sha>
 ```
 
-A push to `main` also runs Deploy after MAGIC ACTION succeeds. With `DEPLOY=false` that run only destroys.
+A push to `main` runs Deploy after the image job publishes GHCR tags (`production`, `latest`, and the short SHA). That call does not wait for the GitHub Release job. With `DEPLOY=false` that run only destroys. Monday’s scheduled MAGIC ACTION does not deploy.
 
 ### Rollback
 

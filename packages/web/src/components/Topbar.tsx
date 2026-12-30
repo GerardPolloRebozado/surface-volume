@@ -16,7 +16,7 @@ export function Topbar({
 }) {
   const t = useT()
   return (
-    <header className="flex h-[56px] shrink-0 items-center gap-3 border-b border-line bg-card px-4 sm:px-6">
+    <header className="flex min-h-[56px] shrink-0 flex-wrap items-center gap-3 border-b border-line bg-card px-4 py-2 sm:px-6">
       {onOpenNav ? (
         <button
           type="button"
@@ -32,7 +32,7 @@ export function Topbar({
         <h1 className="truncate text-[16px] font-semibold">{title}</h1>
         {subtitle ? <p className="truncate text-[12px] text-mute">{subtitle}</p> : null}
       </div>
-      <div className="flex shrink-0 items-center gap-2">{children}</div>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>
     </header>
   )
 }

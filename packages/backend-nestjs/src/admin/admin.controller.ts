@@ -12,12 +12,16 @@ import {
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import {
+  ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiForbiddenResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
+import { ApiInvalidRequest } from '../common/api-invalid-request.decorator';
 import { UserRole, UserStatus } from '../generated/prisma/client';
 import {
   AdminService,
@@ -38,12 +42,19 @@ import {
   AuditEntryDto,
   AuditQueryDto,
   SetUserRoleDto,
+  UserInspectionDto,
 } from './admin.dto';
+import { ApiAuthenticated } from '../common/api-authenticated.decorator';
+import { ErrorResponseDto } from '../common/error-response.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { apps } from '../apps/index';
 
 @ApiTags('admin')
-@ApiForbiddenResponse({ description: 'Administrator role required' })
+@ApiAuthenticated()
+@ApiForbiddenResponse({
+  description: 'Administrator role required',
+  type: ErrorResponseDto,
+})
 @UseGuards(RolesGuard)
 @Roles(UserRole.admin)
 @Controller('admin')
@@ -70,6 +81,7 @@ export class AdminController {
   })
   @ApiQuery({ name: 'offset', required: false, description: 'Default 0' })
   @ApiOkResponse({ type: AdminUserPageDto })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
   listUsers(@Query() query: UserListQuery): Promise<AdminUserPage> {
     return this.admin.listUsers(query);
   }
@@ -79,6 +91,8 @@ export class AdminController {
     summary:
       'Inspect a user AREA: workflow graph, connection status, run history. Never credentials.',
   })
+  @ApiOkResponse({ type: UserInspectionDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
   inspectUser(
     @CurrentUser() actor: { id: string },
     @Param('id', ParseUUIDPipe) id: string,
@@ -93,6 +107,9 @@ export class AdminController {
       'Suspend a user with a reason: blocks sign-in, pauses triggers, emails the user',
   })
   @ApiOkResponse({ type: AdminSuspensionDto })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  @ApiConflictResponse({ type: ErrorResponseDto })
   suspend(
     @CurrentUser() actor: { id: string },
     @Param('id', ParseUUIDPipe) id: string,
@@ -106,6 +123,8 @@ export class AdminController {
   @ApiOperation({
     summary: 'Reactivate a suspended user and resume their paused triggers',
   })
+  @ApiOkResponse({ type: AdminUserDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
   reactivate(
     @CurrentUser() actor: { id: string },
     @Param('id', ParseUUIDPipe) id: string,
@@ -116,6 +135,10 @@ export class AdminController {
   @Post('users/:id/role')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Promote or demote a user' })
+  @ApiOkResponse({ type: AdminUserDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  @ApiConflictResponse({ type: ErrorResponseDto })
+  @ApiInvalidRequest()
   setRole(
     @CurrentUser() actor: { id: string },
     @Param('id', ParseUUIDPipe) id: string,
@@ -128,6 +151,7 @@ export class AdminController {
   @ApiOperation({
     summary: 'List catalogue apps with their administrative disable state',
   })
+  @ApiOkResponse({ type: [AdminAppDto] })
   async listApps(): Promise<AdminAppDto[]> {
     const disabled = await this.prisma.disabledApp.findMany({
       select: { appId: true },
@@ -142,6 +166,8 @@ export class AdminController {
   @Post('apps/:appId/disable')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Disable a catalogue app for every user' })
+  @ApiOkResponse({ type: AdminAppDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
   disableApp(
     @CurrentUser() actor: { id: string },
     @Param('appId') appId: string,
@@ -152,6 +178,8 @@ export class AdminController {
   @Post('apps/:appId/enable')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Re-enable a disabled catalogue app' })
+  @ApiOkResponse({ type: AdminAppDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
   enableApp(
     @CurrentUser() actor: { id: string },
     @Param('appId') appId: string,
@@ -165,6 +193,8 @@ export class AdminController {
     summary:
       'Disable one user connection; only an administrator can re-enable it',
   })
+  @ApiOkResponse({ type: AdminConnectionDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
   disableConnection(
     @CurrentUser() actor: { id: string },
     @Param('id', ParseUUIDPipe) id: string,
@@ -177,6 +207,8 @@ export class AdminController {
   @ApiOperation({
     summary: 'Re-enable an administratively disabled connection',
   })
+  @ApiOkResponse({ type: AdminConnectionDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
   enableConnection(
     @CurrentUser() actor: { id: string },
     @Param('id', ParseUUIDPipe) id: string,
@@ -189,6 +221,7 @@ export class AdminController {
     summary: 'Read the audit log, newest first, cursor-paginated',
   })
   @ApiOkResponse({ type: [AuditEntryDto] })
+  @ApiInvalidRequest()
   listAudit(@Query() query: AuditQueryDto): Promise<AuditRow[]> {
     return this.audit.list({
       limit: query.limit,

@@ -7,11 +7,13 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { ApiExcludeController } from '@nestjs/swagger';
 import { TriggersService, type PollSubmit } from '../triggers/triggers.service';
 import { InternalGuard } from './internal.guard';
 import { StepRunnerService, type StepResultBody } from './step-runner.service';
 
 @Public()
+@ApiExcludeController()
 @Controller('internal')
 @UseGuards(InternalGuard)
 export class InternalController {
