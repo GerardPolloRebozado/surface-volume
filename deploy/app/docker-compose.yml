@@ -15,6 +15,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-surface_volume}?schema=public
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      SMTP_URL: ${SMTP_URL:-smtp://mailpit:1025}
       WEB_URL: ${WEB_URL:-http://localhost:${WEB_HOST_PORT:-4321}}
       OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-${PUBLIC_BACKEND_URL:-http://localhost:8080}/auth/oidc/callback}
       OTEL_SERVICE_NAME: backend
