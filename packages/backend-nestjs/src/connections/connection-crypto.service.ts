@@ -37,6 +37,16 @@ export interface ConnectionKeyring {
   keys: Map<number, Buffer>;
 }
 
+export interface ConnectionIdentity {
+  userId: string;
+  appId: string;
+  externalAccountId: string;
+}
+
+export function connectionAad(identity: ConnectionIdentity): string {
+  return `${identity.userId}\n${identity.appId}\n${identity.externalAccountId}`;
+}
+
 function parseKey(value: string, name: string): Buffer {
   const key = Buffer.from(value, 'base64');
   if (key.length !== 32)
@@ -95,10 +105,17 @@ export class ConnectionCryptoService {
     return this.keyring().currentVersion;
   }
 
-  encrypt(value: unknown): { credentialsEnc: Buffer; keyVersion: number } {
+  encrypt(
+    value: unknown,
+    aad?: string,
+  ): { credentialsEnc: Buffer; keyVersion: number } {
     const { currentVersion, keys } = this.keyring();
     return {
-      credentialsEnc: encryptJson(keys.get(currentVersion) as Buffer, value),
+      credentialsEnc: encryptJson(
+        keys.get(currentVersion) as Buffer,
+        value,
+        aad,
+      ),
       keyVersion: currentVersion,
     };
   }
@@ -106,6 +123,7 @@ export class ConnectionCryptoService {
   decrypt(
     blob: Uint8Array,
     keyVersion?: number | null,
+    aad?: string,
   ): Record<string, unknown> {
     const { currentVersion, keys } = this.keyring();
     const version = keyVersion ?? currentVersion;
@@ -117,11 +135,49 @@ export class ConnectionCryptoService {
     }
 
     try {
-      return decryptJson(key, blob);
+      return decryptJson(key, blob, aad);
     } catch {
       throw new CredentialDecryptError(
         'Stored credentials failed the integrity check; verify the configured keys before reconnecting the account',
       );
+    }
+  }
+
+  encryptForConnection(
+    identity: ConnectionIdentity,
+    value: unknown,
+  ): { credentialsEnc: Buffer; keyVersion: number } {
+    return this.encrypt(value, connectionAad(identity));
+  }
+
+  decryptForConnection(
+    identity: ConnectionIdentity,
+    blob: Uint8Array,
+    keyVersion?: number | null,
+  ): Record<string, unknown> {
+    try {
+      return this.decrypt(blob, keyVersion, connectionAad(identity));
+    } catch (error) {
+      if (!(error instanceof CredentialDecryptError)) throw error;
+      // Legacy rows were encrypted without AAD. They stay readable until
+      // scripts/bind-connection-aad re-encrypts them; AAD-bound blobs
+      // cannot be decrypted by the legacy path, so a bound ciphertext
+      // copied to another row still fails.
+      return this.decrypt(blob, keyVersion);
+    }
+  }
+
+  isBoundToConnection(
+    identity: ConnectionIdentity,
+    blob: Uint8Array,
+    keyVersion?: number | null,
+  ): boolean {
+    try {
+      this.decrypt(blob, keyVersion, connectionAad(identity));
+      return true;
+    } catch (error) {
+      if (error instanceof CredentialDecryptError) return false;
+      throw error;
     }
   }
 
