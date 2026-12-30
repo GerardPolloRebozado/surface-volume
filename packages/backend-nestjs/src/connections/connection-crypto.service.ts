@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { decryptJson, encryptJson } from './connection-cipher';
+import {
+  decryptJson,
+  decryptText,
+  encryptJson,
+  encryptText,
+} from './connection-cipher';
 
 export class CredentialKeyringError extends Error {
   constructor(message: string) {
@@ -116,6 +121,38 @@ export class ConnectionCryptoService {
     } catch {
       throw new CredentialDecryptError(
         'Stored credentials failed the integrity check; verify the configured keys before reconnecting the account',
+      );
+    }
+  }
+
+  encryptSecret(secret: string): {
+    secretEnc: Uint8Array<ArrayBuffer>;
+    keyVersion: number;
+  } {
+    const { currentVersion, keys } = this.keyring();
+    return {
+      secretEnc: new Uint8Array(
+        encryptText(keys.get(currentVersion) as Buffer, secret),
+      ),
+      keyVersion: currentVersion,
+    };
+  }
+
+  decryptSecret(blob: Uint8Array, keyVersion?: number | null): string {
+    const { currentVersion, keys } = this.keyring();
+    const version = keyVersion ?? currentVersion;
+    const key = keys.get(version);
+    if (!key) {
+      throw new CredentialKeyringError(
+        `No decryption key is configured for key version ${version}; restore it in CONNECTION_KEYS_PREVIOUS`,
+      );
+    }
+
+    try {
+      return decryptText(key, blob);
+    } catch {
+      throw new CredentialDecryptError(
+        'Stored secret failed the integrity check; verify the configured keys',
       );
     }
   }

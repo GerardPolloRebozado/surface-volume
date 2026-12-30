@@ -1,4 +1,9 @@
-import { decryptJson, encryptJson } from './connection-cipher';
+import {
+  decryptJson,
+  decryptText,
+  encryptJson,
+  encryptText,
+} from './connection-cipher';
 
 const key = Buffer.alloc(32, 7);
 
@@ -18,5 +23,17 @@ describe('connection cipher', () => {
     const blob = encryptJson(key, { token: 'secret' });
     blob[blob.length - 1] ^= 1;
     expect(() => decryptJson(key, blob)).toThrow();
+  });
+
+  it('round-trips plain text secrets', () => {
+    const blob = encryptText(key, 'gh-secret');
+    expect(blob.includes(Buffer.from('gh-secret'))).toBe(false);
+    expect(decryptText(key, blob)).toBe('gh-secret');
+  });
+
+  it('rejects tampered text ciphertext', () => {
+    const blob = encryptText(key, 'gh-secret');
+    blob[blob.length - 1] ^= 1;
+    expect(() => decryptText(key, blob)).toThrow();
   });
 });
