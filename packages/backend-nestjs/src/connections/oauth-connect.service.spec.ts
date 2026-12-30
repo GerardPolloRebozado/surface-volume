@@ -295,7 +295,16 @@ describe('OAuth connect', () => {
 
     expect(store.connections.size).toBe(1);
     const row = [...store.connections.values()][0];
-    expect(crypto.decrypt(row.credentialsEnc)).toEqual({
+    expect(
+      crypto.decryptForConnection(
+        {
+          userId: row.userId,
+          appId: row.appId,
+          externalAccountId: row.externalAccountId,
+        },
+        row.credentialsEnc,
+      ),
+    ).toEqual({
       accessToken: 'access-code-two',
       refreshToken: 'refresh-code-two',
     });
@@ -464,7 +473,16 @@ describe('OAuth connect', () => {
       code: 'notion-code',
     });
     const row = [...store.connections.values()][0];
-    expect(crypto.decrypt(row.credentialsEnc)).toEqual({
+    expect(
+      crypto.decryptForConnection(
+        {
+          userId: row.userId,
+          appId: row.appId,
+          externalAccountId: row.externalAccountId,
+        },
+        row.credentialsEnc,
+      ),
+    ).toEqual({
       accessToken: 'notion-access',
     });
     expect(row.externalAccountId).toBe('bot-1');
@@ -533,7 +551,16 @@ describe('OAuth connect', () => {
     expect(body).toContain('client_id=spotify-client-id');
     expect(body).not.toContain('client_secret');
     const row = [...store.connections.values()][0];
-    expect(crypto.decrypt(row.credentialsEnc)).toEqual({
+    expect(
+      crypto.decryptForConnection(
+        {
+          userId: row.userId,
+          appId: row.appId,
+          externalAccountId: row.externalAccountId,
+        },
+        row.credentialsEnc,
+      ),
+    ).toEqual({
       accessToken: 'spotify-access',
       refreshToken: 'spotify-refresh',
     });
@@ -586,7 +613,16 @@ describe('OAuth connect', () => {
     expect(body).toContain('client_id=twitch-client-id');
     expect(body).toContain('client_secret=twitch-client-secret');
     const row = [...store.connections.values()][0];
-    expect(crypto.decrypt(row.credentialsEnc)).toEqual({
+    expect(
+      crypto.decryptForConnection(
+        {
+          userId: row.userId,
+          appId: row.appId,
+          externalAccountId: row.externalAccountId,
+        },
+        row.credentialsEnc,
+      ),
+    ).toEqual({
       accessToken: 'twitch-access',
       refreshToken: 'twitch-refresh',
     });
