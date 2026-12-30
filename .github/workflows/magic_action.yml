@@ -25,7 +25,7 @@ on:
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ !inputs.gcp_deploy }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: write
@@ -45,6 +45,15 @@ jobs:
       image_tag: ${{ inputs.image_tag }}
     secrets: inherit
 
+  gcp-on-main:
+    name: GCP after images
+    needs: images
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    uses: ./.github/workflows/deploy.yml
+    with:
+      image_tag: ${{ github.sha }}
+    secrets: inherit
+
   web-paths:
     name: Web - public paths
     if: ${{ !inputs.gcp_deploy }}
@@ -55,6 +64,7 @@ jobs:
         with:
           node-version: 24
       - run: node --experimental-strip-types --test packages/web/src/lib/public-path.spec.ts
+      - run: sh scripts/production-changelog.spec.sh
 
   backend:
     name: Backend - lint, test, build
@@ -247,7 +257,7 @@ jobs:
             type=raw,value=production,enable=${{ github.ref == 'refs/heads/main' }}
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
             type=raw,value=pr-${{ github.event.pull_request.number }},enable=${{ github.event_name == 'pull_request' }}
-            type=sha,format=short
+            type=sha,format=short,prefix=
             type=raw,value=${{ inputs.version }},enable=${{ github.event_name == 'workflow_dispatch' && inputs.version != '' }}
 
       - uses: docker/setup-qemu-action@v3
@@ -331,26 +341,7 @@ jobs:
         run: |
           set -eu
           git fetch origin tag production || true
-          prev=$(git rev-parse production^{commit} 2>/dev/null || true)
-          short="${GITHUB_SHA::7}"
-          owner=$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
-          {
-            echo "## Images"
-            echo
-            for name in backend web runner; do
-              echo "- \`ghcr.io/${owner}/${name}:production\`"
-              echo "- \`ghcr.io/${owner}/${name}:${short}\`"
-            done
-            echo
-            echo "## Changes"
-            echo
-            if [ -n "$prev" ] && [ "$prev" != "$GITHUB_SHA" ]; then
-              git log --pretty=format:'- %s' "${prev}..HEAD"
-            else
-              git log --pretty=format:'- %s' -n 50 HEAD
-            fi
-            echo
-          } > release-notes.md
+          sh scripts/production-changelog.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA" > release-notes.md
           git tag -f production "$GITHUB_SHA"
           git push -f origin refs/tags/production
 
