@@ -6,6 +6,7 @@ import { CredentialsService } from './credentials.service.js';
 import { JwtAuth } from './jwt-auth.provider.js';
 import { EmailVerificationMailer } from './email-verification.mailer.js';
 import { EmailVerificationController } from './email-verification.controller.js';
+import { VerifyEmailLinkController } from './verify-email-link.controller.js';
 import { TokenService } from './token.service.js';
 import { AuthenticationStorageService } from './authentication-storage.service.js';
 import { AuthRateLimitService } from './auth-rate-limit.service.js';
@@ -13,7 +14,11 @@ import { PrismaService } from '../prisma/prisma.service.js';
 
 @Module({
   imports: [UsersModule, JwtModule.register({})],
-  controllers: [AuthController, EmailVerificationController],
+  controllers: [
+    AuthController,
+    EmailVerificationController,
+    VerifyEmailLinkController,
+  ],
   providers: [
     JwtAuth,
     CredentialsService,

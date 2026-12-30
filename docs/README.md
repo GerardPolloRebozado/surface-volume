@@ -27,8 +27,9 @@ directly on GitHub; no separate site build is required.
 [`docs/adr/`](adr/) holds the numbered architecture decision records. Recent
 ones include [0018 Compose deployment](adr/0018-compose-deployment.md),
 [0019 AI node](adr/0019-ai-node.md), [0019 OAuth connect](adr/0019-oauth-connect.md)
-[0020 retries and dead letters](adr/0020-retries-idempotency-dead-letters.md)
-and [0024 Postgres backup and restore](adr/0024-postgres-backup-restore.md).
+[0020 retries and dead letters](adr/0020-retries-idempotency-dead-letters.md),
+[0024 Postgres backup and restore](adr/0024-postgres-backup-restore.md)
+and [0026 SMTP and Mailpit](adr/0026-smtp-mailpit.md).
 Two records share `0001`–`0019` numbers where independent decisions were made in
 parallel; each duplicate carries a numbering note.
 
