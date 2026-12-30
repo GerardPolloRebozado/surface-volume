@@ -35,7 +35,7 @@ parallel; each duplicate carries a numbering note.
 ## Evidence
 
 [`docs/evidence/`](evidence/) contains one note per delivered catalogue feature:
-[ENG-EXT](evidence/ENG-EXT.md), [ENG-TEMPLATES](evidence/ENG-TEMPLATES.md),
+[ENG-ASYNC](evidence/ENG-ASYNC.md), [ENG-EXT](evidence/ENG-EXT.md), [ENG-TEMPLATES](evidence/ENG-TEMPLATES.md),
 [SEC-GDPR](evidence/SEC-GDPR.md), [SYS-SECRETS](evidence/SYS-SECRETS.md),
 [SYS-RELEASE](evidence/SYS-RELEASE.md), [SYS-K8S](evidence/SYS-K8S.md),
 [SYS-BACKUP](evidence/SYS-BACKUP.md),
