@@ -3,8 +3,9 @@ set -euo pipefail
 
 # SEC-CRYPTO evidence: boots a throwaway Postgres + Redis, the real API and the
 # Rust runner, stores a synthetic token, runs a workflow that uses it, then
-# checks the database dump, the logs, the Redis payloads, key rotation and a
-# one-byte tamper. Needs docker, pnpm, cargo and free ports (overridable below).
+# checks the database dump, the logs, the Redis payloads, key rotation, a
+# one-byte tamper and a whole-blob swap between connection rows. Needs
+# docker, pnpm, cargo and free ports (overridable below).
 # Procedure and expected output: docs/security/encryption-at-rest.md.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -205,7 +206,7 @@ check "run 2 step refused by the API before a plan is built" \
   "$(grep -c 'step post failed fatal Stored credentials failed the integrity check' "$OUT/run-2.txt" || true)" 1
 check "runner made no provider call for run 2" \
   "$(grep -c '"call.id"' "$OUT/runner.log" || true)" "$RUNNER_CALLS_BEFORE"
-psql_q "select 'connection status ' || status || ': ' || last_error from connections" \
+psql_q "select 'connection status ' || status::text || ': ' || coalesce(last_error, '') from connections" \
   | tee "$OUT/tamper-status.txt"
 check "connection stays active after tamper (no mass-disconnect)" \
   "$(grep -c '^connection status active:' "$OUT/tamper-status.txt" || true)" 1
@@ -214,7 +215,25 @@ check "connection test refuses the tampered credential" \
   "$(grep -c 'failed the integrity check' "$OUT/tamper-test.txt" || true)" 1
 
 echo
-echo "=== 8. logs again, after rotation and tamper ==="
+echo "=== 8. row binding: a ciphertext copied to another row is refused ==="
+probe seed-second | tee "$OUT/seed-second.txt"
+CONN_1="$(psql_q "select id from connections where external_account_id = 'seccrypto-probe'")"
+CONN_2="$(psql_q "select id from connections where external_account_id = 'seccrypto-probe-2'")"
+CONN_2_BACKUP="$(psql_q "select encode(credentials_enc, 'hex') from connections where id = '$CONN_2'")"
+psql_q "update connections set credentials_enc =
+        (select credentials_enc from connections where id = '$CONN_1')
+        where id = '$CONN_2'" >/dev/null
+probe check-second | tee "$OUT/swap-check.txt"
+check "copied ciphertext refused under the other row identity" \
+  "$(grep -c 'refused: Stored credentials failed the integrity check' "$OUT/swap-check.txt" || true)" 1
+psql_q "update connections set credentials_enc = decode('$CONN_2_BACKUP', 'hex')
+        where id = '$CONN_2'" >/dev/null
+probe check-second | tee "$OUT/swap-restored.txt"
+check "restored ciphertext decrypts under its own row identity" \
+  "$(grep -c 'token matches the marker' "$OUT/swap-restored.txt" || true)" 1
+
+echo
+echo "=== 9. logs again, after rotation, tamper and swap ==="
 check "marker in API log" "$(count_marker "$OUT/api.log")" 0
 check "marker in runner log" "$(count_marker "$OUT/runner.log")" 0
 

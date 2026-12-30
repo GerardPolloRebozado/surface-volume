@@ -3,9 +3,11 @@
  * root; see docs/security/encryption-at-rest.md.
  *
  *   crypto-probe.ts seed            store a marker token the way the API does
+ *   crypto-probe.ts seed-second     store a second row for the swap check
  *   crypto-probe.ts run             sign in, save a workflow, run it, wait
  *   crypto-probe.ts test            POST /connections/:id/test
  *   crypto-probe.ts check           decrypt the stored row with the env keyring
+ *   crypto-probe.ts check-second    decrypt the second row with its identity
  *
  * Env: DATABASE_URL, CONNECTION_KEY[_VERSION], CONNECTION_KEYS_PREVIOUS,
  * SECCRYPTO_MARK (the synthetic token), SECCRYPTO_API (API base URL),
@@ -56,7 +58,14 @@ async function seed(): Promise<void> {
       },
     });
     const credentials = { instanceUrl, accessToken: mark };
-    const encrypted = crypto.encrypt(credentials);
+    const encrypted = crypto.encryptForConnection(
+      {
+        userId: user.id,
+        appId,
+        externalAccountId: 'seccrypto-probe',
+      },
+      credentials,
+    );
     const connection = await prisma.connection.create({
       data: {
         userId: user.id,
@@ -218,12 +227,64 @@ async function test(): Promise<void> {
   );
 }
 
-async function check(): Promise<void> {
+async function seedSecond(): Promise<void> {
   const mark = required('SECCRYPTO_MARK');
+  const instanceUrl = required('SECCRYPTO_INSTANCE');
   const prisma = prismaClient();
+  const crypto = new ConnectionCryptoService();
   try {
-    const connection = await probeConnection(prisma);
-    const value = new ConnectionCryptoService().decrypt(
+    const user = await prisma.user.create({
+      data: {
+        email: 'seccrypto-probe-2@example.com',
+        username: 'seccrypto-probe-2',
+        passwordHash: await new PasswordHasher().hash(password),
+        emailVerifiedAt: new Date(),
+        status: 'active',
+      },
+    });
+    const credentials = { instanceUrl, accessToken: mark };
+    const encrypted = crypto.encryptForConnection(
+      {
+        userId: user.id,
+        appId,
+        externalAccountId: 'seccrypto-probe-2',
+      },
+      credentials,
+    );
+    const connection = await prisma.connection.create({
+      data: {
+        userId: user.id,
+        appId,
+        displayName: 'seccrypto-probe second display name',
+        externalAccountId: 'seccrypto-probe-2',
+        authType: 'api_key',
+        credentialsEnc: new Uint8Array(encrypted.credentialsEnc),
+        keyVersion: encrypted.keyVersion,
+      },
+    });
+    console.log(
+      `connection ${connection.id} key_version ${encrypted.keyVersion}`,
+    );
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+async function checkRow(connection: {
+  credentialsEnc: Uint8Array;
+  keyVersion: number;
+  userId: string;
+  appId: string;
+  externalAccountId: string;
+}): Promise<void> {
+  const mark = required('SECCRYPTO_MARK');
+  try {
+    const value = new ConnectionCryptoService().decryptForConnection(
+      {
+        userId: connection.userId,
+        appId: connection.appId,
+        externalAccountId: connection.externalAccountId,
+      },
       connection.credentialsEnc,
       connection.keyVersion,
     );
@@ -235,6 +296,28 @@ async function check(): Promise<void> {
     console.log(
       `refused: ${error instanceof Error ? error.message : 'unknown error'}`,
     );
+  }
+}
+
+async function check(): Promise<void> {
+  const prisma = prismaClient();
+  try {
+    await checkRow(await probeConnection(prisma));
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+async function checkSecond(): Promise<void> {
+  const prisma = prismaClient();
+  try {
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { email: 'seccrypto-probe-2@example.com' },
+    });
+    const connection = await prisma.connection.findFirstOrThrow({
+      where: { userId: user.id, appId },
+    });
+    await checkRow(connection);
   } finally {
     await prisma.$disconnect();
   }
@@ -242,9 +325,11 @@ async function check(): Promise<void> {
 
 const commands: Record<string, () => Promise<void>> = {
   seed,
+  'seed-second': seedSecond,
   run,
   test,
   check,
+  'check-second': checkSecond,
 };
 const command = commands[process.argv[2] ?? ''];
 if (!command) {
