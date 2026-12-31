@@ -37,3 +37,4 @@ Architecture decision records. Numbers are unique since the 2026-12-30 renumberi
 | [0031](0031-oauth-connect.md) | Delegated OAuth connect | Unknown | 2026-12-13 |
 | [0032](0032-credential-keyring.md) | Versioned keyring for encrypted credentials | Accepted | 2026-12-14 |
 | [0033](0033-canvas-builder.md) | Canvas workflow builder on the web | Accepted | 2026-12-15 |
+| [0034](0034-corrective-alternatives-for-scale-and-secrets.md) | Corrective alternatives if scale or security requirements change | Proposed | 2026-12-31 |
