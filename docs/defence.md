@@ -37,6 +37,32 @@ The whole flow is deterministic offline (no provider keys needed): the four
 reactions use the deterministic AI model, so the demo cannot fail on
 third-party availability.
 
+## The additional features, in plain language
+
+What each delivered feature does for the person using the product, without
+implementation detail. Technical detail lives in the linked evidence notes.
+
+- **AI node** — Ask the computer to sort and pull key facts out of text for you, instead of reading everything yourself. ([AI-NODE](evidence/AI-NODE.md))
+- **Prompt versioning** — Wording instructions to the AI are kept as versions you can compare, so a change never silently makes answers worse. ([AI-PROMPT](evidence/AI-PROMPT.md))
+- **Administration area** — Team admins can suspend an account and switch off its automations when something is misbehaving. ([ENG-ADMIN](evidence/ENG-ADMIN.md))
+- **Decision records** — Every important choice is written down with its reasons, so anyone can see why the product is built the way it is. ([ENG-ADR](evidence/ENG-ADR.md))
+- **Background execution** — Long automations keep running reliably in the background and pick up where they left off if something restarts. ([ENG-ASYNC](evidence/ENG-ASYNC.md))
+- **New services without a rewrite** — New tools can be connected (even your own internal ones) without rebuilding the product. ([ENG-EXT](evidence/ENG-EXT.md))
+- **Automatic retries** — When a step fails, it tries again a few times on its own; what still fails is parked safely where you can look at it and replay it, never silently lost. ([ENG-RETRY](evidence/ENG-RETRY.md))
+- **Shareable workflow recipes** — Share a finished automation as a template; someone else copies it and connects their own accounts. ([ENG-TEMPLATES](evidence/ENG-TEMPLATES.md))
+- **Safer sign-in** — Guessing passwords is slowed down automatically, and sign-in redirects and codes cannot be replayed by an attacker. ([SEC-AUTH](evidence/SEC-AUTH.md))
+- **Locked-up stored secrets** — Access tokens the product keeps for you are scrambled; if the database is copied, the secrets inside are useless without the key. ([encryption at rest](security/encryption-at-rest.md))
+- **Library safety checks** — A new piece of outside software with a known security flaw cannot be merged until it is fixed. ([dependency scanning](security/dependency-scanning.md))
+- **Your data, your rights** — Download everything stored about you, or delete your account and have your data erased. ([SEC-GDPR](evidence/SEC-GDPR.md))
+- **No calling private addresses** — An automation cannot be tricked into knocking on internal-only network addresses. ([SSRF](security/ssrf.md))
+- **Threat review** — We wrote down how someone might try to abuse unattended automations, and what watches for each attempt. ([threat model](security/threat-model.md))
+- **Automatic backups** — The database is backed up every hour and can be restored after a disaster. ([SYS-BACKUP](evidence/SYS-BACKUP.md))
+- **Health at a glance** — Status pages say exactly which part (database, queues, sign-in providers) is down, in seconds. ([SYS-HEALTH](evidence/SYS-HEALTH.md))
+- **Runs on Kubernetes** — The whole product runs on a managed cluster that keeps copies running and restarts what crashes. ([SYS-K8S](evidence/SYS-K8S.md))
+- **See everything the automations do** — Dashboards show runs, failures and timing per workflow, so nothing happens invisibly. ([SYS-OBS](evidence/SYS-OBS.md))
+- **One-click releases** — Every version is published automatically (server, website and phone app), with a one-step rollback if a release is bad. ([SYS-RELEASE](evidence/SYS-RELEASE.md))
+- **No secrets in the code** — Automatic scans stop passwords and keys from ever being committed or written to logs. ([SYS-SECRETS](evidence/SYS-SECRETS.md))
+
 ## Fallback recording
 
 Record on a machine with the full stack running (datastores, API, runner, web):
