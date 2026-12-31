@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { requestValidationPipe } from './common/request-validation';
 import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
@@ -34,6 +34,7 @@ import { AdminModule } from './admin/admin.module';
 import { AiModule } from './ai/ai.module';
 import { GdprModule } from './gdpr/gdpr.module';
 import { TemplatesModule } from './templates/templates.module';
+import { LocalizedExceptionFilter } from './i18n/localized-exception.filter';
 
 const crons =
   process.env.DISABLE_CRONS === '1' ? [] : [ScheduleModule.forRoot()];
@@ -95,6 +96,7 @@ const crons =
   providers: [
     AppService,
     { provide: APP_PIPE, useFactory: requestValidationPipe },
+    { provide: APP_FILTER, useClass: LocalizedExceptionFilter },
   ],
 })
 export class AppModule {

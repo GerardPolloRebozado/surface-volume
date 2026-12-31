@@ -33,6 +33,7 @@ export interface IdTokenClaims {
   emailVerified?: boolean;
   name?: string;
   preferredUsername?: string;
+  locale?: string;
 }
 
 export interface LinkTokenClaims {
@@ -204,6 +205,7 @@ export function verifyIdToken(
     ...(typeof payload.preferred_username === 'string'
       ? { preferredUsername: payload.preferred_username }
       : {}),
+    ...(typeof payload.locale === 'string' ? { locale: payload.locale } : {}),
   };
 }
 
