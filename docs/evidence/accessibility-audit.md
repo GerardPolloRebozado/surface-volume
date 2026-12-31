@@ -14,7 +14,7 @@ Reproduce with `bash scripts/audit-a11y.sh` while the API (`:8080`) and web (`:4
 | Check | Result |
 |---|---|
 | Token contrast, 48 pairs | 0 AA normal-text failures ([contrast.json](../accessibility/reports/contrast.json)). Token pairs only. |
-| axe WCAG 2.2 AA on the web screens | 0 violations ([web-summary.json](../accessibility/reports/web-summary.json)). Landing and builder still have incomplete `color-contrast`. |
+| axe WCAG 2.2 AA on the web screens | 0 violations ([web-summary.json](../accessibility/reports/web-summary.json)). Landing is fully clean after the 2026-12-31 fixes (solid hero card, SVG check icon, solid attribution background in ink); both builder viewports still report one incomplete `color-contrast` from axe's overlap determination, with measured token ratios passing AA (see [web.md](../accessibility/web.md)). |
 | Lighthouse accessibility | 1, with no failed audits, on every web screen where it ran |
 | 320 px reflow | document `scrollWidth` equals `clientWidth`, and the clipped-element scan is empty, on the audited web screens. That scan does not detect one control covering another. Below `lg` the builder stacks outline, canvas, and configure, and the outline scrolls so Connect and Disconnect can be brought into view. |
 | CSS 200% zoom | no document horizontal overflow on the audited web screens |
