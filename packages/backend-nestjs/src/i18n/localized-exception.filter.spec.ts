@@ -52,6 +52,21 @@ describe('LocalizedExceptionFilter', () => {
     expect(body.message).toBe('Something new');
   });
 
+  it('passes structured bodies without a message through untouched', () => {
+    const healthBody = {
+      status: 'error',
+      info: { database: { status: 'up' } },
+      error: { hook_runner: { status: 'down' } },
+      details: { database: { status: 'up' } },
+    };
+    const { status, body } = run(new HttpException(healthBody, 503), {
+      cookie: 'area.lang=fr',
+    });
+    expect(status).toBe(503);
+    expect(body).toEqual(healthBody);
+    expect(body).not.toHaveProperty('statusCode');
+  });
+
   it('maps unexpected errors to a localized 500 without leaking internals', () => {
     const { status, body } = run(new Error('boom with secrets'), {
       cookie: 'area.lang=ca',

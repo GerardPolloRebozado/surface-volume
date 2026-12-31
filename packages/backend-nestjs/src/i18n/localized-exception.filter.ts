@@ -38,13 +38,18 @@ export class LocalizedExceptionFilter implements ExceptionFilter {
 
     const payload = body as Record<string, unknown>;
     const message = payload.message;
+    if (typeof message !== 'string' && !Array.isArray(message)) {
+      // Structured bodies without a message (e.g. Terminus health responses:
+      // { status, info, error, details }) pass through untouched; adding
+      // fields would break their documented schemas.
+      response.status(status).json(payload);
+      return;
+    }
     response.status(status).json({
       ...payload,
       statusCode:
         typeof payload.statusCode === 'number' ? payload.statusCode : status,
-      ...(typeof message === 'string' || Array.isArray(message)
-        ? { message: localizeMessage(message as string | string[], locale) }
-        : {}),
+      message: localizeMessage(message as string | string[], locale),
     });
   }
 }
