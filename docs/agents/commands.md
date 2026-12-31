@@ -204,7 +204,9 @@ helpers, not stack variables, and are deliberately absent from `.env.example`.
 | `CONNECTION_KEY_VERSION` | `1` | Stored with each encrypted blob |
 | `CONNECTION_KEYS_PREVIOUS` | empty | `version:key,...` retired keys, decrypt only; see `docs/security/encryption-at-rest.md` |
 | `APP_URL` | `http://localhost:8080` | Verification link base |
-| `SMTP_URL` | unset | If unset, mail is logged, links included |
+| `GMAIL_USER` | unset | Gmail account that sends verification mail. Empty logs the link |
+| `GMAIL_APP_PASSWORD` | unset | App password for `GMAIL_USER`. Required when `GMAIL_USER` is set |
+| `MAIL_FROM` | `GMAIL_USER` | From header. Empty uses `GMAIL_USER`, then `Accounts <accounts@example.com>` |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | placeholders | Gmail, Drive and Calendar connect and refresh. Redirect URI: `${APP_URL}/connections/oauth/callback` |
 | `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | placeholders | Spotify connect and refresh |
 | `TWITCH_CLIENT_ID` / `TWITCH_CLIENT_SECRET` | placeholders | Twitch connect, validate and refresh |
@@ -267,8 +269,9 @@ manual or nightly job, not the PR gate.
 ## First user
 
 There is no seed script. Register through `/register` (or `POST /auth/sign-up`).
-Without `SMTP_URL`, the verification link is printed to the API log by
-`LogMailTransport`; copy it from there. `POST /auth/sign-in` sets the access and
+Sign-up sends the confirmation link through Gmail SMTP when `GMAIL_USER` and
+`GMAIL_APP_PASSWORD` are set. Without those variables, `LogMailTransport`
+prints the link to the API log. `POST /auth/sign-in` sets the access and
 refresh cookies used by the web app.
 
 ## Regenerating API clients
