@@ -2,12 +2,13 @@
 
 Checked against the 30 December tree: `dev` @ `86811fe`, including merged PRs
 #241 (threat model), #252 (WCAG), #254 (OpenAPI), #256 (demo workflow), #271
-(ENG-ASYNC evidence) and #272 (OIDC secret encryption). The original snapshot
+(ENG-ASYNC evidence) and #272 (OIDC secret encryption), updated 2027-01-01
+after #253 (AI-EVAL) and #282 (Gmail SMTP) merged. The original snapshot
 was generated 2026-12-01 from the four subject PDFs, every GitHub issue and PR,
 the whole working tree, and the commands listed in [§7](#7-commands-actually-run);
 it was updated 2026-12-07 (OIDC), 2026-12-11 (EN+FR), 2026-12-26 (WCAG) and
-reconciled 2026-12-30 (#247). Rows depending on still-open PRs (#253 AI-EVAL,
-#275 SEC-CRYPTO AAD) say so explicitly.
+reconciled 2026-12-30 (#247) and updated 2027-01-01 for the #253/#282 merges.
+Rows depending on the still-open PR #275 (SEC-CRYPTO AAD) say so explicitly.
 
 > **How to read this.** Status describes what the code in this checkout actually
 > does. It is not a restatement of the plan, an issue title, or a doc claim.
@@ -20,9 +21,8 @@ reconciled 2026-12-30 (#247). Rows depending on still-open PRs (#253 AI-EVAL,
 
 **Bottom line (30 December):** the common base is implemented, including the
 four-reaction demo workflow, four locales, the WCAG 2.2 AA audit and full
-OpenAPI contract checks. Of the 24 catalogue features, **20 are implemented,
-3 are absent** (AI-GUARD, AI-MULTIMODAL, AI-REVIEW) **and 1 is in an open PR**
-(AI-EVAL, #253, currently conflicting with a colliding ADR number). SEC-CRYPTO's
+OpenAPI contract checks. Of the 24 catalogue features, **21 are implemented
+and 3 are absent** (AI-GUARD, AI-MULTIMODAL, AI-REVIEW). SEC-CRYPTO's
 remaining AAD half is in open PR #275. GitHub state lags merges because PRs
 target `dev`: keyword links do not auto-close issues, so delivered issues were
 closed manually — see [§4](#4-github-issues-vs-reality).
@@ -99,7 +99,7 @@ in [area-additional_features.pdf](area-additional_features.pdf).
 | AI-GUARD | ABSENT | [ai_invocations schema](../packages/backend-nestjs/prisma/schema.prisma#L769) | No corpus, node, guard command or evidence |
 | AI-MULTIMODAL | ABSENT | [files schema](../docs/persistence.md#L165) | Metadata only; no node, limits or retention code |
 | AI-NODE | IMPLEMENTED | [apps/ai](../packages/backend-nestjs/src/apps/ai/), [ADR 0019](adr/0019-ai-node.md), [evidence](evidence/AI-NODE.md) | Declared fields render in the web builder and in the mobile builder inspector (generic field editor); the evidence note still lists mobile field rendering as a limit, which is outdated (see §5) |
-| AI-EVAL | ABSENT on dev (open PR #253) | [eval tables](../docs/persistence.md#L164); PR #253 branch (dataset, metrics, dated reports, draft evidence note) | Not merged: PR #253 is conflicting after the 2026-12-30 merges and its ADR 0023 collides with merged `0023-template-visibility`; rebase + renumber required |
+| AI-EVAL | IMPLEMENTED | [eval/](../packages/backend-nestjs/src/apps/ai/eval/), [ai-eval.ts](../packages/backend-nestjs/scripts/ai-eval.ts), [labelled set](../packages/backend-nestjs/prompts/datasets/classify-support-eval.json), [ADR 0035](adr/0035-evaluation-as-files.md), [evidence](evidence/AI-EVAL.md) | 42 cases labelled by one team member; macro-F1 with a deterministic control and offline `--rescore`. Three dated measurements: Gemini Flash-Lite classify@2 0.975 → classify@4 0.991 mean macro-F1 (within spread); Groq gpt-oss-20b classify@2 0.928, below Gemini's worst pass. `classify` only |
 | AI-REVIEW | ABSENT | [review_tasks schema](../docs/persistence.md#L163) | No review node, suspension, web/mobile review UI |
 | ENG-ADMIN | IMPLEMENTED | [admin controller](../packages/backend-nestjs/src/admin/admin.controller.ts), [access policy](../packages/backend-nestjs/src/admin/access-policy.ts), [admin page](../packages/web/src/pages/admin.astro), [ADR 0016](adr/0016-administration-area.md), [evidence](evidence/ENG-ADMIN.md) | Role guard, suspension, app and connection disable, audited inspection and audit read exist with unit coverage. Limits: live reproduction is not recorded in the evidence note, and there is no mobile admin screen (ADR 0016) |
 | ENG-RETRY | IMPLEMENTED | [step-runner.service.ts:264](../packages/backend-nestjs/src/internal/step-runner.service.ts#L264), [step_attempts](../docs/persistence.md#L140), [dead-letters.service.ts](../packages/backend-nestjs/src/workflow/dead-letters.service.ts), [evidence](evidence/ENG-RETRY.md) | Bounded exponential retry, dead-letter store with replay, and provider idempotency keys; the duplicate-execution window (provider key expiry, generic HTTP ignoring the header) is documented in the evidence note |
@@ -115,9 +115,9 @@ in [area-additional_features.pdf](area-additional_features.pdf).
 | SYS-RELEASE | IMPLEMENTED (7 Dec) | [magic_action.yml](../.github/workflows/magic_action.yml), [deploy.yml](../.github/workflows/deploy.yml), [deploy/gcp/](../deploy/gcp/), [ADR 0017](adr/0017-release-and-local-cluster.md), [SYS-RELEASE.md](evidence/SYS-RELEASE.md) | GHCR publish, tag release with changelog and APK, `/health` commit, Cloud Run rollback. The paid stack exists only while `DEPLOY=true`. Grafana on GCP exists only while `OBSERVABILITY=true` as well |
 | SYS-SECRETS | see §3.1 | — | — |
 
-Evidence notes required by [PLAN.md:222](organization/PLAN.md): **20 of 24** catalogue
-features have an evidence note on `dev`. `docs/evidence/` holds 20 Markdown files:
-17 catalogue notes ([AI-NODE](evidence/AI-NODE.md), [AI-PROMPT](evidence/AI-PROMPT.md),
+Evidence notes required by [PLAN.md:222](organization/PLAN.md): **21 of 24** catalogue
+features have an evidence note on `dev`. `docs/evidence/` holds 21 Markdown files:
+18 catalogue notes ([AI-NODE](evidence/AI-NODE.md), [AI-PROMPT](evidence/AI-PROMPT.md), [AI-EVAL](evidence/AI-EVAL.md),
 [ENG-ADMIN](evidence/ENG-ADMIN.md), [ENG-ADR](evidence/ENG-ADR.md),
 [ENG-ASYNC](evidence/ENG-ASYNC.md), [ENG-EXT](evidence/ENG-EXT.md),
 [ENG-RETRY](evidence/ENG-RETRY.md), [ENG-TEMPLATES](evidence/ENG-TEMPLATES.md),
@@ -133,7 +133,7 @@ Three more catalogue features are covered under `docs/security/`:
 [PDF evidence template](area-security_evidence.pdf)),
 [encryption-at-rest.md](security/encryption-at-rest.md) (SEC-CRYPTO) and
 [dependency-scanning.md](security/dependency-scanning.md) (SEC-DEPS), for
-20 of 24 in total. Missing: AI-EVAL (#253), AI-GUARD, AI-MULTIMODAL, AI-REVIEW.
+21 of 24 in total. Missing: AI-GUARD, AI-MULTIMODAL, AI-REVIEW.
 
 
 
@@ -146,9 +146,9 @@ Issue state is a planning artefact, not delivery evidence. Snapshot at the
 
 | Item | State | Reality |
 |---|---|---|
-| [#253 AI-EVAL](https://github.com/GerardPolloRebozado/surface-volume/issues/149) | OPEN, PR conflicting | Implementation exists on the PR branch; blocked on rebase after the 2026-12-30 merges and on renumbering its ADR 0023 |
+| [#253 AI-EVAL](https://github.com/GerardPolloRebozado/surface-volume/issues/149) | MERGED 2027-01-01 | Delivered in PR #253 on `dev` (branch rebased and ADR renumbered to 0035 before merge); issue #149 closed manually |
 | [#262 SEC-CRYPTO AAD](https://github.com/GerardPolloRebozado/surface-volume/issues/262) | OPEN, PR #275 | Part A (OIDC secret encryption) merged via #272; AAD row binding is in stacked PR #275, retargeted to `dev` |
-| [#246 ADR numbering](https://github.com/GerardPolloRebozado/surface-volume/issues/246), [#247](https://github.com/GerardPolloRebozado/surface-volume/issues/247) this reconciliation, [#258 defence](https://github.com/GerardPolloRebozado/surface-volume/issues/258) | OPEN | Inventories/skeleton posted 2026-12-30; implementation depends on #253 landing for final ADR numbers and FEATURE-STATUS lines |
+| [#246 ADR numbering](https://github.com/GerardPolloRebozado/surface-volume/issues/246), [#247](https://github.com/GerardPolloRebozado/surface-volume/issues/247) this reconciliation, [#258 defence](https://github.com/GerardPolloRebozado/surface-volume/issues/258) | OPEN | Inventories/skeleton posted 2026-12-30; #253 has since landed as ADR 0035, which does not change the #246 renumber map |
 | [#261 GitHub hygiene](https://github.com/GerardPolloRebozado/surface-volume/issues/261) | OPEN, mostly done | MVP milestone closed, merged branches deleted, deprecated label removed (2026-12-29); branch protection on `dev` still needs a repo admin |
 | Delivered and closed manually | CLOSED | #218/#219/#145 (2026-12-29) and #148/#165/#267 (2026-12-30): PRs target `dev`, so keyword links do not auto-close issues on the `main` default branch |
 | Pre-December planning issues (#26 Notion, #27 Spotify triggers, #28 Calendar, #89-#91 triggers 6-8) | CLOSED from that era | No longer accurate: Notion, Calendar, Spotify and Twitch apps with those triggers exist now; see the connector table below. Source of truth is §3 plus code, not those titles |
@@ -218,7 +218,7 @@ Demonstrable from this checkout without inventing data:
 7. WCAG 2.2 AA audit reports for web and Android ([accessibility](accessibility/web.md)), three Grafana dashboards and alert rules, and OIDC login with rate-limited local auth.
 
 **Not** demonstrable from this checkout: AI-GUARD, AI-MULTIMODAL and AI-REVIEW
-(absent), AI-EVAL (open PR #253), AAD row binding (open PR #275), and the
+(absent), AAD row binding (open PR #275; live AI-EVAL scores need provider keys, the deterministic control is offline), and the
 defence recording/post-mortem (#258).
 
 The 1 December plan review is in [PLAN.md](../docs/organization/PLAN.md) under

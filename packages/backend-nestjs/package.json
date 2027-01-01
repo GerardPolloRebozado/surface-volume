@@ -30,7 +30,9 @@
     "seed:demo": "ts-node -P tsconfig.json --transpile-only scripts/seed-demo-workflow.ts",
     "rotate:key": "ts-node -P tsconfig.json --transpile-only scripts/rotate-connection-key.ts",
     "oidc:encrypt-secrets": "ts-node -P tsconfig.json --transpile-only scripts/encrypt-oidc-secrets.ts",
-    "prompts:compare": "ts-node -P tsconfig.json --transpile-only scripts/prompt-compare.ts"
+    "prompts:compare": "ts-node -P tsconfig.json --transpile-only scripts/prompt-compare.ts",
+    "ai:eval": "ts-node -P tsconfig.json --transpile-only scripts/ai-eval.ts",
+    "ai:label": "ts-node -P tsconfig.json --transpile-only scripts/ai-label.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
