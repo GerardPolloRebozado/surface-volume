@@ -252,6 +252,21 @@ jobs:
         working-directory: packages/backend-nestjs
         run: pnpm build
 
+      - name: Fetch OpenAPI and generate API clients
+        run: |
+          node packages/backend-nestjs/dist/main > server-a11y.log 2>&1 &
+          API_PID=$!
+          trap 'kill $API_PID 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl --fail --silent --max-time 2 http://localhost:8080/api-json -o packages/backend-nestjs/openapi.json; then
+              break
+            fi
+            sleep 1
+          done
+          kill $API_PID 2>/dev/null || true
+          trap - EXIT
+          bash scripts/generate-api-client.sh
+
       - name: Build web
         run: pnpm --filter surface-web build
 
