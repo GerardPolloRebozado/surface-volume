@@ -1,4 +1,4 @@
-# ADR 0023 — Model evaluation is a committed labelled set and committed reports
+# ADR 0034 — Model evaluation is a committed labelled set and committed reports
 
 - Status: **Accepted**
 - Date: 2026-12-23

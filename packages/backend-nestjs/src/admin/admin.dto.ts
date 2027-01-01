@@ -84,3 +84,75 @@ export class AuditEntryDto {
   @ApiProperty() createdAt: Date;
   @ApiProperty() metadata: unknown;
 }
+
+export class InspectedUserDto extends AdminUserDto {
+  @ApiProperty({ nullable: true }) suspendedAt: Date | null;
+  @ApiProperty({ nullable: true }) suspensionReason: string | null;
+}
+
+export class InspectedTriggerDto {
+  @ApiProperty() appId: string;
+  @ApiProperty() triggerKey: string;
+  @ApiProperty() enabled: boolean;
+  @ApiProperty({ nullable: true }) lastError: string | null;
+}
+
+export class InspectedGraphNodeDto {
+  @ApiProperty() id: string;
+  @ApiProperty() type: string;
+  @ApiPropertyOptional() appId?: string;
+  @ApiPropertyOptional() key?: string;
+}
+
+export class InspectedWorkflowDto {
+  @ApiProperty() id: string;
+  @ApiProperty() name: string;
+  @ApiProperty() status: string;
+  @ApiProperty({ nullable: true }) statusReason: string | null;
+  @ApiProperty({ nullable: true }) lastRunAt: Date | null;
+  @ApiProperty({ type: InspectedTriggerDto, nullable: true })
+  trigger: InspectedTriggerDto | null;
+  @ApiProperty({ type: [InspectedGraphNodeDto] })
+  graph: InspectedGraphNodeDto[];
+}
+
+export class InspectedConnectionDto {
+  @ApiProperty() id: string;
+  @ApiProperty() appId: string;
+  @ApiProperty() displayName: string;
+  @ApiProperty() status: string;
+  @ApiProperty({ nullable: true }) lastError: string | null;
+  @ApiProperty({ nullable: true }) disabledByAdminAt: Date | null;
+}
+
+export class InspectedStepDto {
+  @ApiProperty() id: string;
+  @ApiProperty() nodeId: string;
+  @ApiProperty() nodeType: string;
+  @ApiProperty() status: string;
+  @ApiProperty({ nullable: true }) errorKind: string | null;
+  @ApiProperty({ nullable: true }) errorMessage: string | null;
+  @ApiProperty({ nullable: true }) startedAt: Date | null;
+  @ApiProperty({ nullable: true }) finishedAt: Date | null;
+}
+
+export class InspectedRunDto {
+  @ApiProperty() id: string;
+  @ApiProperty() workflowId: string;
+  @ApiProperty() status: string;
+  @ApiProperty({ nullable: true }) errorKind: string | null;
+  @ApiProperty({ nullable: true }) errorMessage: string | null;
+  @ApiProperty() queuedAt: Date;
+  @ApiProperty({ nullable: true }) startedAt: Date | null;
+  @ApiProperty({ nullable: true }) finishedAt: Date | null;
+  @ApiProperty({ type: [InspectedStepDto] }) steps: InspectedStepDto[];
+}
+
+export class UserInspectionDto {
+  @ApiProperty({ type: InspectedUserDto }) user: InspectedUserDto;
+  @ApiProperty({ type: [InspectedWorkflowDto] })
+  workflows: InspectedWorkflowDto[];
+  @ApiProperty({ type: [InspectedConnectionDto] })
+  connections: InspectedConnectionDto[];
+  @ApiProperty({ type: [InspectedRunDto] }) runs: InspectedRunDto[];
+}

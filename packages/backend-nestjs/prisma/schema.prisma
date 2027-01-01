@@ -277,8 +277,13 @@ model OidcProvider {
   name         String
   issuer       String
   clientId     String   @map("client_id")
-  /// Client secret for confidential clients.
+  /// Client secret for confidential clients. Legacy plaintext column: new
+  /// writes never use it; rows migrated from before encryption keep their
+  /// value here until scripts/encrypt-oidc-secrets backfills and nulls it.
   clientSecret String?  @map("client_secret")
+  /// Encrypted client secret (AES-256-GCM, connection keyring).
+  clientSecretEnc          Bytes? @map("client_secret_enc")
+  clientSecretKeyVersion   Int?   @map("client_secret_key_version")
   scopes       String   @default("openid profile email")
   enabled      Boolean  @default(true)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz

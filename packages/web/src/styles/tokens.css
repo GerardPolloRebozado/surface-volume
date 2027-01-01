@@ -5,7 +5,7 @@
   --sunken: #f2f0ec;
   --ink: #1d1b21;
   --mute: #5f5d66;
-  --faint: #8b8992;
+  --faint: #5f5d66;
   --line: rgba(29, 27, 33, 0.11);
   --line-strong: rgba(29, 27, 33, 0.22);
   --fill: rgba(29, 27, 33, 0.055);
@@ -36,7 +36,7 @@
   --sunken: #211f24;
   --ink: #f4f2f5;
   --mute: #b6b3bc;
-  --faint: #8d8a94;
+  --faint: #9a97a1;
   --line: rgba(255, 255, 255, 0.12);
   --line-strong: rgba(255, 255, 255, 0.26);
   --fill: rgba(255, 255, 255, 0.07);
@@ -290,12 +290,10 @@ a {
   color: var(--faint);
 }
 
-.input:focus,
-.select:focus,
-.textarea:focus {
-  outline: none;
+.input:focus-visible,
+.select:focus-visible,
+.textarea:focus-visible {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .input[aria-invalid='true'],
@@ -367,7 +365,7 @@ a {
 
 .pill-accent {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--ink);
 }
 
 .tone-ok {
@@ -620,7 +618,7 @@ a {
   padding: 1px 6px;
   border-radius: 5px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--ink);
   vertical-align: baseline;
   border: 1px solid transparent;
 }

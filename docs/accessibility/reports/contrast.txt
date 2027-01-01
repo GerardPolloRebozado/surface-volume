@@ -1,0 +1,1 @@
+contrast pairs: 48, AA normal failures: 0

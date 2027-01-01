@@ -115,6 +115,43 @@ describe('ConnectionCryptoService', () => {
       CredentialDecryptError,
     );
   });
+
+  it('round-trips a text secret without storing it in plain sight', () => {
+    withEnv({ CONNECTION_KEY: oldKey, CONNECTION_KEY_VERSION: '1' });
+    const { secretEnc, keyVersion } = crypto.encryptSecret(token);
+
+    expect(keyVersion).toBe(1);
+    expect(Buffer.from(secretEnc).includes(Buffer.from(token))).toBe(false);
+    expect(crypto.decryptSecret(secretEnc, keyVersion)).toBe(token);
+  });
+
+  it('decrypts a secret written with a previous key after rotation', () => {
+    withEnv({ CONNECTION_KEY: oldKey, CONNECTION_KEY_VERSION: '1' });
+    const old = crypto.encryptSecret(token);
+
+    withEnv({
+      CONNECTION_KEY: newKey,
+      CONNECTION_KEY_VERSION: '2',
+      CONNECTION_KEYS_PREVIOUS: `1:${oldKey}`,
+    });
+
+    expect(crypto.decryptSecret(old.secretEnc, old.keyVersion)).toBe(token);
+  });
+
+  it('refuses a tampered secret without echoing it', () => {
+    withEnv({ CONNECTION_KEY: oldKey, CONNECTION_KEY_VERSION: '1' });
+    const tampered = Buffer.from(crypto.encryptSecret(token).secretEnc);
+    tampered[tampered.length - 1] ^= 0x01;
+
+    let caught: unknown;
+    try {
+      crypto.decryptSecret(tampered, 1);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(CredentialDecryptError);
+    expect((caught as Error).message).not.toContain(token);
+  });
 });
 
 describe('loadKeyring', () => {

@@ -13,11 +13,11 @@ const steps = [
   { n: '4', tone: 'bg-card border-2 border-accent text-accent', bg: 'rgba(187,29,40,0.18)', label: t('landing.step4.label'), title: t('landing.step4.title'), body: t('landing.step4.body') },
 ]
 ---
-<Base>
+<Base publicShell>
   <header class="sticky top-0 z-40 border-b border-line bg-card/80 backdrop-blur">
-    <div class="mx-auto flex h-14 max-w-[900px] items-center justify-between px-6">
+    <div class="mx-auto flex min-h-14 max-w-[900px] flex-wrap items-center justify-between gap-2 px-6 py-2">
       <span class="text-[20px] font-black tracking-tighter">area<span class="text-accent">.</span></span>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <LanguageSelect client:load locale={locale} />
         <a href="/signin" class="btn btn-ghost btn-sm">{t('nav.signin')}</a>
         <a href="/workflows" class="btn btn-accent btn-sm">{t('landing.openApp')}</a>
@@ -25,6 +25,7 @@ const steps = [
     </div>
   </header>
 
+  <main id="main" tabindex="-1">
   <section class="relative min-h-[70vh] overflow-hidden">
     <svg class="absolute inset-0 h-full w-full" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <g stroke-width="14" fill="none" opacity="0.9">
@@ -35,34 +36,34 @@ const steps = [
       </g>
     </svg>
     <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
-      <div class="max-w-[520px] text-center">
-        <div class="card space-y-4 bg-card/95 p-8 backdrop-blur">
-          <h1 class="text-[64px] font-black leading-[0.9] tracking-tighter text-ink">{t('landing.heroTitleLine1')}<br />{t('landing.heroTitleLine2')}</h1>
+      <div class="w-full max-w-[520px] px-4 text-center">
+        <div class="card space-y-4 bg-card/95 p-6 backdrop-blur sm:p-8">
+          <h1 class="text-[40px] font-black leading-[0.9] tracking-tighter text-ink sm:text-[64px]">{t('landing.heroTitleLine1')}<br />{t('landing.heroTitleLine2')}</h1>
           <p class="text-[16px] text-mute">{t('landing.heroSubtitle')}</p>
         </div>
       </div>
     </div>
   </section>
 
-  <main class="mx-auto max-w-[900px] px-6 py-16">
+  <div class="mx-auto max-w-[900px] px-6 py-16">
     <div class="relative">
       <div class="absolute bottom-0 left-6 top-0 w-px bg-line"></div>
       {steps.map((step) => (
-        <div class="relative pb-12 pl-16">
+        <div class="relative pb-12 pl-14 sm:pl-16">
           <div class={`absolute left-0 top-2 grid h-12 w-12 place-items-center rounded-full font-bold ${step.tone}`}>{step.n}</div>
-          <div class="card space-y-3 p-6" style={`background:${step.bg}`}>
-            <span class="text-[11px] font-bold uppercase tracking-[0.3em] text-accent">{step.label}</span>
-            <h2 class="text-[28px] font-black tracking-tight">{step.title}</h2>
-            <p class="text-[14px] text-mute">{step.body}</p>
+          <div class="card min-w-0 space-y-3 p-4 sm:p-6" style={`background:${step.bg}`}>
+            <span class="text-[11px] font-bold uppercase tracking-[0.12em] text-ink sm:tracking-[0.3em]">{step.label}</span>
+            <h2 class="text-[22px] font-black tracking-tight sm:text-[28px]">{step.title}</h2>
+            <p class="text-[14px] text-ink">{step.body}</p>
           </div>
         </div>
       ))}
-      <div class="relative pl-16">
+      <div class="relative pl-14 sm:pl-16">
         <div class="absolute left-0 top-2 grid h-12 w-12 place-items-center rounded-full bg-ok font-bold text-white">✓</div>
-        <div class="card space-y-4 p-6" style="background:rgba(23,118,74,0.18)">
-          <span class="text-[11px] font-bold uppercase tracking-[0.3em] text-ok">{t('landing.step5.label')}</span>
-          <h2 class="text-[28px] font-black tracking-tight">{t('landing.step5.title')}</h2>
-          <div class="flex items-center gap-3">
+        <div class="card min-w-0 space-y-4 p-4 sm:p-6" style="background:rgba(23,118,74,0.18)">
+          <span class="text-[11px] font-bold uppercase tracking-[0.12em] text-ink sm:tracking-[0.3em]">{t('landing.step5.label')}</span>
+          <h2 class="text-[22px] font-black tracking-tight sm:text-[28px]">{t('landing.step5.title')}</h2>
+          <div class="flex flex-wrap items-center gap-3">
             <a href="/builder/new" class="btn btn-accent">{t('landing.tryEditor')}</a>
             <a href="/register" class="btn btn-quiet">{t('landing.createAccount')}</a>
           </div>
@@ -80,6 +81,7 @@ const steps = [
         <div class="text-ok">{t('landing.log.retry')}</div>
       </div>
     </div>
+  </div>
   </main>
 
   <footer class="mt-12 border-t border-line">

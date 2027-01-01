@@ -6,7 +6,7 @@
 - Claim: how well a real model routes support messages is measured on a set
   labelled by a person, against the deterministic implementation as a control,
   with dated reports that name the model. A prompt change shows up as a number.
-- Design and trade-offs: [ADR 0023](../adr/0023-evaluation-as-files.md).
+- Design and trade-offs: [ADR 0034](../adr/0034-evaluation-as-files.md).
 - Code: [`src/apps/ai/eval/`](../../packages/backend-nestjs/src/apps/ai/eval/)
   (`dataset.ts`, `metrics.ts`, `evaluate.ts`, `report.ts`, `labelling.ts`),
   [`scripts/ai-eval.ts`](../../packages/backend-nestjs/scripts/ai-eval.ts) and

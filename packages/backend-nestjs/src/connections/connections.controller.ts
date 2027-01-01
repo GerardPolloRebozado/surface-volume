@@ -11,20 +11,25 @@ import { CurrentUser } from '@nestjs/authentication';
 import {
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
+import { ApiInvalidRequest } from '../common/api-invalid-request.decorator';
 import { ConnectionsService } from './connections.service';
 import {
   ConnectionResourceDto,
   ConnectionTestDto,
   CreateConnectionDto,
 } from './connections.dto';
+import { ApiAuthenticated } from '../common/api-authenticated.decorator';
+import { ErrorResponseDto } from '../common/error-response.dto';
 
 @ApiTags('connections')
+@ApiAuthenticated()
 @Controller('connections')
 export class ConnectionsController {
   constructor(private readonly connections: ConnectionsService) {}
@@ -41,8 +46,9 @@ export class ConnectionsController {
   @Post()
   @ApiOperation({ summary: 'Connect an app with credentials' })
   @ApiCreatedResponse({ type: ConnectionResourceDto })
-  @ApiConflictResponse()
-  @ApiUnprocessableEntityResponse()
+  @ApiConflictResponse({ type: ErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ErrorResponseDto })
+  @ApiInvalidRequest()
   async create(
     @CurrentUser() user: { id: string },
     @Body() body: CreateConnectionDto,
@@ -54,7 +60,7 @@ export class ConnectionsController {
   @HttpCode(200)
   @ApiOperation({ summary: 'Re-check a connection against its provider' })
   @ApiOkResponse({ type: ConnectionTestDto })
-  @ApiNotFoundResponse()
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
   async test(
     @CurrentUser() user: { id: string },
     @Param('id') id: string,
@@ -65,7 +71,8 @@ export class ConnectionsController {
   @Delete(':id/credentials')
   @HttpCode(204)
   @ApiOperation({ summary: 'Delete saved credentials for a connection' })
-  @ApiNotFoundResponse()
+  @ApiNoContentResponse()
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
   async remove(
     @CurrentUser() user: { id: string },
     @Param('id') id: string,
@@ -76,7 +83,8 @@ export class ConnectionsController {
   @Delete(':id')
   @HttpCode(204)
   @ApiOperation({ summary: 'Disconnect an app and disable its workflows' })
-  @ApiNotFoundResponse()
+  @ApiNoContentResponse()
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
   async revoke(
     @CurrentUser() user: { id: string },
     @Param('id') id: string,

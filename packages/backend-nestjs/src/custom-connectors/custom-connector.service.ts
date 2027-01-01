@@ -1,4 +1,10 @@
-import { Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  OnModuleInit,
+} from '@nestjs/common';
 import { setCustomConnectorLookup } from '../apps';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service';
@@ -9,7 +15,36 @@ import type {
   CustomConnectorResourceDto,
 } from './custom-connector.dto';
 import type { CustomConnectorSpec } from './custom-connector.types';
-import { validateCustomConnectorSpec } from './custom-connector.validation';
+import {
+  InvalidCustomConnectorError,
+  validateCustomConnectorSpec,
+} from './custom-connector.validation';
+
+function parseSpec(raw: unknown): CustomConnectorSpec {
+  try {
+    return validateCustomConnectorSpec(raw);
+  } catch (error) {
+    if (error instanceof InvalidCustomConnectorError) {
+      throw new BadRequestException(error.message);
+    }
+    throw error;
+  }
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2002'
+  );
+}
+
+function slugConflictOr(error: unknown): unknown {
+  return isUniqueViolation(error)
+    ? new ConflictException(
+        'You already have a custom connector with this slug',
+      )
+    : error;
+}
 
 function appIdOf(id: string): string {
   return `custom_${id}`;
@@ -104,33 +139,45 @@ export class CustomConnectorService implements OnModuleInit {
     };
   }
 
+  private async insert(
+    userId: string,
+    slug: string,
+    spec: CustomConnectorSpec,
+  ) {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const row = await tx.customConnector.create({
+          data: {
+            ownerId: userId,
+            name: spec.name,
+            slug,
+            versions: {
+              create: {
+                version: 1,
+                spec: spec as unknown as Prisma.InputJsonValue,
+              },
+            },
+          },
+          include: { versions: true },
+        });
+        const version = row.versions[0];
+        return tx.customConnector.update({
+          where: { id: row.id },
+          data: { activeVersionId: version.id },
+          include: { activeVersion: true },
+        });
+      });
+    } catch (error) {
+      throw slugConflictOr(error);
+    }
+  }
+
   async create(
     userId: string,
     dto: CreateCustomConnectorDto,
   ): Promise<CustomConnectorResourceDto> {
-    const spec = validateCustomConnectorSpec(dto.spec);
-    const created = await this.prisma.$transaction(async (tx) => {
-      const row = await tx.customConnector.create({
-        data: {
-          ownerId: userId,
-          name: spec.name,
-          slug: dto.slug,
-          versions: {
-            create: {
-              version: 1,
-              spec: spec as unknown as Prisma.InputJsonValue,
-            },
-          },
-        },
-        include: { versions: true },
-      });
-      const version = row.versions[0];
-      return tx.customConnector.update({
-        where: { id: row.id },
-        data: { activeVersionId: version.id },
-        include: { activeVersion: true },
-      });
-    });
+    const spec = parseSpec(dto.spec);
+    const created = await this.insert(userId, dto.slug, spec);
     await this.refresh();
     return this.resource(
       created.id,
@@ -148,30 +195,34 @@ export class CustomConnectorService implements OnModuleInit {
     dto: CreateCustomConnectorDto,
   ): Promise<CustomConnectorResourceDto> {
     await this.own(userId, id);
-    const spec = validateCustomConnectorSpec(dto.spec);
+    const spec = parseSpec(dto.spec);
     const aggregate = await this.prisma.customConnectorVersion.aggregate({
       where: { connectorId: id },
       _max: { version: true },
     });
     const next = (aggregate._max.version ?? 0) + 1;
-    const version = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.customConnectorVersion.create({
-        data: {
-          connectorId: id,
-          version: next,
-          spec: spec as unknown as Prisma.InputJsonValue,
-        },
+    const version = await this.prisma
+      .$transaction(async (tx) => {
+        const created = await tx.customConnectorVersion.create({
+          data: {
+            connectorId: id,
+            version: next,
+            spec: spec as unknown as Prisma.InputJsonValue,
+          },
+        });
+        return tx.customConnector.update({
+          where: { id },
+          data: {
+            name: spec.name,
+            slug: dto.slug,
+            activeVersionId: created.id,
+            status: 'active',
+          },
+        });
+      })
+      .catch((error: unknown) => {
+        throw slugConflictOr(error);
       });
-      return tx.customConnector.update({
-        where: { id },
-        data: {
-          name: spec.name,
-          slug: dto.slug,
-          activeVersionId: created.id,
-          status: 'active',
-        },
-      });
-    });
     await this.refresh();
     return this.resource(
       id,

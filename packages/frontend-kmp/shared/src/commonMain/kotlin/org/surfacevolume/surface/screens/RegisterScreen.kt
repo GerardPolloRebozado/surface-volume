@@ -26,8 +26,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -128,6 +132,7 @@ fun RegisterScreen(
                     color = colors.ink,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.semantics { heading() },
                 )
 
                 Card(
@@ -170,11 +175,18 @@ fun RegisterScreen(
                     ) {
                         FieldLabel(t(S.AuthPassword))
                         TextLink(
-                            text = if (showingPassword) t(S.CommonHide) else t(S.CommonShow),
+                            text = if (showingPassword) t(S.AuthHidePassword) else t(S.AuthShowPassword),
                             onClick = { showingPassword = !showingPassword },
                             color = colors.mute,
                             hoverColor = colors.ink,
                             fontSize = 10.sp,
+                            modifier = Modifier.semantics {
+                                stateDescription = if (showingPassword) {
+                                    translate(language, S.AuthPasswordShown)
+                                } else {
+                                    translate(language, S.AuthPasswordHidden)
+                                }
+                            },
                         )
                     }
                     TextField(
@@ -202,6 +214,9 @@ fun RegisterScreen(
                             color = colors.bad,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
+                            modifier = Modifier.semantics {
+                                liveRegion = LiveRegionMode.Assertive
+                            },
                         )
                     }
 

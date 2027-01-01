@@ -26,6 +26,7 @@ package surfacevolume.api.client
 import surfacevolume.api.models.RefreshTokenDto
 import surfacevolume.api.models.SignInDto
 import surfacevolume.api.models.SignInResponseDto
+import surfacevolume.api.models.SignOutResponseDto
 import surfacevolume.api.models.SignUpDto
 import surfacevolume.api.models.UserResponseDto
 import surfacevolume.api.models.VerifyEmailDto
@@ -161,9 +162,10 @@ open class AuthApi : ApiClient {
     /**
      * Sign out and invalidate all tokens for current user
      * 
-     * @return void
+     * @return SignOutResponseDto
      */
-    open suspend fun authControllerSignOut(): HttpResponse<Unit> {
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun authControllerSignOut(): HttpResponse<SignOutResponseDto> {
 
         val localVariableAuthNames = listOf<String>("bearer")
 

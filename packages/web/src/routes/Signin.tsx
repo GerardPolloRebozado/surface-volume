@@ -90,7 +90,7 @@ function Signin({ oidcLink, loginError, providers }: SigninProps) {
           </div>
         ) : null}
         <form className="card p-6" onSubmit={submit}>
-          <div className="text-[15px] font-semibold">{t('signin.title')}</div>
+          <h1 className="text-[15px] font-semibold">{t('signin.title')}</h1>
           <div className="mt-1 text-[12.5px] text-mute">
             {t('signin.subtitle')}
           </div>
@@ -120,10 +120,12 @@ function Signin({ oidcLink, loginError, providers }: SigninProps) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="input mt-1.5 w-full"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? 'signin-error' : undefined}
           />
 
           {error ? (
-            <div role="alert" className="mt-3 text-[12px] text-bad">{error}</div>
+            <div id="signin-error" role="alert" className="mt-3 text-[12px] text-bad">{error}</div>
           ) : null}
 
           <button type="submit" className="btn btn-accent mt-4 w-full" disabled={busy}>
@@ -132,7 +134,7 @@ function Signin({ oidcLink, loginError, providers }: SigninProps) {
           </button>
           <div className="mt-4 text-center text-[12px] text-mute">
             {t('signin.noAccount')}{' '}
-            <a href="/register" className="text-accent hover:underline">{t('signin.createOne')}</a>
+            <a href="/register" className="text-accent underline">{t('signin.createOne')}</a>
           </div>
           <div className="mt-4 text-center">
             <a href="/" className="text-[12px] text-mute hover:text-ink">{t('signin.backHome')}</a>

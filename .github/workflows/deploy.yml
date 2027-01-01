@@ -1,9 +1,6 @@
 name: Deploy
 
 on:
-  workflow_run:
-    workflows: ["MAGIC ACTION"]
-    types: [completed]
   workflow_call:
     inputs:
       image_tag:
@@ -29,11 +26,6 @@ permissions:
 jobs:
   terraform:
     name: Apply or destroy
-    if: >
-      github.event_name == 'workflow_dispatch' ||
-      github.event_name == 'workflow_call' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -49,14 +41,7 @@ jobs:
       TF_VAR_connection_key: ${{ secrets.CONNECTION_KEY }}
     steps:
       - uses: actions/checkout@v6
-        if: github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call'
         with:
-          fetch-depth: 0
-
-      - uses: actions/checkout@v6
-        if: github.event_name == 'workflow_run'
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
 
       - id: target
@@ -71,22 +56,19 @@ jobs:
             exit 0
           fi
           git fetch origin --tags --force
+          tag="${{ inputs.image_tag }}"
+          if printf '%s' "$tag" | grep -Eq '^[0-9a-f]{40}$'; then
+            tag=$(printf '%s' "$tag" | cut -c1-7)
+          fi
           expect_commit=""
           expect_version=""
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event_name }}" = "workflow_call" ]; then
-            tag="${{ inputs.image_tag }}"
-            if [ "$tag" = "dev" ]; then
-              expect_version="dev"
-              expect_commit=$(git rev-parse dev^{commit} | cut -c1-7)
-            elif [ "$tag" = "production" ]; then
-              expect_version="main"
-              expect_commit=$(git rev-parse production^{commit} | cut -c1-7)
-            elif printf '%s' "$tag" | grep -Eq '^[0-9a-f]{7}$'; then
-              expect_commit="$tag"
-            fi
-          else
-            head_sha="${{ github.event.workflow_run.head_sha }}"
-            tag=$(printf '%s' "$head_sha" | cut -c1-7)
+          if [ "$tag" = "dev" ]; then
+            expect_version="dev"
+            expect_commit=$(git rev-parse --verify "refs/tags/dev^{commit}" | cut -c1-7)
+          elif [ "$tag" = "production" ]; then
+            expect_version="main"
+            expect_commit=$(git rev-parse --verify "refs/tags/production^{commit}" | cut -c1-7)
+          elif printf '%s' "$tag" | grep -Eq '^[0-9a-f]{7}$'; then
             expect_commit="$tag"
             expect_version="main"
           fi
@@ -143,6 +125,12 @@ jobs:
             -var="enabled=${TF_VAR_enabled}" \
             -var="observability=${TF_VAR_observability}" \
             -var="image_tag=${{ steps.target.outputs.tag }}"
+
+      - name: Send traffic to the new revisions
+        if: steps.target.outputs.enabled == 'true'
+        run: |
+          sh deploy/gcp/serve-latest.sh "$GCP_PROJECT" "$GCP_REGION" \
+            surface-backend surface-web surface-runner
 
       - name: Grafana URL
         working-directory: deploy/gcp

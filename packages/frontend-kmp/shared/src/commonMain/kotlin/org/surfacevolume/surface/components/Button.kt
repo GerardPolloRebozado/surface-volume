@@ -69,7 +69,7 @@ fun Button(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.45f)
             .onFocusChanged { focused = it.isFocused }
-            .focusRing(focused, colors.accentSoft, radius)
+            .focusRing(focused, colors.focus, radius)
             .clip(shape)
             .background(background)
             .then(if (border != null) Modifier.border(1.dp, border, shape) else Modifier)

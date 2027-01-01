@@ -170,9 +170,12 @@ it. Start datastores first.
 | `bash scripts/check-logs-for-secrets.sh` | boots all three Compose stacks with a dummy secret and greps the logs |
 | `bash scripts/generate-api-client.sh` | regenerates the Kotlin and TypeScript clients from OpenAPI |
 | `bash scripts/verify-ssrf.sh` | demonstrates a reachable loopback target and the plan guard rejecting the same URL |
+| `bash scripts/verify-auth.sh` | replays failed sign-ins to observe 429, Retry-After, attempt rows and the audit indicator |
+| `bash scripts/verify-eng-ext.sh` | checks `/apps` and `/about.json` parity and the connector registration specs |
 | `bash scripts/check-env-example.sh` | reports any source environment variable missing from the root `.env.example` |
 | `bash scripts/verify-gdpr.sh` | registers a synthetic user, exports and erases it, then checks the database |
 | `bash scripts/verify-templates.sh` | exports, tampers, imports and instantiates a template, then cleans up |
+| `bash scripts/verify-threat-model.sh` | replays the SSRF chain and queries the detection indicators in `audit_logs` |
 | `bash scripts/backup.sh` | writes a timestamped Postgres dump under `backups/` |
 | `bash scripts/restore.sh backups/<file>.dump` | restores a dump; see `docs/evidence/SYS-BACKUP.md` |
 | `bash scripts/verify-backup.sh` | dumps, destroys and restores a throwaway Postgres |
@@ -310,7 +313,7 @@ GHCR_TAG=dev docker compose \
 
 ## Google Cloud (`DEPLOY`)
 
-`deploy/gcp/` applies only when GitHub variable `DEPLOY` is `true`. `false` destroys Cloud Run, Cloud SQL, Memorystore, the VPC connector, and the observability VM. State stays in `gs://light-scarab-516215-q1-tfstate`.
+`deploy/gcp/` applies only when GitHub variable `DEPLOY` is `true`. `false` destroys Cloud Run, Cloud SQL, Memorystore, the VPC connector, and the observability VM. State stays in `gs://light-scarab-516215-q1-tfstate`. A push to `main` calls Deploy after the image job; it does not wait for the rest of MAGIC ACTION.
 
 `OBSERVABILITY=true` adds the Grafana VM, and only while `DEPLOY` is also `true`. The admin password is Secret Manager secret `surface-grafana-admin`.
 
