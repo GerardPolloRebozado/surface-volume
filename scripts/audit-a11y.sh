@@ -55,16 +55,20 @@ npx playwright install chromium
 node contrast.mjs | tee "$REPORTS/contrast.txt"
 node web-audit.mjs | tee "$REPORTS/web-audit.txt"
 
-cd "$ROOT/packages/frontend-kmp"
-./gradlew :androidApp:lintDebug :shared:jvmTest
-if [[ -f androidApp/build/reports/lint-results-debug.xml ]]; then
-  cp androidApp/build/reports/lint-results-debug.xml "$REPORTS/android-lint.xml"
-fi
-if [[ -f androidApp/build/reports/lint-results-debug.html ]]; then
-  cp androidApp/build/reports/lint-results-debug.html "$REPORTS/android-lint.html"
-fi
-if [[ -f shared/build/reports/lint-results-debug.xml ]]; then
-  cp shared/build/reports/lint-results-debug.xml "$REPORTS/android-shared-lint.xml"
+if [[ "${A11Y_SKIP_ANDROID:-}" != "1" ]]; then
+  cd "$ROOT/packages/frontend-kmp"
+  ./gradlew :androidApp:lintDebug :shared:jvmTest
+  if [[ -f androidApp/build/reports/lint-results-debug.xml ]]; then
+    cp androidApp/build/reports/lint-results-debug.xml "$REPORTS/android-lint.xml"
+  fi
+  if [[ -f androidApp/build/reports/lint-results-debug.html ]]; then
+    cp androidApp/build/reports/lint-results-debug.html "$REPORTS/android-lint.html"
+  fi
+  if [[ -f shared/build/reports/lint-results-debug.xml ]]; then
+    cp shared/build/reports/lint-results-debug.xml "$REPORTS/android-shared-lint.xml"
+  fi
+else
+  echo "Skipping Android lint (A11Y_SKIP_ANDROID=1)"
 fi
 
 echo "Reports written to $REPORTS"

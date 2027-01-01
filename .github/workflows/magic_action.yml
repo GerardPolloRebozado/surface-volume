@@ -192,6 +192,99 @@ jobs:
             packages/api-client-kt
           retention-days: 7
 
+  a11y:
+    name: Accessibility audit
+    if: ${{ !inputs.gcp_deploy }}
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: surface_volume
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/surface_volume
+      REDIS_HOST: localhost
+      REDIS_PORT: "6379"
+      JWT_SECRET: ci-only-jwt-secret-not-used-outside-ci
+      INTERNAL_SERVICE_TOKEN: ci-only-internal-token
+      CONNECTION_KEY: Y2ktb25seS1jb25uZWN0aW9uLWtleS0zMi1ieXRlcyE=
+      APP_URL: http://localhost:8080
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        working-directory: packages/backend-nestjs
+        run: pnpm exec prisma generate
+
+      - name: Migrate
+        working-directory: packages/backend-nestjs
+        run: pnpm exec prisma migrate deploy
+
+      - name: Build backend
+        working-directory: packages/backend-nestjs
+        run: pnpm build
+
+      - name: Build web
+        run: pnpm --filter surface-web build
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('tools/a11y/package-lock.json') }}
+
+      - name: Run accessibility audit (web)
+        env:
+          A11Y_SKIP_ANDROID: "1"
+        run: |
+          node packages/backend-nestjs/dist/main > server-a11y.log 2>&1 &
+          API_PID=$!
+          (cd packages/web && pnpm preview --port 4321 > ../../web-a11y.log 2>&1) &
+          WEB_PID=$!
+          trap 'kill $API_PID $WEB_PID 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl --fail --silent --max-time 2 http://localhost:8080/health >/dev/null && curl --fail --silent --max-time 2 http://localhost:4321/signin >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          bash scripts/audit-a11y.sh
+
+      - name: Upload accessibility reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a11y-reports
+          path: docs/accessibility/reports
+
   images:
     name: Docker images
     needs: openapi
