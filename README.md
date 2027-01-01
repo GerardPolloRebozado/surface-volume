@@ -290,6 +290,8 @@ without failing the build.
 ## Authentication: local accounts and OIDC
 
 Local sign-up, email confirmation and username/password sign-in stay the default.
+Sign-up sends the confirmation link through Gmail SMTP (`GMAIL_USER` and
+`GMAIL_APP_PASSWORD`). No custom domain is required.
 OIDC is an additional login method for an external identity provider; it is
 disabled until an issuer and client id are configured. Delegated OAuth 2.0 for
 service connections is a separate flow with its own encrypted credential

@@ -54,7 +54,15 @@ export function datasetDigest(source: string): string {
   return createHash('sha256').update(source).digest('hex');
 }
 
-export function parseDataset(source: string): ComparisonDataset {
+export interface DatasetOptions {
+  minCases?: number;
+}
+
+export function parseDataset(
+  source: string,
+  options: DatasetOptions = {},
+): ComparisonDataset {
+  const minCases = options.minCases ?? MIN_CASES;
   let raw: unknown;
   try {
     raw = JSON.parse(source);
@@ -103,9 +111,9 @@ export function parseDataset(source: string): ComparisonDataset {
     seen.add(item.id);
     return { id: item.id, text: item.text, expected: item.expected };
   });
-  if (cases.length < MIN_CASES) {
+  if (cases.length < minCases) {
     throw new ComparisonError(
-      `The dataset has ${cases.length} cases; a comparison needs at least ${MIN_CASES}`,
+      `The dataset has ${cases.length} cases; a comparison needs at least ${minCases}`,
     );
   }
   return {
