@@ -1,5 +1,5 @@
-import { DEFAULT_LOCALE, intlLocale, type Locale } from '@/i18n/locales'
-import type { Translate } from '@/i18n'
+import { DEFAULT_LOCALE, intlLocale, type Locale } from '../i18n/locales.ts'
+import type { Translate } from '../i18n/index.ts'
 
 export function relativeTime(t: Translate, iso: string, now: Date = new Date()): string {
   const minutes = Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000))
