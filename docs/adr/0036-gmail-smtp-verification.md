@@ -1,4 +1,4 @@
-# ADR 0027 — Verification mail is sent through Gmail SMTP
+# ADR 0036 — Verification mail is sent through Gmail SMTP
 
 - Status: **Accepted**
 - Date: 2026-12-30
