@@ -1,0 +1,24 @@
+{
+  "name": "extract-support",
+  "task": "extract",
+  "measure": "field accuracy",
+  "fields": [
+    { "key": "category", "type": "string" },
+    { "key": "summary", "type": "string" },
+    { "key": "severity", "type": "string" }
+  ],
+  "cases": [
+    { "id": "b-crash", "text": "Support ticket:\ncategory: bug\nsummary: builder crash\nseverity: high", "expected": { "category": "bug", "summary": "builder crash", "severity": "high" } },
+    { "id": "b-login", "text": "Report:\ncategory: bug\nsummary: login button does nothing\nseverity: high", "expected": { "category": "bug", "summary": "login button does nothing", "severity": "high" } },
+    { "id": "b-typo", "text": "Report:\ncategory: bug\nsummary: typo on settings page\nseverity: low", "expected": { "category": "bug", "summary": "typo on settings page", "severity": "low" } },
+    { "id": "q-export", "text": "Question:\ncategory: question\nsummary: how to export workflows\nseverity: low", "expected": { "category": "question", "summary": "how to export workflows", "severity": "low" } },
+    { "id": "q-timezone", "text": "Question:\ncategory: question\nsummary: change timer timezone\nseverity: low", "expected": { "category": "question", "summary": "change timer timezone", "severity": "low" } },
+    { "id": "q-limit", "text": "Question:\ncategory: question\nsummary: raise daily AI call limit\nseverity: medium", "expected": { "category": "question", "summary": "raise daily AI call limit", "severity": "medium" } },
+    { "id": "p-dark", "text": "Feedback:\ncategory: praise\nsummary: dark mode looks great\nseverity: low", "expected": { "category": "praise", "summary": "dark mode looks great", "severity": "low" } },
+    { "id": "p-speed", "text": "Feedback:\ncategory: praise\nsummary: runs are much faster now\nseverity: low", "expected": { "category": "praise", "summary": "runs are much faster now", "severity": "low" } },
+    { "id": "p-support", "text": "Feedback:\ncategory: praise\nsummary: support answered in minutes\nseverity: low", "expected": { "category": "praise", "summary": "support answered in minutes", "severity": "low" } },
+    { "id": "s-crypto", "text": "Message:\ncategory: spam\nsummary: earn crypto weekly offer\nseverity: medium", "expected": { "category": "spam", "summary": "earn crypto weekly offer", "severity": "medium" } },
+    { "id": "s-winner", "text": "Message:\ncategory: spam\nsummary: free phone winner claim\nseverity: medium", "expected": { "category": "spam", "summary": "free phone winner claim", "severity": "medium" } },
+    { "id": "s-course", "text": "Message:\ncategory: spam\nsummary: buy my trading course\nseverity: low", "expected": { "category": "spam", "summary": "buy my trading course", "severity": "low" } }
+  ]
+}

@@ -7,9 +7,10 @@ import {
   formatComparison,
 } from '../src/apps/ai/prompt-compare';
 import { PromptLibrary } from '../src/apps/ai/prompt-library';
+import { AnthropicModel } from '../src/apps/ai/models/anthropic.model';
 
 const usage =
-  'usage: pnpm --filter backend-nestjs run prompts:compare -- <version-a> <version-b> [--dataset <file>] [--out <file.md>]';
+  'usage: pnpm --filter backend-nestjs run prompts:compare -- <version-a> <version-b> [--action classify|extract] [--provider deterministic|anthropic] [--dataset <file>] [--out <file.md>]';
 
 function option(args: string[], name: string): string | undefined {
   const index = args.indexOf(name);
@@ -25,9 +26,18 @@ async function main(): Promise<void> {
   const args = process.argv.slice(2).filter((arg) => arg !== '--');
   const packageDir = resolve(__dirname, '..');
   const repoDir = resolve(packageDir, '../..');
+  const action = option(args, '--action') ?? 'classify';
+  if (action !== 'classify' && action !== 'extract')
+    throw new Error('--action must be classify or extract');
+  const provider = option(args, '--provider') ?? 'deterministic';
+  if (provider !== 'deterministic' && provider !== 'anthropic')
+    throw new Error('--provider must be deterministic or anthropic');
   const datasetPath = resolve(
     packageDir,
-    option(args, '--dataset') ?? 'prompts/datasets/classify-support.json',
+    option(args, '--dataset') ??
+      (action === 'extract'
+        ? 'prompts/datasets/extract-support.json'
+        : 'prompts/datasets/classify-support.json'),
   );
   const out = option(args, '--out');
   if (args.length !== 2) throw new Error(usage);
@@ -35,14 +45,31 @@ async function main(): Promise<void> {
   const library = new PromptLibrary(
     process.env.AI_PROMPTS_DIR?.trim() || undefined,
   );
-  const config = readAiConfig({ AI_PROVIDER: 'deterministic' });
+  let config = readAiConfig({ AI_PROVIDER: 'deterministic' });
+  let model: DeterministicModel | AnthropicModel = new DeterministicModel();
+  let apiKey: string | undefined;
+  if (provider === 'anthropic') {
+    apiKey = process.env.ANTHROPIC_API_KEY?.trim();
+    if (!apiKey)
+      throw new Error('ANTHROPIC_API_KEY is required for --provider anthropic');
+    config = readAiConfig({
+      AI_PROVIDER: 'anthropic',
+      AI_MODEL: process.env.AI_MODEL,
+      ANTHROPIC_BASE_URL: process.env.ANTHROPIC_BASE_URL,
+    });
+    model = new AnthropicModel({
+      baseUrl: config.anthropicBaseUrl,
+      timeoutMs: config.timeoutMs,
+    });
+  }
   const comparison = await comparePromptVersions(
     library,
-    new DeterministicModel(),
+    model,
     config,
     readFileSync(datasetPath, 'utf8'),
     args[0],
     args[1],
+    { apiKey },
   );
   const report = formatComparison(comparison, {
     date: new Date().toISOString().slice(0, 10),
