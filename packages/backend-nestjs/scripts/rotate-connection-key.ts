@@ -110,29 +110,6 @@ const columns: Column[] = [
       return result.count;
     },
   },
-  {
-    table: 'mfa_factors.secret_enc',
-    async load(prisma) {
-      const rows = await prisma.mfaFactor.findMany({
-        select: { id: true, secretEnc: true, keyVersion: true },
-      });
-      return rows.map((row) => ({
-        id: row.id,
-        blob: row.secretEnc,
-        keyVersion: row.keyVersion,
-      }));
-    },
-    async save(prisma, row) {
-      const result = await prisma.mfaFactor.updateMany({
-        where: { id: row.id, keyVersion: row.previousVersion ?? undefined },
-        data: {
-          secretEnc: new Uint8Array(row.blob),
-          keyVersion: row.keyVersion,
-        },
-      });
-      return result.count;
-    },
-  },
 ];
 
 async function main(): Promise<void> {
