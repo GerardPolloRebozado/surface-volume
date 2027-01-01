@@ -133,12 +133,10 @@ describe('ConnectionsService scheduled refresh and provider revoke', () => {
       refreshToken: 'r1',
       accessToken: 'a1',
     });
-    const update = jest.fn(
-      async (_args: { data: Record<string, unknown> }) => {
-        void _args;
-        return {};
-      },
-    );
+    const update = jest.fn(async (_args: { data: Record<string, unknown> }) => {
+      void _args;
+      return {};
+    });
     const prisma = {
       connection: {
         findMany: jest.fn(async () => [row]),
