@@ -273,6 +273,24 @@ mod config_tests {
         assert_eq!(parse_concurrency(Some("many")), DEFAULT_CONCURRENCY);
         assert_eq!(parse_concurrency(Some("65")), MAX_CONCURRENCY);
     }
+
+    #[test]
+    fn release_stamp_fills_missing_parts_with_unknown() {
+        assert_eq!(
+            release_stamp(Some(" abc1234 "), None),
+            ("abc1234".to_string(), "unknown".to_string())
+        );
+        assert_eq!(
+            release_stamp(None, Some(" v1.2.3 ")),
+            ("unknown".to_string(), "v1.2.3".to_string())
+        );
+    }
+
+    #[test]
+    fn worker_errors_keep_the_underlying_message() {
+        let error = to_worker_error(anyhow::anyhow!("claim endpoint unreachable"));
+        assert!(format!("{error:?}").contains("claim endpoint unreachable"));
+    }
 }
 
 fn load_dotenv() {
