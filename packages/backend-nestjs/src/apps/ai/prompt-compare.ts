@@ -11,11 +11,19 @@ export const MIN_CASES = 10;
 export const MEASURE = 'accuracy';
 export const EXTRACT_MEASURE = 'field accuracy';
 
-export interface ComparisonCase {
+export interface ClassifyComparisonCase {
   id: string;
   text: string;
-  expected: string | Record<string, unknown>;
+  expected: string;
 }
+
+export interface ExtractComparisonCase {
+  id: string;
+  text: string;
+  expected: Record<string, unknown>;
+}
+
+export type ComparisonCase = ClassifyComparisonCase | ExtractComparisonCase;
 
 export interface ComparisonDataset {
   name: string;
@@ -103,7 +111,15 @@ function checkExpectedValue(field: DeclaredField, value: unknown): boolean {
   }
 }
 
-export function parseDataset(source: string): ComparisonDataset {
+export interface DatasetOptions {
+  minCases?: number;
+}
+
+export function parseDataset(
+  source: string,
+  options: DatasetOptions = {},
+): ComparisonDataset {
+  const minCases = options.minCases ?? MIN_CASES;
   let raw: unknown;
   try {
     raw = JSON.parse(source);
@@ -161,9 +177,9 @@ export function parseDataset(source: string): ComparisonDataset {
       seen.add(item.id);
       return { id: item.id, text: item.text, expected: item.expected };
     });
-    if (cases.length < MIN_CASES) {
+    if (cases.length < minCases) {
       throw new ComparisonError(
-        `The dataset has ${cases.length} cases; a comparison needs at least ${MIN_CASES}`,
+        `The dataset has ${cases.length} cases; a comparison needs at least ${minCases}`,
       );
     }
     return {
@@ -206,9 +222,9 @@ export function parseDataset(source: string): ComparisonDataset {
     seen.add(item.id);
     return { id: item.id, text: item.text, expected: item.expected };
   });
-  if (cases.length < MIN_CASES) {
+  if (cases.length < minCases) {
     throw new ComparisonError(
-      `The dataset has ${cases.length} cases; a comparison needs at least ${MIN_CASES}`,
+      `The dataset has ${cases.length} cases; a comparison needs at least ${minCases}`,
     );
   }
   return {

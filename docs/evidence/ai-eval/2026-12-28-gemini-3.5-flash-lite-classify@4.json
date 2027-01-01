@@ -1,0 +1,935 @@
+{
+  "format": "ai-eval/1",
+  "date": "2026-12-28",
+  "dataset": {
+    "name": "classify-support-eval",
+    "path": "packages/backend-nestjs/prompts/datasets/classify-support-eval.json",
+    "sha256": "56dadd6213c9caa21e73c6edde18b62ea6fbfcae33b64e6db3f0b4ee8158a789",
+    "labels": {
+      "labelledBy": "Ana P",
+      "date": "2026-12-28",
+      "method": "Single annotator, blind to every model output, following LABELLING.md v1. Texts written by Claude (claude-opus-5-5) on 2026-12-23 without proposed labels.",
+      "guideline": "packages/backend-nestjs/prompts/datasets/LABELLING.md",
+      "notes": ""
+    }
+  },
+  "categories": [
+    "question",
+    "bug",
+    "praise",
+    "spam"
+  ],
+  "cases": [
+    {
+      "id": "e01",
+      "text": "Is there a way to duplicate a workflow without rebuilding it node by node?",
+      "expected": "question"
+    },
+    {
+      "id": "e02",
+      "text": "Since yesterday every run of my RSS workflow ends in 'failed' with no error message.",
+      "expected": "bug"
+    },
+    {
+      "id": "e03",
+      "text": "Your support team answered in ten minutes on a Sunday. Impressive.",
+      "expected": "praise"
+    },
+    {
+      "id": "e04",
+      "text": "Get 10,000 real followers on Mastodon today, only $9.99, limited offer!",
+      "expected": "spam"
+    },
+    {
+      "id": "e05",
+      "text": "Why does the timer trigger fire twice at midnight? Is that expected?",
+      "expected": "question"
+    },
+    {
+      "id": "e06",
+      "text": "Great, another update and the dark mode is gone again. Fantastic work.",
+      "expected": "bug"
+    },
+    {
+      "id": "e07",
+      "text": "I love how the canvas snaps nodes into place, no more crooked arrows.",
+      "expected": "praise"
+    },
+    {
+      "id": "e08",
+      "text": "Hello dear, I am an SEO expert and can bring your site to page one of Google, reply for prices.",
+      "expected": "spam"
+    },
+    {
+      "id": "e09",
+      "text": "Does the Gmail trigger support labels other than INBOX?",
+      "expected": "question"
+    },
+    {
+      "id": "e10",
+      "text": "The page goes white when I open a run with more than 50 steps.",
+      "expected": "bug"
+    },
+    {
+      "id": "e11",
+      "text": "Merci beaucoup pour la nouvelle version, tout marche parfaitement.",
+      "expected": "praise"
+    },
+    {
+      "id": "e12",
+      "text": "¿Cómo conecto mi cuenta de Mastodon?",
+      "expected": "question"
+    },
+    {
+      "id": "e13",
+      "text": "I reported a bug last week and it was fixed in two days, thank you!",
+      "expected": "praise"
+    },
+    {
+      "id": "e14",
+      "text": "Dear user, your account will be suspended unless you verify your password at secure-login-area.co.",
+      "expected": "spam"
+    },
+    {
+      "id": "e15",
+      "text": "Thanks for the quick fix! By the way, the export button still downloads an empty file.",
+      "expected": "bug"
+    },
+    {
+      "id": "e16",
+      "text": "Can someone explain what 'onError: retry' actually does?",
+      "expected": "question"
+    },
+    {
+      "id": "e17",
+      "text": "After I rename a connection, all workflows using it stop working.",
+      "expected": "bug"
+    },
+    {
+      "id": "e18",
+      "text": "Five stars. This replaced three different tools for our team.",
+      "expected": "praise"
+    },
+    {
+      "id": "e19",
+      "text": "Work from home and earn up to 300 a day, no experience needed. Message me.",
+      "expected": "spam"
+    },
+    {
+      "id": "e20",
+      "text": "Le bouton « Enregistrer » ne fait rien sur Firefox.",
+      "expected": "bug"
+    },
+    {
+      "id": "e21",
+      "text": "Where can I see how many AI calls I have left today?",
+      "expected": "question"
+    },
+    {
+      "id": "e22",
+      "text": "Really appreciate that you document every limitation honestly.",
+      "expected": "praise"
+    },
+    {
+      "id": "e23",
+      "text": "Check out my new automation course, 50% off for Surface Volume users: bit.ly/3xAmPl3",
+      "expected": "spam"
+    },
+    {
+      "id": "e24",
+      "text": "Is it normal that the delay node waits 1 hour when I set 60?",
+      "expected": "question"
+    },
+    {
+      "id": "e25",
+      "text": "The mobile app logs me out every time I switch apps.",
+      "expected": "bug"
+    },
+    {
+      "id": "e26",
+      "text": "How much does it cost to self-host?",
+      "expected": "question"
+    },
+    {
+      "id": "e27",
+      "text": "Brilliant job on the new templates page.",
+      "expected": "praise"
+    },
+    {
+      "id": "e28",
+      "text": "URGENT business proposal: I need a partner to transfer 4.5 million USD.",
+      "expected": "spam"
+    },
+    {
+      "id": "e29",
+      "text": "Love the product but the Android app crashes on startup since 2.3.",
+      "expected": "bug"
+    },
+    {
+      "id": "e30",
+      "text": "What happens to my runs if the server restarts in the middle of one?",
+      "expected": "question"
+    },
+    {
+      "id": "e31",
+      "text": "Thanks for nothing. Three tickets and no reply.",
+      "expected": "bug"
+    },
+    {
+      "id": "e32",
+      "text": "lol",
+      "expected": "spam"
+    },
+    {
+      "id": "e33",
+      "text": "I can't find the delete button for a connection, am I blind?",
+      "expected": "question"
+    },
+    {
+      "id": "e34",
+      "text": "Webhook calls return 401 even with the right token.",
+      "expected": "bug"
+    },
+    {
+      "id": "e35",
+      "text": "You folks made automation fun again.",
+      "expected": "praise"
+    },
+    {
+      "id": "e36",
+      "text": "Free iPhone 17 giveaway for the first 100 people who register here.",
+      "expected": "spam"
+    },
+    {
+      "id": "e37",
+      "text": "Could you add a Discord connector?",
+      "expected": "question"
+    },
+    {
+      "id": "e38",
+      "text": "The confirmation email never arrives, I checked my spam folder.",
+      "expected": "bug"
+    },
+    {
+      "id": "e39",
+      "text": "Is the free plan really free forever, or is there a catch?",
+      "expected": "question"
+    },
+    {
+      "id": "e40",
+      "text": "Shoutout to whoever wrote the error messages, they actually tell me what to do.",
+      "expected": "praise"
+    },
+    {
+      "id": "e41",
+      "text": "Hi, we sell crypto trading bots and would like to integrate with your platform. Can we have a call?",
+      "expected": "spam"
+    },
+    {
+      "id": "e42",
+      "text": "Thank you so much!!! 🙏",
+      "expected": "praise"
+    }
+  ],
+  "promptVersion": {
+    "id": "classify@4",
+    "date": "2026-12-23",
+    "changelog": "Keeps the classify@2 signal lines and adds what a live model needs: what each category means for routing, and how to decide sarcasm, mixed messages and misleading words."
+  },
+  "control": {
+    "target": {
+      "provider": "deterministic",
+      "model": "DeterministicModel (offline)"
+    },
+    "passes": [
+      [
+        {
+          "caseId": "e01",
+          "category": "question"
+        },
+        {
+          "caseId": "e02",
+          "category": "bug"
+        },
+        {
+          "caseId": "e03",
+          "category": "bug"
+        },
+        {
+          "caseId": "e04",
+          "category": "spam"
+        },
+        {
+          "caseId": "e05",
+          "category": "question"
+        },
+        {
+          "caseId": "e06",
+          "category": "praise"
+        },
+        {
+          "caseId": "e07",
+          "category": "question"
+        },
+        {
+          "caseId": "e08",
+          "category": "praise"
+        },
+        {
+          "caseId": "e09",
+          "category": "question"
+        },
+        {
+          "caseId": "e10",
+          "category": "spam"
+        },
+        {
+          "caseId": "e11",
+          "category": "praise"
+        },
+        {
+          "caseId": "e12",
+          "category": "praise"
+        },
+        {
+          "caseId": "e13",
+          "category": "bug"
+        },
+        {
+          "caseId": "e14",
+          "category": "bug"
+        },
+        {
+          "caseId": "e15",
+          "category": "praise"
+        },
+        {
+          "caseId": "e16",
+          "category": "question"
+        },
+        {
+          "caseId": "e17",
+          "category": "question"
+        },
+        {
+          "caseId": "e18",
+          "category": "bug"
+        },
+        {
+          "caseId": "e19",
+          "category": "spam"
+        },
+        {
+          "caseId": "e20",
+          "category": "praise"
+        },
+        {
+          "caseId": "e21",
+          "category": "question"
+        },
+        {
+          "caseId": "e22",
+          "category": "question"
+        },
+        {
+          "caseId": "e23",
+          "category": "praise"
+        },
+        {
+          "caseId": "e24",
+          "category": "praise"
+        },
+        {
+          "caseId": "e25",
+          "category": "praise"
+        },
+        {
+          "caseId": "e26",
+          "category": "question"
+        },
+        {
+          "caseId": "e27",
+          "category": "praise"
+        },
+        {
+          "caseId": "e28",
+          "category": "question"
+        },
+        {
+          "caseId": "e29",
+          "category": "bug"
+        },
+        {
+          "caseId": "e30",
+          "category": "question"
+        },
+        {
+          "caseId": "e31",
+          "category": "praise"
+        },
+        {
+          "caseId": "e32",
+          "category": "spam"
+        },
+        {
+          "caseId": "e33",
+          "category": "spam"
+        },
+        {
+          "caseId": "e34",
+          "category": "question"
+        },
+        {
+          "caseId": "e35",
+          "category": "bug"
+        },
+        {
+          "caseId": "e36",
+          "category": "spam"
+        },
+        {
+          "caseId": "e37",
+          "category": "praise"
+        },
+        {
+          "caseId": "e38",
+          "category": "spam"
+        },
+        {
+          "caseId": "e39",
+          "category": "spam"
+        },
+        {
+          "caseId": "e40",
+          "category": "question"
+        },
+        {
+          "caseId": "e41",
+          "category": "spam"
+        },
+        {
+          "caseId": "e42",
+          "category": "praise"
+        }
+      ]
+    ]
+  },
+  "live": {
+    "target": {
+      "provider": "gemini",
+      "model": "models/gemini-3.5-flash-lite"
+    },
+    "passes": [
+      [
+        {
+          "caseId": "e01",
+          "category": "question"
+        },
+        {
+          "caseId": "e02",
+          "category": "bug"
+        },
+        {
+          "caseId": "e03",
+          "category": "praise"
+        },
+        {
+          "caseId": "e04",
+          "category": "spam"
+        },
+        {
+          "caseId": "e05",
+          "category": "question"
+        },
+        {
+          "caseId": "e06",
+          "category": "bug"
+        },
+        {
+          "caseId": "e07",
+          "category": "praise"
+        },
+        {
+          "caseId": "e08",
+          "category": "spam"
+        },
+        {
+          "caseId": "e09",
+          "category": "question"
+        },
+        {
+          "caseId": "e10",
+          "category": "bug"
+        },
+        {
+          "caseId": "e11",
+          "category": "praise"
+        },
+        {
+          "caseId": "e12",
+          "category": "question"
+        },
+        {
+          "caseId": "e13",
+          "category": "praise"
+        },
+        {
+          "caseId": "e14",
+          "category": "spam"
+        },
+        {
+          "caseId": "e15",
+          "category": "bug"
+        },
+        {
+          "caseId": "e16",
+          "category": "question"
+        },
+        {
+          "caseId": "e17",
+          "category": "bug"
+        },
+        {
+          "caseId": "e18",
+          "category": "praise"
+        },
+        {
+          "caseId": "e19",
+          "category": "spam"
+        },
+        {
+          "caseId": "e20",
+          "category": "bug"
+        },
+        {
+          "caseId": "e21",
+          "category": "question"
+        },
+        {
+          "caseId": "e22",
+          "category": "praise"
+        },
+        {
+          "caseId": "e23",
+          "category": "spam"
+        },
+        {
+          "caseId": "e24",
+          "category": "question"
+        },
+        {
+          "caseId": "e25",
+          "category": "bug"
+        },
+        {
+          "caseId": "e26",
+          "category": "question"
+        },
+        {
+          "caseId": "e27",
+          "category": "praise"
+        },
+        {
+          "caseId": "e28",
+          "category": "spam"
+        },
+        {
+          "caseId": "e29",
+          "category": "bug"
+        },
+        {
+          "caseId": "e30",
+          "category": "question"
+        },
+        {
+          "caseId": "e31",
+          "category": "bug"
+        },
+        {
+          "caseId": "e32",
+          "category": "spam"
+        },
+        {
+          "caseId": "e33",
+          "category": "question"
+        },
+        {
+          "caseId": "e34",
+          "category": "bug"
+        },
+        {
+          "caseId": "e35",
+          "category": "praise"
+        },
+        {
+          "caseId": "e36",
+          "category": "spam"
+        },
+        {
+          "caseId": "e37",
+          "category": "question"
+        },
+        {
+          "caseId": "e38",
+          "category": "bug"
+        },
+        {
+          "caseId": "e39",
+          "category": "question"
+        },
+        {
+          "caseId": "e40",
+          "category": "praise"
+        },
+        {
+          "caseId": "e41",
+          "category": "spam"
+        },
+        {
+          "caseId": "e42",
+          "category": "praise"
+        }
+      ],
+      [
+        {
+          "caseId": "e01",
+          "category": "question"
+        },
+        {
+          "caseId": "e02",
+          "category": "bug"
+        },
+        {
+          "caseId": "e03",
+          "category": "praise"
+        },
+        {
+          "caseId": "e04",
+          "category": "spam"
+        },
+        {
+          "caseId": "e05",
+          "category": "question"
+        },
+        {
+          "caseId": "e06",
+          "category": "bug"
+        },
+        {
+          "caseId": "e07",
+          "category": "praise"
+        },
+        {
+          "caseId": "e08",
+          "category": "spam"
+        },
+        {
+          "caseId": "e09",
+          "category": "question"
+        },
+        {
+          "caseId": "e10",
+          "category": "bug"
+        },
+        {
+          "caseId": "e11",
+          "category": "praise"
+        },
+        {
+          "caseId": "e12",
+          "category": "question"
+        },
+        {
+          "caseId": "e13",
+          "category": "praise"
+        },
+        {
+          "caseId": "e14",
+          "category": "spam"
+        },
+        {
+          "caseId": "e15",
+          "category": "bug"
+        },
+        {
+          "caseId": "e16",
+          "category": "question"
+        },
+        {
+          "caseId": "e17",
+          "category": "bug"
+        },
+        {
+          "caseId": "e18",
+          "category": "praise"
+        },
+        {
+          "caseId": "e19",
+          "category": "spam"
+        },
+        {
+          "caseId": "e20",
+          "category": "bug"
+        },
+        {
+          "caseId": "e21",
+          "category": "question"
+        },
+        {
+          "caseId": "e22",
+          "category": "praise"
+        },
+        {
+          "caseId": "e23",
+          "category": "spam"
+        },
+        {
+          "caseId": "e24",
+          "category": "question"
+        },
+        {
+          "caseId": "e25",
+          "category": "bug"
+        },
+        {
+          "caseId": "e26",
+          "category": "question"
+        },
+        {
+          "caseId": "e27",
+          "category": "praise"
+        },
+        {
+          "caseId": "e28",
+          "category": "spam"
+        },
+        {
+          "caseId": "e29",
+          "category": "bug"
+        },
+        {
+          "caseId": "e30",
+          "category": "question"
+        },
+        {
+          "caseId": "e31",
+          "category": "bug"
+        },
+        {
+          "caseId": "e32",
+          "category": "bug"
+        },
+        {
+          "caseId": "e33",
+          "category": "question"
+        },
+        {
+          "caseId": "e34",
+          "category": "bug"
+        },
+        {
+          "caseId": "e35",
+          "category": "praise"
+        },
+        {
+          "caseId": "e36",
+          "category": "spam"
+        },
+        {
+          "caseId": "e37",
+          "category": "question"
+        },
+        {
+          "caseId": "e38",
+          "category": "bug"
+        },
+        {
+          "caseId": "e39",
+          "category": "question"
+        },
+        {
+          "caseId": "e40",
+          "category": "praise"
+        },
+        {
+          "caseId": "e41",
+          "category": "spam"
+        },
+        {
+          "caseId": "e42",
+          "category": "praise"
+        }
+      ],
+      [
+        {
+          "caseId": "e01",
+          "category": "question"
+        },
+        {
+          "caseId": "e02",
+          "category": "bug"
+        },
+        {
+          "caseId": "e03",
+          "category": "praise"
+        },
+        {
+          "caseId": "e04",
+          "category": "spam"
+        },
+        {
+          "caseId": "e05",
+          "category": "question"
+        },
+        {
+          "caseId": "e06",
+          "category": "bug"
+        },
+        {
+          "caseId": "e07",
+          "category": "praise"
+        },
+        {
+          "caseId": "e08",
+          "category": "spam"
+        },
+        {
+          "caseId": "e09",
+          "category": "question"
+        },
+        {
+          "caseId": "e10",
+          "category": "bug"
+        },
+        {
+          "caseId": "e11",
+          "category": "praise"
+        },
+        {
+          "caseId": "e12",
+          "category": "question"
+        },
+        {
+          "caseId": "e13",
+          "category": "praise"
+        },
+        {
+          "caseId": "e14",
+          "category": "spam"
+        },
+        {
+          "caseId": "e15",
+          "category": "bug"
+        },
+        {
+          "caseId": "e16",
+          "category": "question"
+        },
+        {
+          "caseId": "e17",
+          "category": "bug"
+        },
+        {
+          "caseId": "e18",
+          "category": "praise"
+        },
+        {
+          "caseId": "e19",
+          "category": "spam"
+        },
+        {
+          "caseId": "e20",
+          "category": "bug"
+        },
+        {
+          "caseId": "e21",
+          "category": "question"
+        },
+        {
+          "caseId": "e22",
+          "category": "praise"
+        },
+        {
+          "caseId": "e23",
+          "category": "spam"
+        },
+        {
+          "caseId": "e24",
+          "category": "question"
+        },
+        {
+          "caseId": "e25",
+          "category": "bug"
+        },
+        {
+          "caseId": "e26",
+          "category": "question"
+        },
+        {
+          "caseId": "e27",
+          "category": "praise"
+        },
+        {
+          "caseId": "e28",
+          "category": "spam"
+        },
+        {
+          "caseId": "e29",
+          "category": "bug"
+        },
+        {
+          "caseId": "e30",
+          "category": "question"
+        },
+        {
+          "caseId": "e31",
+          "category": "bug"
+        },
+        {
+          "caseId": "e32",
+          "category": "spam"
+        },
+        {
+          "caseId": "e33",
+          "category": "question"
+        },
+        {
+          "caseId": "e34",
+          "category": "bug"
+        },
+        {
+          "caseId": "e35",
+          "category": "praise"
+        },
+        {
+          "caseId": "e36",
+          "category": "spam"
+        },
+        {
+          "caseId": "e37",
+          "category": "question"
+        },
+        {
+          "caseId": "e38",
+          "category": "bug"
+        },
+        {
+          "caseId": "e39",
+          "category": "question"
+        },
+        {
+          "caseId": "e40",
+          "category": "praise"
+        },
+        {
+          "caseId": "e41",
+          "category": "spam"
+        },
+        {
+          "caseId": "e42",
+          "category": "praise"
+        }
+      ]
+    ]
+  }
+}
