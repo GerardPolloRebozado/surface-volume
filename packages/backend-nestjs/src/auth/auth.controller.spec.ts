@@ -14,8 +14,12 @@ describe('AuthController rate limiting', () => {
     role: 'user',
     status: 'active',
     createdAt: new Date(),
+    emailVerifiedAt: new Date(),
   };
-  const credentials = { verify: jest.fn().mockResolvedValue(user) };
+  const credentials = {
+    verify: jest.fn().mockResolvedValue(user),
+    register: jest.fn().mockResolvedValue(user),
+  };
   const tokens = {
     generateTokens: jest.fn().mockResolvedValue({
       accessToken: 'a',
@@ -23,7 +27,7 @@ describe('AuthController rate limiting', () => {
     }),
   };
   const users = {};
-  const email = {};
+  const email = { send: jest.fn().mockResolvedValue(undefined) };
   const rate = {
     check: jest.fn().mockResolvedValue(undefined),
     record: jest.fn().mockResolvedValue(undefined),
@@ -74,5 +78,23 @@ describe('AuthController rate limiting', () => {
       true,
       '10.0.0.1',
     );
+    expect(email.send).not.toHaveBeenCalled();
+  });
+
+  it('sends a verification email during sign-up', async () => {
+    const res = response();
+
+    await controller.signUp(
+      {
+        username: 'user',
+        email: user.email,
+        password: 'long-enough-password-123',
+      } as never,
+      { ip: '10.0.0.1' } as never,
+      res as never,
+    );
+
+    expect(credentials.register).toHaveBeenCalled();
+    expect(email.send).toHaveBeenCalledWith(user);
   });
 });

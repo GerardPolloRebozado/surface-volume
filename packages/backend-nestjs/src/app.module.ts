@@ -18,6 +18,7 @@ import {
   SmtpTransport,
 } from '@nestjs/mail';
 import { join } from 'node:path';
+import { gmailSmtpOptions, mailFrom } from './mail/mail.config';
 import { BullModule } from '@nestjs/bullmq';
 import { ScheduleModule } from '@nestjs/schedule';
 import { QueueModule } from './queue/queue.module';
@@ -46,16 +47,16 @@ const crons =
       isGlobal: true,
     }),
     MailModule.forRootAsync({
-      useFactory: () => ({
-        // Your provider in production. In development, each email (links included) is printed to the log.
-        transport: process.env.SMTP_URL
-          ? new SmtpTransport({ url: process.env.SMTP_URL })
-          : new LogMailTransport(),
-        templates: new FileTemplateEngine({
-          dir: join(__dirname, 'mail/templates'),
-        }),
-        from: 'Accounts <accounts@example.com>',
-      }),
+      useFactory: () => {
+        const smtp = gmailSmtpOptions();
+        return {
+          transport: smtp ? new SmtpTransport(smtp) : new LogMailTransport(),
+          templates: new FileTemplateEngine({
+            dir: join(__dirname, 'mail/templates'),
+          }),
+          from: mailFrom(),
+        };
+      },
     }),
     AuthenticationModule.forRoot({
       accessToken: {
