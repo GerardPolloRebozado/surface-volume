@@ -268,7 +268,9 @@ jobs:
           bash scripts/generate-api-client.sh
 
       - name: Build web
-        run: pnpm --filter surface-web build
+        run: |
+          pnpm install --no-frozen-lockfile
+          pnpm --filter surface-web build
 
       - name: Cache Playwright browsers
         uses: actions/cache@v4
