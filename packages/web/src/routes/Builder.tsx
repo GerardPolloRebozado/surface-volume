@@ -32,7 +32,7 @@ import type {
 } from '@/data/contract'
 import { isMessageKey, useI18n, type Locale, type Translate } from '@/i18n'
 import { fetchRunById, previewAction, runWorkflow, saveWorkflow } from '@/lib/workflows'
-import { PUBLIC_BACKEND_URL } from '@/lib/api-client'
+import { browserApiUrl } from '@/lib/browser-api'
 
 type RunTone = 'ok' | 'bad' | 'run'
 type FieldMap = Record<string, string>
@@ -695,7 +695,7 @@ function BuilderInner({
     if (!(await persist())) return
     setRunning(true)
     try {
-      const response = await fetch(`${PUBLIC_BACKEND_URL}/workflows/${workflowId}/enable`, {
+      const response = await fetch(browserApiUrl(`/workflows/${workflowId}/enable`), {
         method: 'POST',
         credentials: 'include',
       })
