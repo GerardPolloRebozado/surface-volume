@@ -614,6 +614,93 @@ mod tests {
         );
     }
 
+    #[test]
+    fn error_kind_covers_rate_limits_and_client_errors() {
+        assert_eq!(
+            error_kind(StatusCode::TOO_MANY_REQUESTS, &json!({}), false),
+            "rate_limited"
+        );
+        assert_eq!(
+            error_kind(
+                StatusCode::FORBIDDEN,
+                &json!({ "error": { "errors": [{ "reason": "QUOTA_EXCEEDED" }] } }),
+                true
+            ),
+            "rate_limited"
+        );
+        assert_eq!(
+            error_kind(StatusCode::UNAUTHORIZED, &json!({}), false),
+            "auth_expired"
+        );
+        assert_eq!(error_kind(StatusCode::NOT_FOUND, &json!({}), true), "fatal");
+        assert_eq!(
+            error_kind(StatusCode::BAD_REQUEST, &json!({}), true),
+            "fatal"
+        );
+    }
+
+    #[test]
+    fn rate_limit_body_detection_handles_malformed_bodies() {
+        assert!(!rate_limited_body(&json!({})));
+        assert!(!rate_limited_body(&json!({ "error": {} })));
+        assert!(!rate_limited_body(
+            &json!({ "error": { "errors": "userRateLimitExceeded" } })
+        ));
+        assert!(!rate_limited_body(
+            &json!({ "error": { "errors": [{ "reason": 42 }] } })
+        ));
+        assert!(rate_limited_body(
+            &json!({ "error": { "errors": [{ "reason": "USER_LIMIT" }, { "reason": "quotaExceeded" }] } })
+        ));
+    }
+
+    #[test]
+    fn missing_paths_resolve_to_nothing() {
+        let value = json!({ "items": Value::Array(vec![]) });
+        assert_eq!(get_path(&value, "$.missing"), None);
+        assert_eq!(get_path(&value, "$.items[*].id"), Some(json!([])));
+        assert_eq!(resolve_string("x={{ missing.deep }}", &value), "x=");
+        assert_eq!(resolve_string("{{ missing }}", &value), "");
+    }
+
+    #[tokio::test]
+    async fn egress_blocks_invalid_local_and_private_urls() {
+        let cases: [(&str, &str); 6] = [
+            ("not a url", "invalid request URL"),
+            ("file:///etc/passwd", "request URL has no host"),
+            ("http://localhost:8080/api", "localhost is not allowed"),
+            ("http://LOCALHOST/api", "localhost is not allowed"),
+            (
+                "http://127.0.0.1:8080/api",
+                "private address is not allowed",
+            ),
+            ("https://[::1]/api", "private address"),
+        ];
+        for (url, message_part) in cases {
+            let error = resolve_egress(url, true)
+                .await
+                .expect_err("must be blocked");
+            assert_eq!(error.kind, "fatal", "{url}");
+            assert!(
+                error.message.contains(message_part),
+                "{url}: {}",
+                error.message
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn egress_dns_failure_honours_the_retryable_flag() {
+        let retryable = resolve_egress("https://nonexistent.invalid/", true)
+            .await
+            .expect_err("must fail");
+        assert_eq!(retryable.kind, "retryable");
+        let fatal = resolve_egress("https://nonexistent.invalid/", false)
+            .await
+            .expect_err("must fail");
+        assert_eq!(fatal.kind, "fatal");
+    }
+
     #[tokio::test]
     async fn egress_resolution_blocks_private_literals_and_localhost() {
         for url in [
