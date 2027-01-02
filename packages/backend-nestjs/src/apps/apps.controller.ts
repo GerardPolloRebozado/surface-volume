@@ -7,7 +7,9 @@ import {
   NotFoundException,
   Param,
   Post,
+  Req,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { CurrentUser } from '@nestjs/authentication';
 import {
   ApiBadRequestResponse,
@@ -27,6 +29,8 @@ import { ErrorResponseDto } from '../common/error-response.dto';
 import type { KeyValueStore } from '../workflow';
 import { CustomConnectorService } from '../custom-connectors/custom-connector.service';
 import { toAppCatalogueDto } from './apps.catalogue';
+import { localizeCatalogueDto } from '../i18n/catalogue-messages';
+import { resolveLocale } from '../i18n/server-messages';
 import { PrismaService } from '../prisma/prisma.service';
 
 @ApiTags('apps')
@@ -43,16 +47,24 @@ export class AppsController {
     summary: 'List installed and user-defined app definitions',
   })
   @ApiOkResponse({ type: [AppCatalogueDto] })
-  async list(@CurrentUser() user: { id: string }): Promise<AppCatalogueDto[]> {
+  async list(
+    @CurrentUser() user: { id: string },
+    @Req() request: Request,
+  ): Promise<AppCatalogueDto[]> {
+    const locale = resolveLocale(request.headers ?? {});
     const custom = await this.custom.appsForUser(user.id);
     const disabled = new Set(
       (await this.prisma.disabledApp.findMany({ select: { appId: true } })).map(
         (row) => row.appId,
       ),
     );
-    return [...apps, ...custom]
+    const builtin = apps
+      .filter((app) => !disabled.has(app.id))
+      .map((app) => localizeCatalogueDto(toAppCatalogueDto(app), locale));
+    const customDtos = custom
       .filter((app) => !disabled.has(app.id))
       .map(toAppCatalogueDto);
+    return [...builtin, ...customDtos];
   }
 
   @Post(':appId/actions/:actionKey/preview')
