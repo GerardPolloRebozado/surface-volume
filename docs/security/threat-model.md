@@ -158,8 +158,9 @@ operating bill, tied to the mechanisms that bound each effect.
 
 ## Limits
 
-- DNS rebinding between the resolution check and connect is not pinned; the
-  worker must not have a route to instance metadata.
+- The runner pins each request to the addresses it validated. Connectors that
+  fetch in-process are not covered; the worker should still have no route to
+  instance metadata.
 - The response-size cap is applied after buffering, so an oversized public
   response can still consume memory before it is refused.
 - There is no dedicated alert on `security.ssrf.blocked`; detection currently

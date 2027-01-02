@@ -71,8 +71,9 @@ TypeScript side too and add a test.
 - Provider calls do not follow redirects and stop at `PROVIDER_TIMEOUT_MS` and
   `MAX_RESPONSE_BYTES`. NestJS validates plan URLs before they are enqueued.
 - Before a call, the runner resolves the host and rejects private, loopback,
-  link-local, multicast and reserved addresses. That covers DNS rebinding at
-  connect time; it does not pin the address for later requests.
+  link-local, multicast and reserved addresses. The request is
+  then sent through a client pinned to those validated addresses
+  (`prepare_request`), so DNS rebinding cannot redirect it.
 
 ## Telemetry
 

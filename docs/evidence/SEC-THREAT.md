@@ -71,8 +71,9 @@ never produces a second call because the client does not follow redirects.
 
 ## Limits
 
-- DNS rebinding is checked but the address is not pinned for the connect; the
-  worker must have no route to instance metadata.
+- The runner pins each request to the addresses it validated. Connectors that
+  fetch in-process are not covered; the worker should still have no route to
+  instance metadata.
 - The response-size cap applies after buffering.
 - No dedicated alert fires on `security.ssrf.blocked`; detection means querying
   `audit_logs` or the dashboards.
