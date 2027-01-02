@@ -92,7 +92,7 @@ erDiagram
 calls, not OIDC login: OIDC identity tokens never enter `connections`, and a
 service connection never creates a session. See [ADR 0017](adr/0017-oidc-login.md).
 
-1. **Grant.** `GET /connections/oauth/authorize` writes `oauth_states` (`purpose=connect`). `GET /connections/oauth/callback` deletes that row, exchanges the code, then encrypts `{ accessToken, refreshToken? }` and inserts or updates `connections` (`status=active`, `expires_at`, `scopes`). An `audit_logs` row records `connection.grant` with the app id and connection id only. See [ADR 0019](adr/0019-oauth-connect.md).
+1. **Grant.** `GET /connections/oauth/authorize` writes `oauth_states` (`purpose=connect`). `GET /connections/oauth/callback` deletes that row, exchanges the code, then encrypts `{ accessToken, refreshToken? }` and inserts or updates `connections` (`status=active`, `expires_at`, `scopes`). An `audit_logs` row records `connection.grant` with the app id and connection id only. See [ADR 0031](adr/0031-oauth-connect.md).
 2. **Refresh.** A scheduled job selects `status='active' AND expires_at < now() + 10 min` (index `(status, expires_at)`) and calls `AuthDefinition.refresh`. Workers also refresh lazily when an action fails with `auth_expired`.
 3. **Failure.** If the refresh token is rejected, the connection is set to `status=expired`. All workflows in `workflow_connections` for it go to `status=error` with `status_reason`, which drives the "Reconnect X" banner.
 4. **Revoke/delete.** In one transaction: call the provider's revoke endpoint (best effort), flag the dependent workflows, delete the row, and write an audit entry.
