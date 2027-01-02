@@ -26,8 +26,11 @@ flowchart LR
 ```
 
 - Server fetch: `BACKEND_URL` + `authorization: Bearer <cookie>`.
-- Browser fetch: `PUBLIC_BACKEND_URL` + `credentials: 'include'`; the API accepts
-  the access cookie as a bearer token.
+- Browser fetch: same-origin `/api/backend/*` + `credentials: 'include'`. The web
+  server reads the HttpOnly cookie and calls `BACKEND_URL` with a bearer token.
+  `PUBLIC_BACKEND_URL` stays the public API URL for OIDC callbacks.
+- Cloud Run serves the web and the API on different `*.run.app` hosts, so a
+  browser call straight to the API would not send the web session cookie.
 - `src/lib/services.ts`, `runs.ts`, `workflows.ts` are the only URL owners.
 - A fetch failure becomes an empty state or an error banner. Never a hardcoded
   list, a fake count or a fabricated "last run".

@@ -103,9 +103,10 @@ Run from `packages/web/`:
 | `pnpm preview` | Serve the build |
 | `pnpm exec tsc --noEmit` | Type-check TS/TSX |
 
-`PUBLIC_BACKEND_URL` is what the browser uses; `BACKEND_URL` is what the SSR server
-uses. In Compose, the SSR server talks to `http://backend:8080` while the browser
-talks to `http://localhost:8080`.
+`BACKEND_URL` is what the SSR server uses. Browser island calls go to same-origin
+`/api/backend`, and that proxy uses `BACKEND_URL`. `PUBLIC_BACKEND_URL` is the
+public API URL (OIDC callbacks, Android). In Compose, the SSR server talks to
+`http://backend:8080` while `PUBLIC_BACKEND_URL` stays `http://localhost:8080`.
 
 ## Runner
 
@@ -241,7 +242,7 @@ helpers, not stack variables, and are deliberately absent from `.env.example`.
 | Variable | Default | Purpose |
 |---|---|---|
 | `BACKEND_URL` | `http://localhost:8080` | SSR → API |
-| `PUBLIC_BACKEND_URL` | `http://localhost:8080` | Browser → API |
+| `PUBLIC_BACKEND_URL` | `http://localhost:8080` | Public API URL for OIDC callbacks; browser app calls use `/api/backend` |
 | `HOST` / `PORT` | `0.0.0.0` / `4321` | Standalone server |
 | `CLIENT_APK_PATH` | `/apk/client.apk` | APK served at `/client.apk` |
 

@@ -10,7 +10,7 @@ import { useI18n, type Locale, type MessageKey } from '@/i18n'
 import { duration, number, runDuration, runTime } from '@/lib/format'
 import type { DeadLetterEntry } from '@/data/contract'
 import { replayDeadLetter } from '@/lib/dead-letters'
-import { PUBLIC_BACKEND_URL } from '@/lib/api-client'
+import { BROWSER_API_BASE } from '@/lib/browser-api'
 import type { RunListItem } from '@/lib/runs'
 
 type Filter = 'all' | 'failed'
@@ -61,7 +61,7 @@ function Runs({
     setReplayingId(id)
     setReplayError(null)
     try {
-      const result = await replayDeadLetter('', PUBLIC_BACKEND_URL, id)
+      const result = await replayDeadLetter('', BROWSER_API_BASE, id)
       if (!result) {
         setReplayError(t('runs.deadLetters.replayFailed'))
         return
