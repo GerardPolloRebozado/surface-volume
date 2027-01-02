@@ -14,7 +14,7 @@ pub struct InternalApi {
     token: String,
 }
 
-fn env_ms(name: &str, default: u64) -> u64 {
+pub(crate) fn env_ms(name: &str, default: u64) -> u64 {
     env::var(name)
         .ok()
         .and_then(|value| value.parse::<u64>().ok())
