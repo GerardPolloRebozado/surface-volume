@@ -191,7 +191,7 @@ RETURNING id;   -- no row returned => already seen, do not start a run
 AI-NODE writes one `ai_invocations` row per outbound model call, failures included, and counts today's rows per user (via `run_steps → workflow_runs.user_id`, indexed on `created_at`) to enforce `AI_DAILY_CALLS_PER_USER` / `AI_DAILY_TOKENS_PER_USER`. Cache hits and dry runs write nothing. Two identical cache misses at the same moment both call the model, and the quota can be exceeded by the number of AI steps running at that moment. See [ADR 0019](adr/0019-ai-node.md).
 | `review_tasks` | AI-REVIEW: a node's proposed output waits for a human to approve, edit or reject it. The run is `waiting` meanwhile. Expired tasks are swept. |
 | `eval_datasets`, `eval_cases`, `eval_runs`, `eval_results` | Removed 2027-01-01 (#266): AI-EVAL is file-based — the labelled set and dated measurements are committed files (`prompts/datasets/classify-support-eval.json`, `docs/evidence/ai-eval/`), see [ADR 0035](adr/0035-evaluation-as-files.md); the reserved DB tables were never used. |
-| `files` | AI-MULTIMODAL, `file` input fields and exports: metadata only (`storage_key`, mime, size, sha256). The bytes live in object storage. |
+| `files` | AI-MULTIMODAL, `file` input fields and exports: bytes live in local filesystem storage (`FILE_STORAGE_DIR`), content-addressed by sha256 with expiry cleanup (see AI-MULTIMODAL evidence). |
 
 ### 9. Admin, audit and privacy
 
