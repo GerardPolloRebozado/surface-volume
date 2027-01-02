@@ -142,6 +142,8 @@ function initialNodes(workflow: WorkflowResource | null): FlowNode[] {
     } else if (node.type === 'filter') {
       const cond = firstCondition(node.conditions)
       nodes.push({ ...base, type: 'filter', data: { ...data, left: cond?.left ?? '', op: cond?.op ?? 'gt', right: cond?.right ?? '' } })
+    } else if (node.type === 'review') {
+      nodes.push({ ...base, type: 'review', data: { ...data, inputs: inputStrings(node.inputs) } })
     } else if (node.type === 'loop') {
       nodes.push({ ...base, type: 'loop', data: { ...data, items: node.items } })
     } else if (node.type === 'delay') {
@@ -262,10 +264,10 @@ function ConditionCard({ id, data, selected }: NodeProps<Node<Data>>) {
   )
 }
 
-function SimpleCard({ id, data, selected, kind, icon }: NodeProps<Node<Data>> & { kind: string; icon: 'filter' | 'refresh' | 'clock' }) {
+function SimpleCard({ id, data, selected, kind, icon }: NodeProps<Node<Data>> & { kind: string; icon: 'filter' | 'refresh' | 'clock' | 'eye' }) {
   const { t } = useI18n()
   const tone = kind === 'loop' ? 'ok' : kind === 'filter' ? 'warn' : 'mute'
-  const preview = kind === 'loop' ? data.items : kind === 'filter' ? `${data.left} ${data.op} ${data.right}` : `${data.forMs} ms`
+  const preview = kind === 'loop' ? data.items : kind === 'filter' ? `${data.left} ${data.op} ${data.right}` : kind === 'review' ? String(data.inputs?.value ?? '') : `${data.forMs} ms`
   return (
     <div className="node-card px-3 pt-2.5 pb-2" data-selected={selected} data-run={data.run}>
       <Port type="target" position={Position.Left} id="in" style={{ left: -7, top: 21 }} />
@@ -290,6 +292,7 @@ function SimpleCard({ id, data, selected, kind, icon }: NodeProps<Node<Data>> & 
 const FilterCard = (props: NodeProps<Node<Data>>) => <SimpleCard {...props} kind="filter" icon="filter" />
 const LoopCard = (props: NodeProps<Node<Data>>) => <SimpleCard {...props} kind="loop" icon="refresh" />
 const DelayCard = (props: NodeProps<Node<Data>>) => <SimpleCard {...props} kind="delay" icon="clock" />
+const ReviewCard = (props: NodeProps<Node<Data>>) => <SimpleCard {...props} kind="review" icon="eye" />
 
 const nodeTypes = {
   trigger: TriggerCard,
@@ -298,6 +301,7 @@ const nodeTypes = {
   filter: FilterCard,
   loop: LoopCard,
   delay: DelayCard,
+  review: ReviewCard,
 }
 
 const INSTANCE_TYPES: Record<string, CatalogueField['type']> = { string: 'string', number: 'number', boolean: 'boolean', list: 'json' }
@@ -554,6 +558,9 @@ function BuilderInner({
         if (!outgoing.some((edge) => edge.sourceHandle === 'yes')) found.push({ id: node.id, text: t('builder.issue.yesPort') })
         if (!outgoing.some((edge) => edge.sourceHandle === 'no')) found.push({ id: node.id, text: t('builder.issue.noPort') })
       }
+      if (node.type === 'review' && !(node.data.inputs?.value ?? '').trim()) {
+        found.push({ id: node.id, text: t('builder.issue.reviewValue') })
+      }
       if (!edges.some((edge) => edge.target === node.id)) {
         found.push({ id: node.id, text: t('builder.issue.unlinked') })
       }
@@ -564,7 +571,7 @@ function BuilderInner({
     return found
   }, [nodes, edges, apps, t])
 
-  function addNode(kind: 'action' | 'branch' | 'filter' | 'loop' | 'delay') {
+  function addNode(kind: 'action' | 'branch' | 'filter' | 'loop' | 'delay' | 'review') {
     const last = nodes[nodes.length - 1]
     const id = newId(kind)
     setDirty(true)
@@ -647,6 +654,7 @@ function BuilderInner({
         if (node.type === 'filter') {
           return { id: node.id, name: item.name, onError, type: 'filter', conditions: [[{ left: item.left || 'value', op: item.op, right: item.right }]] }
         }
+        if (node.type === 'review') return { id: node.id, name: item.name, onError, type: 'review', inputs: item.inputs }
         if (node.type === 'loop') return { id: node.id, name: item.name, onError, type: 'loop', items: item.items || 'trigger.items' }
         if (node.type === 'delay') return { id: node.id, name: item.name, onError, type: 'delay', forMs: Number(item.forMs) || 1000 }
         return { id: node.id, name: item.name, onError, type: 'action', appId: item.appId, actionKey: item.key, credentialId: item.credentialId || undefined, inputs: item.inputs }
@@ -953,6 +961,7 @@ function BuilderInner({
                   ['filter', t('builder.kind.filter'), 'filter'],
                   ['loop', t('builder.kind.loop'), 'refresh'],
                   ['delay', t('builder.kind.delay'), 'clock'],
+                  ['review', t('builder.kind.review'), 'eye'],
                 ] as const).map(([kind, label, icon]) => (
                   <button key={kind} type="button" onClick={() => addNode(kind)} className="flex w-full items-center gap-2 rounded-lg border border-line bg-fill px-2.5 py-2 text-left text-[12.5px] hover:border-accent hover:text-accent">
                     <Icon name={icon} size={15} />
@@ -1122,6 +1131,19 @@ function BuilderInner({
                   ) : null}
                   {selectedNode.type === 'delay' ? (
                     <label className="block"><span className="label">{t('builder.delayMs')}</span><input className="input mt-1" type="number" min={0} value={selectedNode.data.forMs} onChange={(event) => patch(selectedNode.id, { forMs: event.target.value })} /></label>
+                  ) : null}
+                  {selectedNode.type === 'review' ? (
+                    <div className="space-y-3 rounded-xl p-3" style={{ background: 'var(--fill)' }}>
+                      <div className="text-[12px] font-semibold">{t('builder.kind.review')}</div>
+                      <label className="block">
+                        <span className="label">{t('builder.reviewValue')}</span>
+                        <input className="input mt-1 font-mono text-[12px]" value={selectedNode.data.inputs?.value ?? ''} onChange={(event) => patch(selectedNode.id, { inputs: { ...selectedNode.data.inputs, value: event.target.value } })} placeholder="{{ trigger.text }}" />
+                      </label>
+                      <label className="block">
+                        <span className="label">{t('builder.timeoutMinutes')}</span>
+                        <input className="input mt-1" type="number" min={1} value={selectedNode.data.inputs?.timeout_minutes ?? ''} onChange={(event) => patch(selectedNode.id, { inputs: { ...selectedNode.data.inputs, timeout_minutes: event.target.value } })} placeholder="60" />
+                      </label>
+                    </div>
                   ) : null}
 
                   {selectedNode.type !== 'trigger' ? (

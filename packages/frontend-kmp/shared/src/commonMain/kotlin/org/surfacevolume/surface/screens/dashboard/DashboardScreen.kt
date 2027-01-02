@@ -77,6 +77,7 @@ import org.surfacevolume.surface.i18n.translate
 enum class DashboardTab(val label: S, val icon: AppIcon) {
     Workflows(S.NavWorkflows, AppIcon.Bolt),
     Runs(S.NavRuns, AppIcon.Activity),
+    Reviews(S.NavReviews, AppIcon.Check),
     Services(S.NavServices, AppIcon.Layers),
     Templates(S.NavTemplates, AppIcon.Grid),
     Settings(S.NavSettings, AppIcon.Sliders),
@@ -109,6 +110,7 @@ fun DashboardScreen(
     val runItems = remember { mutableStateListOf<WorkflowRun>() }
     val templates = remember { mutableStateListOf<ApiTemplate>() }
     val deadLetters = remember { mutableStateListOf<DeadLetterEntry>() }
+    val reviewItems = remember { mutableStateListOf<org.surfacevolume.surface.ApiReviewTask>() }
     var replayingId by remember { mutableStateOf<String?>(null) }
     var replayNotice by remember { mutableStateOf<String?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
@@ -128,6 +130,8 @@ fun DashboardScreen(
                 templates.addAll(MobileApi.templates(api))
                 deadLetters.clear()
                 deadLetters.addAll(MobileApi.deadLetters(api))
+                reviewItems.clear()
+                reviewItems.addAll(MobileApi.reviews(api))
                 loadError = notice
             } catch (error: Exception) {
                 loadError = error.messageIn(language, S.CommonLoadFailed)
@@ -276,6 +280,9 @@ fun DashboardScreen(
                             }
                         }
                     },
+                )
+                DashboardTab.Reviews -> ReviewsPage(
+                    reviews = reviewItems.toList(),
                 )
                 DashboardTab.Services -> ServicesPage(
                     apps = apps,
@@ -507,6 +514,7 @@ private fun CompactNavItem(
 private fun subtitleFor(tab: DashboardTab, workflowCount: Int): String = when (tab) {
     DashboardTab.Workflows -> tPlural(S.SubtitleWorkflowsOne, S.SubtitleWorkflowsOther, workflowCount)
     DashboardTab.Runs -> t(S.SubtitleRuns)
+    DashboardTab.Reviews -> t(S.ReviewsTitle)
     DashboardTab.Services -> t(S.SubtitleServices)
     DashboardTab.Templates -> t(S.SubtitleTemplates)
     DashboardTab.Settings -> t(S.SubtitleSettings)
