@@ -1,6 +1,6 @@
 use anyhow::Result;
 use regex::Regex;
-use reqwest::{Client, Method, StatusCode};
+use reqwest::{Client, Method, RequestBuilder, StatusCode};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -186,14 +186,20 @@ async fn execute_one(
     .await
 }
 
-async fn execute_one_inner(
+fn prepare_request(
     http: &Client,
+    target: &ResolvedTarget,
+    method: Method,
     call: &PlanCall,
     values: &Value,
     url: &str,
-) -> Result<(Value, Option<CallError>)> {
-    let mut request = http.request(Method::from_bytes(call.method.as_bytes())?, url);
-
+) -> Result<RequestBuilder> {
+    let client = if target.literal {
+        http.clone()
+    } else {
+        pinned_http_client(&target.host, &target.addrs)?
+    };
+    let mut request = client.request(method, url);
     if let Some(headers) = &call.headers {
         for (name, value) in headers {
             request = request.header(name, resolve_string(value, values));
@@ -202,24 +208,23 @@ async fn execute_one_inner(
     if let Some(body) = &call.body {
         request = request.json(&resolve_value(body, values));
     }
+    Ok(request)
+}
 
-    let target = match resolve_egress(&url, call_is_retryable(call)).await {
+async fn execute_one_inner(
+    http: &Client,
+    call: &PlanCall,
+    values: &Value,
+    url: &str,
+) -> Result<(Value, Option<CallError>)> {
+    let method = Method::from_bytes(call.method.as_bytes())?;
+    let target = match resolve_egress(url, call_is_retryable(call)).await {
         Ok(target) => target,
         Err(error) => return Ok((Value::Null, Some(error))),
     };
-    let pinned;
-    let http = if target.literal {
-        http
-    } else {
-        match pinned_http_client(&target.host, &target.addrs) {
-            Ok(client) => {
-                pinned = client;
-                &pinned
-            }
-            Err(error) => {
-                return Ok((Value::Null, Some(fatal_transport(error.to_string()))));
-            }
-        }
+    let request = match prepare_request(http, &target, method, call, values, url) {
+        Ok(request) => request,
+        Err(error) => return Ok((Value::Null, Some(fatal_transport(error.to_string())))),
     };
 
     let response = match request.send().await {
@@ -756,6 +761,51 @@ mod tests {
             .unwrap();
         // Redirects are not followed, so the 302 comes straight back.
         assert_eq!(response.status(), StatusCode::FOUND);
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn prepared_requests_connect_to_the_validated_address() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buf = [0u8; 1024];
+            let _ = socket.read(&mut buf).await;
+            socket
+                .write_all(
+                    b"HTTP/1.1 204 No Content\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",
+                )
+                .await
+                .unwrap();
+        });
+
+        let call: PlanCall = serde_json::from_value(json!({
+            "id": "call",
+            "method": "GET",
+            "url": format!("http://pinned.invalid:{}/", address.port()),
+        }))
+        .unwrap();
+        let target = ResolvedTarget {
+            host: "pinned.invalid".to_string(),
+            addrs: vec![address],
+            literal: false,
+        };
+        let response = prepare_request(
+            &Client::new(),
+            &target,
+            Method::GET,
+            &call,
+            &json!({}),
+            &call.url,
+        )
+        .unwrap()
+        .send()
+        .await
+        .expect("must connect to the validated address");
+        assert_eq!(response.status(), StatusCode::NO_CONTENT);
         server.await.unwrap();
     }
 }
