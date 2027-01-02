@@ -1,0 +1,15 @@
+---
+import { translator } from '../i18n'
+import App from '../layouts/App.astro'
+import { ReviewsRoute } from '../routes/Reviews'
+import { ACCESS_COOKIE, BACKEND_URL } from '../lib/auth'
+import { fetchReviews } from '../lib/reviews'
+
+const token = Astro.cookies.get(ACCESS_COOKIE)?.value ?? ''
+const reviews = await fetchReviews(token, BACKEND_URL)
+const locale = Astro.locals.locale
+const t = translator(locale)
+---
+<App title={t('page.title', { page: t('nav.reviews') })} active="reviews">
+  <ReviewsRoute client:load locale={locale} reviews={reviews} token={token} backend={BACKEND_URL} />
+</App>
