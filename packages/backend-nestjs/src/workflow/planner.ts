@@ -106,6 +106,12 @@ export function planContinuations(
       return [];
     }
 
+    case 'review': {
+      // A review node suspends in the step runner; once decided it
+      // continues like a pass-through node.
+      return toContinuations(successors(window, nodeId));
+    }
+
     case 'delay': {
       const delayMs = node.until
         ? Math.max(0, Date.parse(node.until) - Date.now())

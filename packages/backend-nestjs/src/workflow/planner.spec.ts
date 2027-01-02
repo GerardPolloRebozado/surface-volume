@@ -90,6 +90,28 @@ describe('filter and branch', () => {
   });
 });
 
+describe('review', () => {
+  it('continues to successors once decided', () => {
+    const window: PlannerWindow = {
+      trigger: { id: 'trigger' },
+      nodes: [
+        { id: 'r1', type: 'review', inputs: { value: '{{ trigger.title }}' } },
+        {
+          id: 'end',
+          type: 'action',
+          appId: 'fake',
+          actionKey: 'send_end',
+          inputs: {},
+        } as never,
+      ],
+      links: [{ id: 'l1', from: 'r1', to: 'end' }],
+    };
+    expect(planContinuations(window, 'r1', context)).toEqual([
+      { nodeId: 'end', iteration: 0 },
+    ]);
+  });
+});
+
 describe('delay and loop', () => {
   const graph: PlannerWindow = {
     trigger: { id: 'trigger' },
