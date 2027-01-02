@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { AppDefinition, VerifiedCredential } from '../../workflow';
 import { classify } from './actions/classify';
 import { extract } from './actions/extract';
+import { multimodal } from './actions/multimodal';
 import { AI_PROVIDERS, providerChoices } from './ai.providers';
 import { aiRuntime } from './ai.runtime';
 
@@ -77,5 +78,9 @@ export const aiApp: AppDefinition = {
   },
   verify: verifyAiCredential,
   triggers: {},
-  actions: { [classify.key]: classify, [extract.key]: extract },
+  actions: {
+    [classify.key]: classify,
+    [extract.key]: extract,
+    [multimodal.key]: multimodal,
+  },
 };

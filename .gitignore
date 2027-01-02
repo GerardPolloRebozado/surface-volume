@@ -146,3 +146,6 @@ packages/backend-nestjs/openapi.json
 crash.log
 override.tf
 override.tf.json
+
+# Local media file storage (FILE_STORAGE_DIR default)
+packages/backend-nestjs/data/
