@@ -1,9 +1,17 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ApiAuthenticated } from '../common/api-authenticated.decorator';
 import { ReviewsService } from './reviews.service';
-import { DecideReviewDto } from './reviews.dto';
+import { DecideReviewDto, ReviewTaskResponseDto } from './reviews.dto';
 
 @ApiTags('reviews')
 @ApiAuthenticated()
@@ -13,7 +21,7 @@ export class ReviewsController {
 
   @Get()
   @ApiOperation({ summary: 'List review tasks waiting for a human decision' })
-  @ApiOkResponse({ description: 'Review tasks for the current user' })
+  @ApiOkResponse({ type: [ReviewTaskResponseDto] })
   async list(
     @CurrentUser() user: { id: string },
     @Query('status') status?: string,
@@ -23,17 +31,18 @@ export class ReviewsController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Get one review task' })
-  @ApiOkResponse({ description: 'The review task' })
+  @ApiOkResponse({ type: ReviewTaskResponseDto })
   async get(@CurrentUser() user: { id: string }, @Param('id') id: string) {
     return this.reviews.getForUser(user.id, id);
   }
 
   @Post(':id/decide')
+  @HttpCode(200)
   @ApiOperation({
     summary:
       'Approve, edit or reject a pending review; approval resumes the run',
   })
-  @ApiOkResponse({ description: 'The decided review task' })
+  @ApiOkResponse({ type: ReviewTaskResponseDto })
   async decide(
     @CurrentUser() user: { id: string },
     @Param('id') id: string,
