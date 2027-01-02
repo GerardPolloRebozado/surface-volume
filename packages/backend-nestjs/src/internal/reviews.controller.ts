@@ -1,14 +1,12 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
-import {
-  ApiOkResponse,
-  ApiOperation,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiAuthenticated } from '../common/api-authenticated.decorator';
 import { ReviewsService } from './reviews.service';
 import { DecideReviewDto } from './reviews.dto';
 
 @ApiTags('reviews')
+@ApiAuthenticated()
 @Controller('reviews')
 export class ReviewsController {
   constructor(private readonly reviews: ReviewsService) {}
@@ -32,7 +30,8 @@ export class ReviewsController {
 
   @Post(':id/decide')
   @ApiOperation({
-    summary: 'Approve, edit or reject a pending review; approval resumes the run',
+    summary:
+      'Approve, edit or reject a pending review; approval resumes the run',
   })
   @ApiOkResponse({ description: 'The decided review task' })
   async decide(

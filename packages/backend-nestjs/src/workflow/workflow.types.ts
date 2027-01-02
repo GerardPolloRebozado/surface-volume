@@ -32,12 +32,7 @@ export interface TriggerNode {
 }
 
 export type WorkflowNode =
-  | ActionNode
-  | FilterNode
-  | DelayNode
-  | BranchNode
-  | LoopNode
-  | ReviewNode;
+  ActionNode | FilterNode | DelayNode | BranchNode | LoopNode | ReviewNode;
 
 export interface RetryOptions {
   strategy: 'stop' | 'continue' | 'retry';

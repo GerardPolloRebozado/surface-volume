@@ -93,9 +93,8 @@ export class ReviewsService {
       throw new BadRequestException('Edited value is required');
     }
 
-    const proposed = (
-      task.proposedOutput as { value?: unknown } | null
-    )?.value ?? null;
+    const proposed =
+      (task.proposedOutput as { value?: unknown } | null)?.value ?? null;
 
     let finalValue: unknown;
     let decidedStatus: ReviewStatus;

@@ -294,9 +294,13 @@ export class StepRunnerService {
     const proposed = inputs.value ?? null;
     const rawTimeout = inputs.timeout_minutes;
     const timeoutMinutes =
-      typeof rawTimeout === 'number' && Number.isFinite(rawTimeout) && rawTimeout > 0
+      typeof rawTimeout === 'number' &&
+      Number.isFinite(rawTimeout) &&
+      rawTimeout > 0
         ? rawTimeout
-        : typeof rawTimeout === 'string' && Number.isFinite(Number(rawTimeout)) && Number(rawTimeout) > 0
+        : typeof rawTimeout === 'string' &&
+            Number.isFinite(Number(rawTimeout)) &&
+            Number(rawTimeout) > 0
           ? Number(rawTimeout)
           : 60;
     const expiresAt = new Date(Date.now() + timeoutMinutes * 60_000);

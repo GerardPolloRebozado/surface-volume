@@ -13,7 +13,12 @@ function makeTask(overrides: Record<string, unknown> = {}) {
     createdAt: new Date(),
     decidedAt: null,
     expiresAt: new Date(Date.now() + 60_000),
-    run: { id: 'run-1', workflowId: 'wf-1', status: 'waiting', userId: 'user-1' },
+    run: {
+      id: 'run-1',
+      workflowId: 'wf-1',
+      status: 'waiting',
+      userId: 'user-1',
+    },
     step: { id: 'step-1', nodeId: 'review-1' },
     ...overrides,
   };
@@ -21,14 +26,18 @@ function makeTask(overrides: Record<string, unknown> = {}) {
 }
 
 function setup(task: Record<string, unknown> | null) {
-  const updateMany = jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
-    if (task) Object.assign(task, data);
-    return { count: 1 };
-  });
+  const updateMany = jest.fn(
+    async ({ data }: { data: Record<string, unknown> }) => {
+      if (task) Object.assign(task, data);
+      return { count: 1 };
+    },
+  );
   const prisma = {
     reviewTask: {
       findFirst: jest.fn(async () => task),
-      findMany: jest.fn(async () => (task && task.status === 'pending' ? [task] : [])),
+      findMany: jest.fn(async () =>
+        task && task.status === 'pending' ? [task] : [],
+      ),
       updateMany,
     },
   };
@@ -47,7 +56,9 @@ function setup(task: Record<string, unknown> | null) {
 describe('ReviewsService', () => {
   it('approves with the proposed value and resumes the step', async () => {
     const { service, updateMany, completeReviewStep } = setup(makeTask());
-    const decided = await service.decide('user-1', 'task-1', { action: 'approve' });
+    const decided = await service.decide('user-1', 'task-1', {
+      action: 'approve',
+    });
 
     expect(updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -72,7 +83,11 @@ describe('ReviewsService', () => {
 
     expect(completeReviewStep).toHaveBeenCalledWith('task-1', {
       status: 'succeeded',
-      outputs: { value: 'edited by hand', status: 'approved', reviewId: 'task-1' },
+      outputs: {
+        value: 'edited by hand',
+        status: 'approved',
+        reviewId: 'task-1',
+      },
     });
   });
 
