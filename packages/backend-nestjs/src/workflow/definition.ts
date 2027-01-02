@@ -15,7 +15,14 @@ export interface ValidatedDefinition extends PlannerWindow {
   };
 }
 
-const NODE_TYPES = new Set(['action', 'filter', 'delay', 'branch', 'loop']);
+const NODE_TYPES = new Set([
+  'action',
+  'filter',
+  'delay',
+  'branch',
+  'loop',
+  'review',
+]);
 const RETRY_STRATEGIES = new Set(['stop', 'continue', 'retry']);
 const RETRY_OPTION_KEYS = new Set([
   'strategy',
@@ -217,12 +224,16 @@ function keyPathsOf(node: WorkflowNode): string[] {
     case 'loop':
       if (typeof node.items === 'string') paths.push(node.items);
       break;
+    case 'review':
+      collectTemplatePaths(node.inputs, paths);
+      break;
   }
   return paths.map((path) => path.trim().replace(/^\{\{\s*|\s*\}\}$/g, ''));
 }
 
 function publishedKeys(node: WorkflowNode): string[] | undefined {
   if (node.type === 'loop') return ['loopItem'];
+  if (node.type === 'review') return ['value', 'status', 'reviewId'];
   if (node.type !== 'action') return undefined;
   const action = findAction(node.appId, node.actionKey);
   if (!action) return undefined;

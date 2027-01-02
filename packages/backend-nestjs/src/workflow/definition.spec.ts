@@ -148,6 +148,43 @@ describe('nested conditions', () => {
   });
 });
 
+describe('review nodes', () => {
+  const reviewChain = (downstreamText: string) => ({
+    trigger: valid.trigger,
+    nodes: [
+      {
+        id: 'review-1',
+        type: 'review',
+        inputs: { value: '{{ trigger.type }}' },
+      },
+      {
+        id: 'reply',
+        type: 'action',
+        appId: 'mastodon',
+        actionKey: 'post_status',
+        credentialId: 'connection-1',
+        inputs: { status: downstreamText },
+      },
+    ],
+    links: [
+      { id: 'l1', from: 'trigger', to: 'review-1' },
+      { id: 'l2', from: 'review-1', to: 'reply' },
+    ],
+  });
+
+  it('accepts a downstream reference to the reviewed value', () => {
+    expect(() =>
+      validateDefinition(reviewChain('{{ review-1.value }}')),
+    ).not.toThrow();
+  });
+
+  it('rejects undeclared keys on the review node output', () => {
+    expect(() =>
+      validateDefinition(reviewChain('{{ review-1.nope }}')),
+    ).toThrow(/review-1\.nope/);
+  });
+});
+
 describe('declared ordinary keys', () => {
   const chain = {
     trigger: valid.trigger,
