@@ -5,7 +5,11 @@ import { toAppCatalogueDto } from './apps.catalogue';
 describe('app catalogue', () => {
   it('finds the AI app with declared-shape actions', () => {
     const ai = findApp('ai');
-    expect(Object.keys(ai?.actions ?? {})).toEqual(['classify', 'extract']);
+    expect(Object.keys(ai?.actions ?? {})).toEqual([
+      'classify',
+      'extract',
+      'multimodal',
+    ]);
     expect(ai?.auth.type).toBe('api_key');
     const dto = toAppCatalogueDto(ai!);
     expect(dto.actionInstanceOutputs).toEqual({ extract: 'fields' });

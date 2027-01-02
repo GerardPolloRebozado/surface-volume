@@ -34,6 +34,7 @@ import { AdminModule } from './admin/admin.module';
 import { AiModule } from './ai/ai.module';
 import { GdprModule } from './gdpr/gdpr.module';
 import { TemplatesModule } from './templates/templates.module';
+import { FilesModule } from './files/files.module';
 import { LocalizedExceptionFilter } from './i18n/localized-exception.filter';
 
 const crons =
@@ -91,6 +92,7 @@ const crons =
     AiModule,
     GdprModule,
     TemplatesModule,
+    FilesModule,
   ],
   controllers: [AppController, PingController],
   providers: [
