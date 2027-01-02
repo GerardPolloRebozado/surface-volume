@@ -48,7 +48,10 @@ export type RunOutcome =
     }
   | { reason: 'cancelled' | 'already_running' | 'done' | 'not_found' };
 
-export type ClaimOutcome = RunOutcome | { stepId: string; plan: ActionPlan };
+export type ClaimOutcome =
+  | RunOutcome
+  | { stepId: string; plan: ActionPlan }
+  | { stepId: string; waiting: true; reviewId: string };
 
 export interface StepResultBody {
   status: string;
@@ -171,6 +174,9 @@ export class StepRunnerService {
       );
     }
     const inputs = this.resolveInputs(prepared);
+    if (node?.type === 'review') {
+      return this.suspendForReview(prepared, inputs);
+    }
     let context: RunContext;
     try {
       context = await this.contexts.build({
@@ -278,6 +284,95 @@ export class StepRunnerService {
     };
 
     return this.finish(await this.prepare(step), result, attempt);
+  }
+
+  private async suspendForReview(
+    prepared: Prepared,
+    inputs: Record<string, unknown>,
+  ): Promise<ClaimOutcome> {
+    const { step } = prepared;
+    const proposed = inputs.value ?? null;
+    const rawTimeout = inputs.timeout_minutes;
+    const timeoutMinutes =
+      typeof rawTimeout === 'number' &&
+      Number.isFinite(rawTimeout) &&
+      rawTimeout > 0
+        ? rawTimeout
+        : typeof rawTimeout === 'string' &&
+            Number.isFinite(Number(rawTimeout)) &&
+            Number(rawTimeout) > 0
+          ? Number(rawTimeout)
+          : 60;
+    const expiresAt = new Date(Date.now() + timeoutMinutes * 60_000);
+
+    const task = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.reviewTask.create({
+        data: {
+          runId: step.runId,
+          stepId: step.id,
+          assigneeId: step.run.userId,
+          status: 'pending',
+          proposedOutput: { value: proposed } as never,
+          expiresAt,
+        },
+      });
+      await tx.runStep.update({
+        where: { id: step.id },
+        data: {
+          status: 'waiting',
+          inputs: jsonOutputs(inputs),
+          outputs: jsonOutputs({
+            reviewId: created.id,
+            status: 'pending',
+            value: proposed,
+          }),
+          nextAttemptAt: null,
+          finishedAt: null,
+        },
+      });
+      await tx.workflowRun.update({
+        where: { id: step.runId },
+        data: { status: 'waiting' },
+      });
+      return created;
+    });
+
+    return { stepId: step.id, waiting: true, reviewId: task.id };
+  }
+
+  async completeReviewStep(
+    taskId: string,
+    result: ActionResult,
+  ): Promise<RunOutcome> {
+    const task = await this.prisma.reviewTask.findUniqueOrThrow({
+      where: { id: taskId },
+      include: {
+        step: {
+          include: {
+            run: {
+              select: {
+                id: true,
+                versionId: true,
+                workflowId: true,
+                userId: true,
+                status: true,
+              },
+            },
+          },
+        },
+      },
+    });
+    const step = task.step as unknown as StepWithRun;
+    const prepared = await this.prepare(step);
+    if (result.status === 'failed') {
+      // finishInner only persists outputs on success; store the rejected
+      // review outcome on the step before finishing it as failed.
+      await this.prisma.runStep.update({
+        where: { id: step.id },
+        data: { outputs: jsonOutputs(result.outputs ?? {}) },
+      });
+    }
+    return this.finish(prepared, result, step.attempts || 1);
   }
 
   private async prepare(step: StepWithRun): Promise<Prepared> {

@@ -32,7 +32,7 @@ export interface TriggerNode {
 }
 
 export type WorkflowNode =
-  ActionNode | FilterNode | DelayNode | BranchNode | LoopNode;
+  ActionNode | FilterNode | DelayNode | BranchNode | LoopNode | ReviewNode;
 
 export interface RetryOptions {
   strategy: 'stop' | 'continue' | 'retry';
@@ -83,4 +83,9 @@ export interface BranchNode extends NodeBase {
 export interface LoopNode extends NodeBase {
   type: 'loop';
   items: string;
+}
+
+export interface ReviewNode extends NodeBase {
+  type: 'review';
+  inputs: InputMapping;
 }
