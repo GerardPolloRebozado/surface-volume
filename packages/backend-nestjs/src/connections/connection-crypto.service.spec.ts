@@ -5,7 +5,7 @@ import {
   isCredentialReadError,
   loadKeyring,
 } from './connection-crypto.service';
-import { planRotation } from './key-rotation';
+import { planAadBinding, planRotation } from './key-rotation';
 
 const oldKey = Buffer.alloc(32, 1).toString('base64');
 const newKey = Buffer.alloc(32, 2).toString('base64');
@@ -152,6 +152,60 @@ describe('ConnectionCryptoService', () => {
     expect(caught).toBeInstanceOf(CredentialDecryptError);
     expect((caught as Error).message).not.toContain(token);
   });
+
+  it('binds connection credentials to their row identity', () => {
+    withEnv({ CONNECTION_KEY: oldKey, CONNECTION_KEY_VERSION: '1' });
+    const identity = {
+      userId: 'user-1',
+      appId: 'slack',
+      externalAccountId: 'team-1',
+    };
+    const { credentialsEnc, keyVersion } = crypto.encryptForConnection(
+      identity,
+      { accessToken: token },
+    );
+
+    expect(
+      crypto.decryptForConnection(identity, credentialsEnc, keyVersion),
+    ).toEqual({
+      accessToken: token,
+    });
+    expect(
+      crypto.isBoundToConnection(identity, credentialsEnc, keyVersion),
+    ).toBe(true);
+    const otherRow = { ...identity, userId: 'user-2' };
+    expect(() =>
+      crypto.decryptForConnection(otherRow, credentialsEnc, keyVersion),
+    ).toThrow(CredentialDecryptError);
+    expect(
+      crypto.isBoundToConnection(otherRow, credentialsEnc, keyVersion),
+    ).toBe(false);
+  });
+
+  it('still reads legacy unbound connection credentials', () => {
+    withEnv({ CONNECTION_KEY: oldKey, CONNECTION_KEY_VERSION: '1' });
+    const legacy = crypto.encrypt({ accessToken: token });
+    const identity = {
+      userId: 'user-1',
+      appId: 'slack',
+      externalAccountId: 'team-1',
+    };
+
+    expect(
+      crypto.decryptForConnection(
+        identity,
+        legacy.credentialsEnc,
+        legacy.keyVersion,
+      ),
+    ).toEqual({ accessToken: token });
+    expect(
+      crypto.isBoundToConnection(
+        identity,
+        legacy.credentialsEnc,
+        legacy.keyVersion,
+      ),
+    ).toBe(false);
+  });
 });
 
 describe('loadKeyring', () => {
@@ -234,5 +288,122 @@ describe('planRotation', () => {
     expect(crypto.decrypt(plan.updates[0].blob, 2)).toEqual({
       accessToken: token,
     });
+  });
+
+  it('binds connection rows while rotating them', () => {
+    const identity = {
+      userId: 'user-1',
+      appId: 'slack',
+      externalAccountId: 'team-1',
+    };
+    withEnv({ CONNECTION_KEY: oldKey, CONNECTION_KEY_VERSION: '1' });
+    const oldBound = crypto.encryptForConnection(identity, {
+      accessToken: token,
+    });
+    const legacyCurrent = crypto.encrypt({ accessToken: token });
+
+    withEnv({
+      CONNECTION_KEY: newKey,
+      CONNECTION_KEY_VERSION: '2',
+      CONNECTION_KEYS_PREVIOUS: `1:${oldKey}`,
+    });
+    const boundCurrent = crypto.encryptForConnection(identity, {
+      accessToken: token,
+    });
+
+    const plan = planRotation(
+      [
+        {
+          id: 'old-bound',
+          blob: oldBound.credentialsEnc,
+          keyVersion: 1,
+          connection: identity,
+        },
+        {
+          id: 'legacy-current',
+          blob: legacyCurrent.credentialsEnc,
+          keyVersion: 1,
+          connection: identity,
+        },
+        {
+          id: 'bound-current',
+          blob: boundCurrent.credentialsEnc,
+          keyVersion: 2,
+          connection: identity,
+        },
+      ],
+      crypto,
+    );
+
+    expect(plan.current).toBe(1);
+    expect(plan.failures).toEqual([]);
+    expect(
+      plan.updates.map((row) => [row.id, row.previousVersion, row.keyVersion]),
+    ).toEqual([
+      ['old-bound', 1, 2],
+      ['legacy-current', 1, 2],
+    ]);
+    for (const update of plan.updates) {
+      expect(
+        crypto.decryptForConnection(identity, update.blob, update.keyVersion),
+      ).toEqual({ accessToken: token });
+      expect(() =>
+        crypto.decryptForConnection(
+          { ...identity, userId: 'user-2' },
+          update.blob,
+          update.keyVersion,
+        ),
+      ).toThrow(CredentialDecryptError);
+    }
+  });
+
+  it('plans AAD binding for legacy rows at the current key', () => {
+    withEnv({ CONNECTION_KEY: oldKey, CONNECTION_KEY_VERSION: '1' });
+    const identity = {
+      userId: 'user-1',
+      appId: 'slack',
+      externalAccountId: 'team-1',
+    };
+    const bound = crypto.encryptForConnection(identity, {
+      accessToken: token,
+    });
+    const legacy = crypto.encrypt({ accessToken: token });
+    const tampered = Buffer.from(legacy.credentialsEnc);
+    tampered[tampered.length - 1] ^= 0x01;
+
+    const plan = planAadBinding(
+      [
+        {
+          id: 'bound',
+          blob: bound.credentialsEnc,
+          keyVersion: 1,
+          connection: identity,
+        },
+        {
+          id: 'legacy',
+          blob: legacy.credentialsEnc,
+          keyVersion: 1,
+          connection: identity,
+        },
+        {
+          id: 'tampered',
+          blob: tampered,
+          keyVersion: 1,
+          connection: identity,
+        },
+      ],
+      crypto,
+    );
+
+    expect(plan.current).toBe(1);
+    expect(plan.updates.map((row) => row.id)).toEqual(['legacy']);
+    expect(plan.failures.map((row) => row.id)).toEqual(['tampered']);
+    expect(
+      crypto.decryptForConnection(
+        identity,
+        plan.updates[0].blob,
+        plan.updates[0].keyVersion,
+      ),
+    ).toEqual({ accessToken: token });
   });
 });

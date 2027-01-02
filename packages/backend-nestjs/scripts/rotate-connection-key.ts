@@ -43,12 +43,24 @@ const columns: Column[] = [
     table: 'connections.credentials_enc',
     async load(prisma) {
       const rows = await prisma.connection.findMany({
-        select: { id: true, credentialsEnc: true, keyVersion: true },
+        select: {
+          id: true,
+          credentialsEnc: true,
+          keyVersion: true,
+          userId: true,
+          appId: true,
+          externalAccountId: true,
+        },
       });
       return rows.map((row) => ({
         id: row.id,
         blob: row.credentialsEnc,
         keyVersion: row.keyVersion,
+        connection: {
+          userId: row.userId,
+          appId: row.appId,
+          externalAccountId: row.externalAccountId,
+        },
       }));
     },
     async save(prisma, row) {
