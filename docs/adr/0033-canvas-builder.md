@@ -1,4 +1,4 @@
-# ADR 0021 — Canvas workflow builder on the web
+# ADR 0033 — Canvas workflow builder on the web
 
 - Status: **Accepted**
 - Date: 2026-12-15

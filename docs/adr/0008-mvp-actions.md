@@ -11,7 +11,7 @@ In the subject a REAction is the task. The tickets call that an action. This rec
 
 The MVP hand-in (1 December 2026) must run one workflow end to end: one trigger, at least two actions, and one condition. It does not require every service.
 
-[ADR 0007](0007-triggers.md) is now on `main`, with the specs in `docs/software/triggers/`. It keeps Gmail, Spotify, Twitch, and Timer on the MVP milestone, and its own example is "new release → add it to a playlist". Spotify `new_artist_release` still publishes `album_type` and `track_uris`. `spotify.md` already reserves `playlist-modify-public` and `playlist-modify-private` for that action. Timer has no write API.
+[ADR 0026](0026-triggers.md) is now on `main`, with the specs in `docs/software/triggers/`. It keeps Gmail, Spotify, Twitch, and Timer on the MVP milestone, and its own example is "new release → add it to a playlist". Spotify `new_artist_release` still publishes `album_type` and `track_uris`. `spotify.md` already reserves `playlist-modify-public` and `playlist-modify-private` for that action. Timer has no write API.
 
 The action contract is unchanged: `ActionDefinition` is `key`, inputs, outputs, a sample, and `run(ctx)`. A connection stores an OAuth2 token plus a scope list (`Connection.scopes`). Each action node carries its own `credentialId`.
 
@@ -41,7 +41,7 @@ Gmail `add_label`, Spotify `save_to_library`, and both Twitch actions stay in th
 
 ## Consequences
 
-- Spotify stays in development mode. Demo accounts have to be on the app allowlist. ADR 0007 already records this. The playlist scopes are added to that same app. One Spotify connection then serves the trigger and the playlist action.
+- Spotify stays in development mode. Demo accounts have to be on the app allowlist. ADR 0026 already records this. The playlist scopes are added to that same app. One Spotify connection then serves the trigger and the playlist action.
 - Gmail send is a restricted scope. The Google Cloud app stays in testing, and every account that sends mail has to be a test user. This workflow does not read mail, so this connection asks for `gmail.send` only. The Gmail triggers stay on `gmail.readonly` and use their own grant if both are connected later.
 - The first poll of `new_artist_release` records a baseline and does not fire. The demo uses the trigger `test` hook, or a release that appears after the workflow is enabled.
 - Spotify accepts at most 100 track URIs per call. A longer album is sent in batches of 100.

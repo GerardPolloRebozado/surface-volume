@@ -146,13 +146,28 @@ export class SlackEventsService {
           ? slackAccountId(slackAppId, teamId)
           : { startsWith: slackAccountId(slackAppId, '') },
       },
-      select: { id: true, credentialsEnc: true },
+      select: {
+        id: true,
+        credentialsEnc: true,
+        keyVersion: true,
+        userId: true,
+        appId: true,
+        externalAccountId: true,
+      },
     });
     const now = new Date();
     return connections
       .filter((connection) => {
         const secret = readSigningSecret(
-          this.crypto.decrypt(connection.credentialsEnc),
+          this.crypto.decryptForConnection(
+            {
+              userId: connection.userId,
+              appId: connection.appId,
+              externalAccountId: connection.externalAccountId,
+            },
+            connection.credentialsEnc,
+            connection.keyVersion,
+          ),
         );
         return verifySlackSignature(rawBody, headers, secret, now);
       })

@@ -27,6 +27,7 @@ commands doc instead.
 | Internal calls return `401` | Token mismatch between API and runner | Compare the two env values exactly |
 | Web shows the sign-in page after login | `ACCESS_COOKIE` missing or expired | Check the `Set-Cookie` from `/auth/sign-in`; access tokens are 15 min, refresh exists |
 | Browser requests hit the wrong host | `PUBLIC_BACKEND_URL` vs `BACKEND_URL` | Browser uses `PUBLIC_*`; SSR uses `BACKEND_URL` |
+| Connect or another island action returns `Unauthorized` on Cloud Run | The session cookie is on the web host; a direct browser call to the API host does not send it | Browser calls go through `/api/backend`; SSR still uses `BACKEND_URL` |
 
 ## Workflows do not run
 

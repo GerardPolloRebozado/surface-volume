@@ -6,13 +6,27 @@ import {
 } from '@nestjs/authentication';
 import { Mailer, type Mailable } from '@nestjs/mail';
 import { UsersService } from '../users/users.service';
+import { normalizeLocale, type ServerLocale } from '../i18n/server-messages';
+
+const SUBJECTS: Record<ServerLocale, string> = {
+  en: 'Confirm your email address',
+  fr: 'Confirmez votre adresse e-mail',
+  ca: 'Confirmeu la vostra adreça electrònica',
+  es: 'Confirma tu dirección de correo',
+};
 
 @Injectable()
-export class VerifyEmailMail implements Mailable<EmailVerificationLink> {
-  render({ url }: EmailVerificationLink) {
+export class VerifyEmailMail implements Mailable<
+  EmailVerificationLink & { locale?: string }
+> {
+  render({
+    url,
+    locale: rawLocale,
+  }: EmailVerificationLink & { locale?: string }) {
+    const locale = normalizeLocale(rawLocale) ?? 'en';
     return {
-      subject: 'Confirm your email address',
-      template: 'verify-email',
+      subject: SUBJECTS[locale],
+      template: locale === 'en' ? 'verify-email' : `verify-email.${locale}`,
       context: { url },
     };
   }
@@ -30,7 +44,14 @@ export class EmailVerificationMailer extends EmailVerificationHandler {
   }
 
   async send(link: EmailVerificationLink) {
-    await this.mailer.send(VerifyEmailMail, { to: link.email, data: link });
+    const user = await this.usersRepository
+      .findByEmail(link.email)
+      .catch(() => null);
+    const locale = normalizeLocale(user?.locale) ?? 'en';
+    await this.mailer.send(VerifyEmailMail, {
+      to: link.email,
+      data: { ...link, locale },
+    });
   }
 
   // Runs when the link is used. It verifies nothing if the address changed since.

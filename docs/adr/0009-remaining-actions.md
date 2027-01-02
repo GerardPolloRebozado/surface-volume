@@ -8,7 +8,7 @@ In the subject a REAction is the task. The tickets call that an action. This rec
 
 ## Context
 
-[ADR 0008](0008-mvp-actions.md) keeps the 1 December workflow to two actions: Spotify `add_tracks_to_playlist` and Gmail `send_email`. The trigger set in [ADR 0007](0007-triggers.md) is eight services, two triggers each. Timer has no write API. The other services, and the second action on Gmail, Spotify, and Twitch, are still part of the catalogue.
+[ADR 0008](0008-mvp-actions.md) keeps the 1 December workflow to two actions: Spotify `add_tracks_to_playlist` and Gmail `send_email`. The trigger set in [ADR 0026](0026-triggers.md) is eight services, two triggers each. Timer has no write API. The other services, and the second action on Gmail, Spotify, and Twitch, are still part of the catalogue.
 
 The final defense has to show one workflow with at least four action nodes. The specs for every action are in [`docs/software/actions`](../software/actions/actions.md). Each one is an `ActionDefinition`: inputs, outputs, and `run(ctx)`.
 

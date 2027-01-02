@@ -182,6 +182,15 @@ PASS  marker in runner log (0)
 SEC-CRYPTO: all checks passed.
 ```
 
+Re-run on 2026-12-30 with a row-binding section added (now section 8; the logs
+section is 9): all checks passed again. Section 8 stores a second bound
+connection, copies the first row's `credentials_enc` onto it in Postgres, and
+decryption under the second row's identity is refused with the integrity-check
+error; after the original ciphertext is restored it decrypts again. The same
+re-run fixed a pre-existing section 7 query bug: the script nulls `last_error`
+and then concatenated it into the status string, which made the whole string
+NULL and the check fail.
+
 The ciphertext row shows the stored layout: a 12-byte IV, a 16-byte GCM tag, then
 the ciphertext. The 118-byte blob for a 90-byte JSON object is 28 bytes of IV and
 tag plus ciphertext of the same length as the plaintext.
@@ -193,7 +202,9 @@ Unit tests (`jest src/connections src/internal src/triggers`, 2026-12-19): 4 sui
   a flipped byte in the IV, the tag or the ciphertext is refused, and the error
   does not echo the token; a v1 blob still decrypts after rotation to v2 while
   v1 is listed in `CONNECTION_KEYS_PREVIOUS`; a missing v1 key raises the distinct
-  `CredentialKeyringError`; key parsing errors.
+  `CredentialKeyringError`; key parsing errors; connection ciphertexts bound to
+  one row identity are refused under another, while legacy unbound rows still
+  decrypt until the binding backfill runs.
 - `planRotation`: old rows are re-encrypted, rows already current are skipped, and
   a tampered row is reported, not rewritten.
 - `connections.service.spec.ts`: `test()` on a tampered blob or a missing key
@@ -216,6 +227,7 @@ Unit tests (`jest src/connections src/internal src/triggers`, 2026-12-19): 4 sui
 | Connection test: `ok: false` with an operator-actionable message, connection stays `active` | `src/connections/connections.service.ts` (`test`) |
 | Webhook secret that fails to decrypt: `401` | `src/hooks/hooks.service.ts` (`webhookSecret`) |
 | Re-encryption job for key rotation | `scripts/rotate-connection-key.ts`, `src/connections/key-rotation.ts` |
+| Row-binding backfill for legacy connection rows | `scripts/bind-connection-aad.ts` (`pnpm connections:bind-aad`) |
 | Credentials leave the API only inside a plan sent to the runner over the internal API, in request headers; they are never in Redis, `RunStep.inputs`, URLs or logs | `docs/agents/credentials.md`, runner `redaction.rs` |
 
 ### Key provisioning
@@ -323,11 +335,14 @@ from a run that never happened:
   env file gets both the key and the data. This protects dumps, backups, replicas
   and read-only database access, not a compromised application server. A KMS or
   HSM with envelope encryption would narrow this; it is not implemented.
-- **No row binding.** The blob carries no associated data, so an attacker who can
-  *write* to the database can copy a valid blob from one user's row to another's.
-  GCM accepts it, because the blob is authentic, only misplaced. A one-byte change
-  is detected; a whole-blob swap is not. Binding `connection.id` as GCM AAD would
-  close this.
+- **Row binding (connections only).** Connection credentials are AES-GCM
+  encrypted with AAD `userId + appId + externalAccountId`, so a blob copied
+  from one connection row to another fails the integrity check on use. Rows
+  encrypted before binding existed are still readable through a legacy
+  no-AAD fallback until `pnpm --filter backend-nestjs run connections:bind-aad`
+  re-encrypts them (run it after deploying the binding code; `rotate:key`
+  also binds connection rows it rotates). The other `*_enc` columns
+  (webhook secrets, OAuth verifiers, MFA seeds) carry no AAD.
 - **Decrypted values in memory.** The API holds decrypted credentials while it
   builds a plan, and the runner holds the bearer header for one call. A heap dump
   of either process would contain them.

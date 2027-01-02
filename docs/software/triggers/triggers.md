@@ -1,5 +1,10 @@
 # Triggers
 
+> **Superseded (2026-12-30, #247).** Planning-era table predating much of the
+> current catalogue. Implemented triggers are generated from code; `GET /apps`
+> and `packages/backend-nestjs/src/apps/` are the source of truth. See
+> [FEATURE-STATUS §4](../../FEATURE-STATUS.md#4-github-issues-vs-reality).
+
 This document lists every trigger we plan to implement, per service: what it does, how it is detected, what the user configures, and what data it passes on to the next steps of a workflow.
 
 It follows the interfaces in [`packages/backend-nestjs/src/workflow`](../../packages/backend-nestjs/src/workflow):

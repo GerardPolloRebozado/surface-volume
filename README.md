@@ -50,7 +50,7 @@ Full rationale: `docs/STACK-DECISION.md`
 
 | Tool | Version | Install |
 |---|---|---|
-| Node.js | 20+ | https://nodejs.org/ |
+| Node.js | 24 (see `.nvmrc`; required for the test suites and Astro builds) | https://nodejs.org/ |
 | pnpm | 12+ | `npm install -g pnpm` or https://pnpm.io/install |
 | NestJS CLI | 10.x | `pnpm add -g @nestjs/cli` |
 
@@ -161,6 +161,9 @@ by [`docs/api/catalogue.v1.schema.json`](docs/api/catalogue.v1.schema.json).
 |---|---|---|
 | `GET /about.json` | public | Built-in services only |
 | `GET /apps` | bearer token | Built-in services plus the caller's custom connectors |
+
+What each built-in service is for — the user need it answers and the manual
+task a workflow removes — is listed in [docs/services.md](docs/services.md).
 
 A schema change bumps `CATALOGUE_SCHEMA_VERSION` in
 `packages/backend-nestjs/src/apps/apps.dto.ts`, the `const` in the JSON schema and

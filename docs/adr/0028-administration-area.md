@@ -1,4 +1,4 @@
-# ADR 0016 — Administration area
+# ADR 0028 — Administration area
 
 - Status: Accepted
 - Date: 2026-12-07

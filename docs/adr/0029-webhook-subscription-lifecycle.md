@@ -1,4 +1,4 @@
-# ADR 0016 — Webhook subscription lifecycle
+# ADR 0029 — Webhook subscription lifecycle
 
 - Status: **Accepted**
 - Date: 2026-12-07
@@ -7,7 +7,7 @@
 
 ## Context
 
-`WebhookTrigger` has had `subscribe` and `unsubscribe` hooks since [ADR 0007](0007-triggers.md), but nothing called them. Every webhook trigger so far worked without them: the user pasted the `/hooks/:token` URL into the provider, or a shared app endpoint received the events.
+`WebhookTrigger` has had `subscribe` and `unsubscribe` hooks since [ADR 0026](0026-triggers.md), but nothing called them. Every webhook trigger so far worked without them: the user pasted the `/hooks/:token` URL into the provider, or a shared app endpoint received the events.
 
 Twitch EventSub does not work that way. Each subscription is created through the Helix API with:
 

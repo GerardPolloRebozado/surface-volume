@@ -23,7 +23,15 @@ export const onRequest = defineMiddleware((context, next) =>
       if (isPublicPath(pathname)) return next()
 
       const token = context.cookies.get(ACCESS_COOKIE)?.value
-      if (!token) return context.redirect('/signin')
+      if (!token) {
+        if (pathname.startsWith('/api/')) {
+          return new Response(JSON.stringify({ message: 'Unauthorized' }), {
+            status: 401,
+            headers: { 'content-type': 'application/json' },
+          })
+        }
+        return context.redirect('/signin')
+      }
 
       try {
         const response = await apiClient.auth.authControllerGetMe({
@@ -33,6 +41,12 @@ export const onRequest = defineMiddleware((context, next) =>
       } catch {
         context.cookies.delete(ACCESS_COOKIE, { path: '/' })
         context.cookies.delete('refresh_token', { path: '/' })
+        if (pathname.startsWith('/api/')) {
+          return new Response(JSON.stringify({ message: 'Unauthorized' }), {
+            status: 401,
+            headers: { 'content-type': 'application/json' },
+          })
+        }
         return context.redirect('/signin')
       }
 
