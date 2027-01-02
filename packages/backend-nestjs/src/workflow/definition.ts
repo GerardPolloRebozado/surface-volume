@@ -147,8 +147,35 @@ export function validateDefinition(value: unknown): ValidatedDefinition {
     nodes,
     links: definition.links as ValidatedDefinition['links'],
   };
+  assertNoNestedConditions(validated);
   assertDeclaredKeyPaths(validated);
   return validated;
+}
+
+function assertNoNestedConditions(definition: ValidatedDefinition): void {
+  const byId = new Map(definition.nodes.map((node) => [node.id, node]));
+  for (const node of definition.nodes) {
+    if (node.type !== 'branch') continue;
+    const armEntries = definition.links
+      .filter((link) => link.from === node.id && link.fromPath !== undefined)
+      .map((link) => link.to);
+    const seen = new Set<string>();
+    const queue = [...armEntries];
+    while (queue.length > 0) {
+      const id = queue.shift() as string;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const current = byId.get(id);
+      if (current && (current.type === 'filter' || current.type === 'branch')) {
+        throw new DefinitionError(
+          `Node ${current.id} is a condition nested inside branch ${node.id}; conditions inside a branch path are not supported`,
+        );
+      }
+      for (const link of definition.links) {
+        if (link.from === id) queue.push(link.to);
+      }
+    }
+  }
 }
 
 const keyPathExpression = /\{\{\s*([\w.-]+)\s*\}\}/g;

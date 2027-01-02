@@ -40,6 +40,9 @@ touches, in order: `workflow.types.ts` → `definition.ts` (validation) →
 - `nodes` or `links` is not an array;
 - a node type is not one of `action`, `filter`, `delay`, `branch`, `loop`;
 - a link points at an id that is not the trigger or a node;
+- a `filter` or `branch` node sits inside a branch path (reachable from a
+  `branch` through a `fromPath` link), at any depth. Sequential chained
+  conditions in the main flow are not nesting and stay valid;
 - a `{{ node.key }}` path names an unknown node, a node that cannot reach the
   consumer through the links, or a key not declared by that node's outputs.
 

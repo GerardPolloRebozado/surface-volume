@@ -66,6 +66,88 @@ describe('workflow definitions', () => {
   });
 });
 
+describe('nested conditions', () => {
+  const action = (id: string) => ({
+    id,
+    type: 'action',
+    appId: 'mastodon',
+    actionKey: 'post_status',
+    credentialId: 'connection-1',
+    inputs: { status: 'hello' },
+  });
+  const filter = (id: string) => ({
+    id,
+    type: 'filter',
+    conditions: [[{ left: 'trigger.type', op: 'eq', right: 'mention' }]],
+  });
+  const branch = (id: string) => ({
+    id,
+    type: 'branch',
+    paths: [
+      {
+        name: 'yes',
+        conditions: [[{ left: 'trigger.type', op: 'eq', right: 'mention' }]],
+      },
+      {
+        name: 'no',
+        conditions: [[{ left: 'trigger.type', op: 'neq', right: 'mention' }]],
+      },
+    ],
+  });
+  const base = (nodes: unknown[], links: unknown[]) => ({
+    trigger: valid.trigger,
+    nodes,
+    links,
+  });
+
+  it('accepts chained flat conditions outside branch paths', () => {
+    const definition = validateDefinition(
+      base(
+        [filter('f1'), branch('b1'), action('yes-node'), action('no-node')],
+        [
+          { id: 'l1', from: 'trigger', to: 'f1' },
+          { id: 'l2', from: 'f1', to: 'b1' },
+          { id: 'l3', from: 'b1', to: 'yes-node', fromPath: 'yes' },
+          { id: 'l4', from: 'b1', to: 'no-node', fromPath: 'no' },
+        ],
+      ),
+    );
+    expect(definition.nodes).toHaveLength(4);
+  });
+
+  it('rejects a filter inside a branch path', () => {
+    expect(() =>
+      validateDefinition(
+        base(
+          [branch('b1'), filter('f2'), action('end')],
+          [
+            { id: 'l1', from: 'trigger', to: 'b1' },
+            { id: 'l2', from: 'b1', to: 'f2', fromPath: 'yes' },
+            { id: 'l3', from: 'f2', to: 'end' },
+          ],
+        ),
+      ),
+    ).toThrow(/nested inside branch b1/);
+  });
+
+  it('rejects a branch nested deeper inside a branch path', () => {
+    expect(() =>
+      validateDefinition(
+        base(
+          [branch('b1'), action('mid'), branch('b2'), action('end')],
+          [
+            { id: 'l1', from: 'trigger', to: 'b1' },
+            { id: 'l2', from: 'b1', to: 'mid', fromPath: 'yes' },
+            { id: 'l3', from: 'mid', to: 'b2' },
+            { id: 'l4', from: 'b2', to: 'end', fromPath: 'yes' },
+            { id: 'l5', from: 'b2', to: 'end', fromPath: 'no' },
+          ],
+        ),
+      ),
+    ).toThrow(/Node b2 is a condition nested inside branch b1/);
+  });
+});
+
 describe('declared ordinary keys', () => {
   const chain = {
     trigger: valid.trigger,
