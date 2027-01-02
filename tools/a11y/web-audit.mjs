@@ -303,3 +303,11 @@ const summary = report.screens.map((screen) => ({
 }))
 writeFileSync(join(outDir, 'web-summary.json'), `${JSON.stringify(summary, null, 2)}\n`)
 console.log(JSON.stringify(summary, null, 2))
+
+const failedScreens = summary.filter((screen) => screen.violations > 0)
+if (failedScreens.length > 0) {
+  console.error(
+    `axe violations on: ${failedScreens.map((screen) => screen.id).join(', ')}`,
+  )
+  process.exit(1)
+}
