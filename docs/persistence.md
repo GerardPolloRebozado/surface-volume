@@ -209,6 +209,46 @@ AI-NODE writes one `ai_invocations` row per outbound model call, failures includ
 | `disabled_apps` | ENG-ADMIN: catalogue apps an administrator switched off. Catalogue code is unchanged; the row only gates the app. |
 | `connections.disabled_by_admin_at`, `disabled_by_admin_id` | ENG-ADMIN: administrative disable of one connection, separate from user revocation. Only an administrator clears it. |
 
+## Scalability (measured)
+
+Measured locally on 2026-12-31 with one API + one runner against the
+datastores compose stack (Postgres 16, Redis 7), after seeding the demo
+workflow (`pnpm --filter backend-nestjs run seed:demo`):
+
+- A 6-step run (trigger, classify, filter, extract, classify, extract) went
+  from `queued_at` to `started_at` in 49 ms and finished 200 ms after start.
+  Step claim latency is therefore not the bottleneck at this scale; the
+  per-step HTTP hop to the runner dominates.
+- `GET /health/ready` answered in 4 ms warm (32 ms first hit) — readiness
+  performs one bounded probe per dependency (800 ms timeout each).
+- Postgres held 4 connections total (3 idle from the API's Prisma pool, 1
+  active `psql`) and 11 MB on disk after days of accumulated dev data
+  (78 `run_steps`, 16 `workflow_runs` at measurement time). Redis queue
+  `bull:workflow` drained to 0 waiting / 1 delayed after the run.
+
+What saturates first as users grow, in order:
+
+1. **Postgres connection budget.** Each API replica opens its own Prisma
+   pool (default `connection_limit` scales with CPU count) against a
+   Postgres default of 100 connections. Replica count × pool size reaches
+   that ceiling before the API or runners saturate; the corrective step is
+   raising `max_connections` and/or a connection pooler (PgBouncer)
+   sized per replica, not schema changes.
+2. **Poll-claim and repair scans.** The scheduler claims due polling
+   triggers on a cron (15 s default) and the repair cron re-enqueues stale
+   or pending steps every 30 minutes in batches of 100 per category
+   (see ENG-ASYNC evidence). Scan cost grows with enabled triggers and
+   stuck steps; the corrective steps are the partial indexes already noted
+   in the trigger/run tables plus claim batching, before any sharding.
+3. **API/runner CPU.** Stateless by design (Postgres is the source of
+   truth, Redis only carries wake-ups), so these scale by replicas; the
+   k8s manifests already run 1 API + 2 runner replicas locally.
+
+No load test beyond the demo seed has been run; the numbers above are
+single-run measurements on a developer machine, recorded so the first
+bottleneck (connections, then poll scans) is a measured expectation rather
+than a guess.
+
 ## Deletion and erasure (SEC-GDPR)
 
 Every user-owned table has `ON DELETE CASCADE` from `users`, directly or through `workflows` / `workflow_runs`. Deleting a user therefore removes:
