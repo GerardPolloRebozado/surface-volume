@@ -5,6 +5,8 @@ import { UsersModule } from '../users/users.module';
 import { WorkflowsModule } from '../workflow/workflows.module';
 import { ConnectionsModule } from '../connections/connections.module';
 import { InternalController } from './internal.controller';
+import { ReviewsController } from './reviews.controller';
+import { ReviewsService } from './reviews.service';
 import { AccessPolicyModule } from '../admin/access-policy.module';
 import { InternalGuard } from './internal.guard';
 import { StepRunnerService } from './step-runner.service';
@@ -18,8 +20,8 @@ import { StepRunnerService } from './step-runner.service';
     ConnectionsModule,
     AccessPolicyModule,
   ],
-  controllers: [InternalController],
-  providers: [InternalGuard, StepRunnerService],
+  controllers: [InternalController, ReviewsController],
+  providers: [InternalGuard, StepRunnerService, ReviewsService],
   exports: [InternalGuard],
 })
 export class InternalModule {}

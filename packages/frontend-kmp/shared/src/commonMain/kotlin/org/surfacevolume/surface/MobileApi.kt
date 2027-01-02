@@ -135,6 +135,18 @@ data class DeadLetterEntry(
 )
 
 @Serializable
+data class ApiReviewTask(
+    val id: String,
+    val status: String,
+    val proposedOutput: JsonElement,
+    val finalOutput: JsonElement? = null,
+    val expiresAt: String,
+    val runId: String,
+    val workflowId: String,
+    val nodeId: String,
+)
+
+@Serializable
 data class ReplayDeadLetterResult(
     val runId: String,
     val stepId: String,
@@ -272,6 +284,9 @@ object MobileApi {
 
     suspend fun deadLetters(config: ApiConfig): List<DeadLetterEntry> =
         call(config, "/dead-letters")
+
+    suspend fun reviews(config: ApiConfig): List<ApiReviewTask> =
+        call(config, "/reviews?status=pending")
 
     suspend fun replayDeadLetter(config: ApiConfig, id: String): ReplayDeadLetterResult =
         call(config, "/dead-letters/$id/replay", HttpMethod.Post, "{}")
