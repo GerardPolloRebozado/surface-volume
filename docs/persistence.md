@@ -41,7 +41,6 @@ erDiagram
   run_steps ||--o{ review_tasks : ""
   users ||--o{ templates : authors
   templates ||--o{ workflows : instantiated
-  prompts ||--|{ prompt_versions : ""
   users |o--o{ audit_logs : "SET NULL"
   users |o--o{ consents : "SET NULL"
   users |o--o{ data_requests : "SET NULL"
@@ -56,8 +55,6 @@ erDiagram
 | `users` | Account. `email`/`username` are `citext` (case-insensitive unique). `password_hash` is null for OIDC-only accounts. `status` = `pending` until the email is confirmed. `preferences` (JSONB) holds UI settings: theme, density, reduce motion, notification toggles. |
 | `user_identities` | Links a local user to an OIDC identity. Unique `(provider, subject)`, where `subject` is the provider's stable `sub` claim, never the email. |
 | `sessions` | Refresh-token sessions. Each refresh rotates the token (`replaced_by_id`). Presenting a token that was already rotated revokes the whole `family_id`, because it means the token was stolen. Also backs the "Active sessions" screen. |
-| `mfa_factors` | TOTP secret, encrypted (SEC-AUTH). TOTP codes are computed from the secret, so they are never stored. |
-| `mfa_recovery_codes` | Hashed single-use recovery codes, issued on demand when the user cannot use their authenticator. A code is valid for **5 minutes**. Expiry is handled in the database: the SQL function `delete_expired_mfa_recovery_codes()` deletes every code older than 5 minutes, and a trigger runs it on each insert into the table. Deleting a code when it is used is not implemented yet. |
 | `login_attempts` | Sliding window for lockout and rate limiting, by identifier and by IP. |
 
 **Email confirmation and password reset (no table).** Both are sent as signed JWT links, so nothing is stored:
@@ -187,23 +184,23 @@ RETURNING id;   -- no row returned => already seen, do not start a run
 
 | Table | Feature |
 |---|---|
-| `prompts`, `prompt_versions` | AI-PROMPT: immutable prompt versions (DB trigger refuses `UPDATE`). AI nodes in a workflow definition pin a `prompt_version_id`, and `active_version_id` is the default for new nodes. |
+| `prompts`, `prompt_versions` | Removed 2027-01-01 (#266): prompt versions are committed files (ADR 0022); these tables were never read or written, and `ai_invocations.prompt_version_id` was dropped with them. |
 | `ai_invocations` | AI-NODE / AI-GUARD: model, tokens, latency, redacted request/response, tool calls, injection-guard verdict, attached to the `run_step`. |
 | `ai_response_cache` | AI-NODE: a model answer reused for an identical request, keyed by `(user_id, cache_key)` where `cache_key` is the sha256 of the canonical request (provider, model, prompts, schema, `max_tokens`). `expires_at` = write time + `AI_CACHE_TTL_SEC`. Never holds the API key. |
 
 AI-NODE writes one `ai_invocations` row per outbound model call, failures included, and counts today's rows per user (via `run_steps → workflow_runs.user_id`, indexed on `created_at`) to enforce `AI_DAILY_CALLS_PER_USER` / `AI_DAILY_TOKENS_PER_USER`. Cache hits and dry runs write nothing. Two identical cache misses at the same moment both call the model, and the quota can be exceeded by the number of AI steps running at that moment. See [ADR 0019](adr/0019-ai-node.md).
 | `review_tasks` | AI-REVIEW: a node's proposed output waits for a human to approve, edit or reject it. The run is `waiting` meanwhile. Expired tasks are swept. |
-| `eval_datasets`, `eval_cases`, `eval_runs`, `eval_results` | Reserved for AI-EVAL and unused: the labelled set and the dated measurements are committed files (`prompts/datasets/classify-support-eval.json`, `docs/evidence/ai-eval/`), see [ADR 0035](adr/0035-evaluation-as-files.md). |
+| `eval_datasets`, `eval_cases`, `eval_runs`, `eval_results` | Removed 2027-01-01 (#266): AI-EVAL is file-based — the labelled set and dated measurements are committed files (`prompts/datasets/classify-support-eval.json`, `docs/evidence/ai-eval/`), see [ADR 0035](adr/0035-evaluation-as-files.md); the reserved DB tables were never used. |
 | `files` | AI-MULTIMODAL, `file` input fields and exports: metadata only (`storage_key`, mime, size, sha256). The bytes live in object storage. |
 
-### 9. Admin, audit, privacy, notifications
+### 9. Admin, audit and privacy
 
 | Table | Purpose |
 |---|---|
 | `audit_logs` | Append-only security trail: logins, connection grant/revoke, admin actions, exports, erasures. A DB trigger refuses `UPDATE`/`DELETE`, except the de-identifying `actor_id → NULL` when a user is erased. |
 | `consents` | Which policy version was accepted, and when. Kept after erasure with `user_id = NULL` and a keyed `subject_hash`, so consent can still be proven. |
 | `data_requests` | GDPR export/erasure requests. `GET /gdpr/export` streams a JSON file to the browser; `POST /gdpr/erasure` writes a `done` erasure request with `user_id = NULL` and a keyed `subject_hash`. |
-| `push_devices`, `notifications` | FCM tokens for Android, and a sent-notification log used to throttle ("at most one per workflow per hour"). |
+| `push_devices`, `notifications` | Removed 2027-01-01 (#266): no push or notification feature shipped; both tables dropped. |
 | `users.suspension_reason`, `users.suspended_at` | ENG-ADMIN: why and when an administrator suspended the account. Shown to the user at sign-in and emailed; cleared on reactivation. |
 | `users.role`, `users.status` | ENG-ADMIN: `admin` role; `suspended` blocks sign-in, access tokens and refresh, and pauses the user's triggers (`workflow_triggers.paused_by_suspension` remembers which ones, so reactivation resumes only those). |
 | `disabled_apps` | ENG-ADMIN: catalogue apps an administrator switched off. Catalogue code is unchanged; the row only gates the app. |
@@ -273,11 +270,27 @@ Erasure is not a bare `DELETE`. It runs in this order:
 | `trigger_events.payload` | 30 days | set to NULL. The dedup key is kept. |
 | `workflow_runs` / `run_steps` | 90 days | deleted (cascade) |
 | `oauth_states`, `idempotency_keys` | until `expires_at` | deleted |
-| `mfa_recovery_codes` | 5 minutes | deleted by `delete_expired_mfa_recovery_codes()` (called by a trigger on insert) |
 | `sessions` | until `expires_at` / revoked + 30 days | deleted |
 | `login_attempts` | 30 days | deleted |
 | `ai_response_cache` | until `expires_at` | ignored on read; deleted with the user |
 | `audit_logs`, `consents` | 1 year / legal requirement | archived, then deleted by a DB-owner job |
+
+## Schema audit (2027-01-01, #266)
+
+Every model was checked for Prisma accessor references in `src/` (production
+and spec code). Removed as never read or written: `mfa_factors` and
+`mfa_recovery_codes` (MFA was never built; SEC-AUTH records it out of scope),
+`push_devices` and `notifications` (no push feature shipped), `prompts` and
+`prompt_versions` (replaced by committed prompt files, ADR 0022), and the
+reserved AI-EVAL tables `eval_datasets`, `eval_cases`, `eval_runs` and
+`eval_results` (evaluation is file-based). Their enums and the unused
+`ai_invocations.prompt_version_id` column were dropped in the same migration,
+and the key-rotation script no longer lists `mfa_factors.secret_enc`.
+
+Kept deliberately: `files` (owned by AI-MULTIMODAL #151) and `review_tasks`
+(owned by AI-REVIEW #154), plus the models an earlier grep pattern missed but
+production code uses — `consents` (GDPR export), `disabled_apps` (admin app
+switch), and `ai_response_cache` (Prisma AI cache store in `src/ai/ai.stores.ts`).
 
 ## What Prisma does not express (manual migration SQL)
 
@@ -285,9 +298,9 @@ These live in hand-written migration SQL. In the init migration they are appende
 - the partial index `workflow_triggers_due_idx` (due enabled triggers)
 - the partial index `workflow_runs_inflight_idx` (queued/running runs)
 - the GIN index `templates_required_apps_gin`
-- the immutability triggers on `workflow_versions` and `prompt_versions`
+- the immutability trigger on `workflow_versions` (the `prompt_versions` trigger went with the dropped table, see Schema audit)
 - the append-only trigger on `audit_logs`
-- migration `20261117100000_mfa_recovery_code_expiry`: the function `delete_expired_mfa_recovery_codes()` and the insert trigger on `mfa_recovery_codes` that calls it
+- migration `20261117100000_mfa_recovery_code_expiry` originally added `delete_expired_mfa_recovery_codes()` and its insert trigger; both were dropped with `mfa_recovery_codes` in the 2027-01-01 audit migration (the function is dropped explicitly there)
 
 ## Not stored in the database
 
