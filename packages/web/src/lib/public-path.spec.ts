@@ -14,5 +14,6 @@ describe('isPublicPath', () => {
   it('still sends app routes through auth', () => {
     assert.equal(isPublicPath('/workflows'), false)
     assert.equal(isPublicPath('/runs'), false)
+    assert.equal(isPublicPath('/api/backend/connections'), false)
   })
 })

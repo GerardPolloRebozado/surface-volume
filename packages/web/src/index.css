@@ -41,6 +41,14 @@
   --shadow-pop: 0 8px 30px rgba(20, 18, 26, 0.14);
 }
 
+.react-flow__attribution {
+  background: var(--card);
+}
+
+.react-flow__attribution a {
+  color: var(--ink);
+}
+
 .react-flow {
   --xy-background-color: transparent;
   --xy-background-color-default: transparent;

@@ -71,6 +71,10 @@ const reactionBody = {
 interface ConnectionRow {
   id: string;
   credentialsEnc: Uint8Array;
+  keyVersion: number;
+  userId: string;
+  appId: string;
+  externalAccountId: string;
 }
 
 interface TriggerRow {
@@ -89,6 +93,10 @@ function connection(id: string, signingSecret: string): ConnectionRow {
     credentialsEnc: Buffer.from(
       JSON.stringify({ accessToken: 'xoxb-1', signingSecret }),
     ),
+    keyVersion: 1,
+    userId: 'user-1',
+    appId: 'slack',
+    externalAccountId: 'team-1',
   };
 }
 
@@ -115,6 +123,8 @@ function setup(connections: ConnectionRow[], triggers: TriggerRow[] = []) {
   } as unknown as PrismaService;
   const crypto = {
     decrypt: (blob: Uint8Array) =>
+      JSON.parse(Buffer.from(blob).toString()) as Record<string, unknown>,
+    decryptForConnection: (_identity: unknown, blob: Uint8Array) =>
       JSON.parse(Buffer.from(blob).toString()) as Record<string, unknown>,
   } as unknown as ConnectionCryptoService;
   const hooks = { deliver } as unknown as HooksService;
@@ -143,7 +153,14 @@ describe('SlackEventsService', () => {
         status: 'active',
         externalAccountId: { startsWith: `${APP}:` },
       },
-      select: { id: true, credentialsEnc: true },
+      select: {
+        id: true,
+        credentialsEnc: true,
+        keyVersion: true,
+        userId: true,
+        appId: true,
+        externalAccountId: true,
+      },
     });
     expect(findTriggers).not.toHaveBeenCalled();
   });

@@ -1,4 +1,4 @@
-# ADR 0017 — Versioned keyring for encrypted credentials
+# ADR 0032 — Versioned keyring for encrypted credentials
 
 - Status: **Accepted**
 - Date: 2026-12-14

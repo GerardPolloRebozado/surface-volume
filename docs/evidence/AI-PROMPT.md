@@ -184,12 +184,17 @@ credentials.
   only. They show that a version change is measurable and reversible. They do not
   show how a live model would score. The dataset was written together with
   `classify@2`, so its 13/14 is not a generalisation claim.
-- The comparison covers `classify` only. `extract` is versioned and pinnable, but
-  has no comparison dataset.
+- The comparison covers `classify` (accuracy) and `extract` (field accuracy,
+  `prompts/datasets/extract-support.json`, extract@1 vs extract@2 both 36/36
+  on the deterministic model). The extract support set uses labelled lines,
+  which the deterministic extractor reads exactly, so it guards dataset and
+  format regressions rather than live-model quality; live scoring is available
+  with `prompts:compare --provider anthropic` (needs `ANTHROPIC_API_KEY`) and
+  is not run in CI.
 - `active.json` applies server-wide. In a container it is baked into the image
   unless `AI_PROMPTS_DIR` points to a mounted folder.
 - The `prompts` / `prompt_versions` DB tables are unused (see ADR 0022), and
   `ai_invocations.prompt_version_id` stays null. The id is in
   `ai_invocations.request->>'promptVersion'`.
-- Mobile lists the AI actions but does not render their fields, so pinning there
-  is web-only, as for the other AI inputs.
+- Mobile renders declared fields generically, including AI inputs; per-node
+  prompt pinning in the UI remains web-only.

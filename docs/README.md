@@ -26,12 +26,13 @@ directly on GitHub; no separate site build is required.
 
 [`docs/adr/`](adr/) holds the numbered architecture decision records. Recent
 ones include [0018 Compose deployment](adr/0018-compose-deployment.md),
-[0019 AI node](adr/0019-ai-node.md), [0019 OAuth connect](adr/0019-oauth-connect.md)
+[0019 AI node](adr/0019-ai-node.md), [0031 OAuth connect](adr/0031-oauth-connect.md)
 [0020 retries and dead letters](adr/0020-retries-idempotency-dead-letters.md)
 and [0024 Postgres backup and restore](adr/0024-postgres-backup-restore.md)
 and [0036 Gmail SMTP verification](adr/0036-gmail-smtp-verification.md).
-Two records share `0001`–`0019` numbers where independent decisions were made in
-parallel; each duplicate carries a numbering note.
+The full list with status and date is in the [ADR index](adr/README.md).
+Numbers are unique since 2026-12-30 (#246); earlier duplicates from parallel
+decisions were renumbered, and each renumbered record keeps its history.
 
 ## Evidence
 

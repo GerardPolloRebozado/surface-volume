@@ -4,7 +4,7 @@
 
 - Identifier: `ENG-ADMIN`, issue [#155](https://github.com/GerardPolloRebozado/surface-volume/issues/155)
 - Claim: support can administer users and services without opening the database or seeing credentials, and every administrative action is audited.
-- Decision record: [ADR 0016](../adr/0016-administration-area.md)
+- Decision record: [ADR 0028](../adr/0028-administration-area.md)
 
 ## Interface
 
@@ -53,6 +53,6 @@ curl -s -H "authorization: Bearer $ADMIN_TOKEN" 'http://localhost:8080/admin/aud
 ## Limits
 
 - Live reproduction above has not been recorded yet; the unit tests cover the rules, not a running stack.
-- Mobile (KMP) has no admin screen. This is stated in ADR 0016.
-- Free-text error messages in the inspection view are clipped, not scrubbed. See ADR 0016, consequences.
+- Mobile (KMP) has no admin screen. This is stated in ADR 0028.
+- Free-text error messages in the inspection view are clipped, not scrubbed. See ADR 0028, consequences.
 - The migration `20261208000000_add_admin_area` was written by hand and has not yet been applied to a database.

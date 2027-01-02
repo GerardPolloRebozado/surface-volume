@@ -87,6 +87,75 @@ Instance Metadata API** → **T1071.001 Application Layer Protocol: Web Protocol
    the operator action, reason and timestamp. The attacker's connection grants
    are visible through `connection.grant` audit rows.
 
+## Impact assessment: unattended automation, people and costs
+
+Security controls above decide what an attacker cannot do. This section
+records what the product itself does to users, third parties and the
+operating bill, tied to the mechanisms that bound each effect.
+
+### Legal
+
+- Delegated credentials are encrypted at rest (AES-256-GCM keyring) and
+  plaintext is never stored for connections or OIDC secrets; account erasure
+  under [SEC-GDPR](gdpr-data-inventory.md) destroys the stored blobs and
+  de-identifies retained proof rows, with a 90-day run-retention limit.
+  Stored copies are destroyed on erasure; provider-side tokens remain the
+  provider's to revoke (see Limits).
+- Provider terms are respected mechanically: polling triggers have minimum
+  intervals, `429`/quota `403` responses become `rate_limited` with bounded
+  exponential retry honouring `Retry-After`
+  ([ENG-RETRY](../evidence/ENG-RETRY.md)), and `401` expires the credential
+  instead of retrying it.
+
+### Ethical
+
+- Hooks act while nobody is watching, but only within grants the user
+  created: an action can only use connections the workflow owner connected,
+  with the scopes those providers issued. There is no cross-user path: run
+  contexts are built per owner and every API route is owner-scoped.
+- Third-party data (a mail sender, a post author, a file owner) flows
+  through workflows only into destinations the workflow owner configured —
+  that configuration is the consent mechanism, and it is inspectable: run
+  detail shows step inputs/outputs (credentials redacted), and audit logs
+  record grants, disables and admin actions.
+- The user can stop everything at three levels: pause/disable the workflow,
+  revoke the connection, or be suspended by an admin (which pauses their
+  triggers). Runs a user did not ask for cannot start: trigger events are
+  deduplicated and the first poll only seeds the cursor.
+
+### Business
+
+- Polling is the cheap default (a claim every 15 s when due,
+  `POLL_CLAIM_CRON`), webhooks are used where providers offer them (Slack
+  events, custom webhook triggers). Polling cost is bounded by per-trigger
+  minimum intervals; webhook cost is bounded by signature verification
+  before any work is enqueued.
+- The expensive failure mode is provider quota exhaustion, bounded by the
+  retry policy above: at most the configured attempts per step, then a dead
+  letter — a misbehaving workflow cannot hammer a provider indefinitely.
+- At 1,000 users the first bottleneck is the design's centre, not its edges:
+  Postgres holds run/step truth and the repair cron scans it in batches of
+  100 every 30 minutes. API and runner are stateless and replica-scalable
+  (the k8s manifests run 1 API + 2 runner replicas); the DB and its poll
+  scans saturate before the workers do. The corrective step is index/claim
+  tuning and sharding poll claims, not a rewrite.
+
+### UX
+
+- Provider down: steps surface as `retryable`/`fatal` with the provider
+  error in run detail; the Runs page aggregates success rate and the most
+  failing workflow, and dead-lettered steps stay inspectable and replayable
+  instead of vanishing.
+- Token expired: the connection is marked `auth_expired`/error with
+  `lastError` visible on the Services screen, prompting reconnect instead
+  of silent failure; the workflow stops at the failing step rather than
+  half-applying later steps.
+- Language and accessibility are product choices with support cost: four
+  locales (en/fr/ca/es) and WCAG 2.2 AA audits on both clients
+  ([accessibility](../accessibility/web.md)) were shipped together because
+  an automation tool that acts unattended must be monitorable by the user
+  it acts for, in their language and with assistive tech.
+
 ## Limits
 
 - DNS rebinding between the resolution check and connect is not pinned; the

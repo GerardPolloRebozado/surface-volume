@@ -1,10 +1,10 @@
 use anyhow::Result;
 use regex::Regex;
-use reqwest::{Client, Method, StatusCode};
+use reqwest::{Client, Method, RequestBuilder, StatusCode};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
-use std::net::IpAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 use tokio::time::timeout;
 use tracing::Instrument;
@@ -32,6 +32,7 @@ pub struct ActionPlan {
     pub calls: Vec<PlanCall>,
 }
 
+#[derive(Debug)]
 pub struct CallError {
     pub kind: &'static str,
     pub message: String,
@@ -185,14 +186,20 @@ async fn execute_one(
     .await
 }
 
-async fn execute_one_inner(
+fn prepare_request(
     http: &Client,
+    target: &ResolvedTarget,
+    method: Method,
     call: &PlanCall,
     values: &Value,
     url: &str,
-) -> Result<(Value, Option<CallError>)> {
-    let mut request = http.request(Method::from_bytes(call.method.as_bytes())?, url);
-
+) -> Result<RequestBuilder> {
+    let client = if target.literal {
+        http.clone()
+    } else {
+        pinned_http_client(&target.host, &target.addrs)?
+    };
+    let mut request = client.request(method, url);
     if let Some(headers) = &call.headers {
         for (name, value) in headers {
             request = request.header(name, resolve_string(value, values));
@@ -201,10 +208,24 @@ async fn execute_one_inner(
     if let Some(body) = &call.body {
         request = request.json(&resolve_value(body, values));
     }
+    Ok(request)
+}
 
-    if let Some(error) = check_egress(&url, call_is_retryable(call)).await {
-        return Ok((Value::Null, Some(error)));
-    }
+async fn execute_one_inner(
+    http: &Client,
+    call: &PlanCall,
+    values: &Value,
+    url: &str,
+) -> Result<(Value, Option<CallError>)> {
+    let method = Method::from_bytes(call.method.as_bytes())?;
+    let target = match resolve_egress(url, call_is_retryable(call)).await {
+        Ok(target) => target,
+        Err(error) => return Ok((Value::Null, Some(error))),
+    };
+    let request = match prepare_request(http, &target, method, call, values, url) {
+        Ok(request) => request,
+        Err(error) => return Ok((Value::Null, Some(fatal_transport(error.to_string())))),
+    };
 
     let response = match request.send().await {
         Ok(response) => response,
@@ -370,75 +391,97 @@ fn is_private_ip(ip: IpAddr) -> bool {
     }
 }
 
-async fn check_egress(url: &str, retryable: bool) -> Option<CallError> {
-    let parsed = match reqwest::Url::parse(url) {
-        Ok(url) => url,
-        Err(_) => {
-            return Some(CallError {
-                kind: "fatal",
-                message: "invalid request URL".to_string(),
-                retry_after_ms: None,
-            });
-        }
-    };
+#[derive(Debug)]
+struct ResolvedTarget {
+    host: String,
+    addrs: Vec<SocketAddr>,
+    literal: bool,
+}
+
+async fn resolve_egress(url: &str, retryable: bool) -> Result<ResolvedTarget, CallError> {
+    let parsed = reqwest::Url::parse(url).map_err(|_| CallError {
+        kind: "fatal",
+        message: "invalid request URL".to_string(),
+        retry_after_ms: None,
+    })?;
 
     let host = match parsed.host_str() {
-        Some(host) if !host.is_empty() => host,
+        Some(host) if !host.is_empty() => host.to_string(),
         _ => {
-            return Some(CallError {
+            return Err(CallError {
                 kind: "fatal",
                 message: "request URL has no host".to_string(),
                 retry_after_ms: None,
-            });
+            })
         }
     };
 
     if host.eq_ignore_ascii_case("localhost") {
-        return Some(CallError {
+        return Err(CallError {
             kind: "fatal",
             message: "localhost is not allowed".to_string(),
             retry_after_ms: None,
         });
     }
 
+    let port = parsed.port_or_known_default().unwrap_or(80);
     if let Ok(ip) = host.parse::<IpAddr>() {
         if is_private_ip(ip) {
-            return Some(CallError {
+            return Err(CallError {
                 kind: "fatal",
                 message: format!("private address is not allowed: {}", ip),
                 retry_after_ms: None,
             });
         }
-        return None;
+        return Ok(ResolvedTarget {
+            host,
+            addrs: vec![SocketAddr::new(ip, port)],
+            literal: true,
+        });
     }
 
-    let port = parsed.port_or_known_default().unwrap_or(80);
     let address = format!("{}:{}", host, port);
     let lookup = timeout(Duration::from_secs(5), tokio::net::lookup_host(&address)).await;
     match lookup {
         Ok(Ok(addrs)) => {
-            for addr in addrs {
+            let addrs: Vec<SocketAddr> = addrs.collect();
+            for addr in &addrs {
                 if is_private_ip(addr.ip()) {
-                    return Some(CallError {
+                    return Err(CallError {
                         kind: "fatal",
                         message: format!("{} resolves to a private address", host),
                         retry_after_ms: None,
                     });
                 }
             }
-            None
+            Ok(ResolvedTarget {
+                host,
+                addrs,
+                literal: false,
+            })
         }
-        Ok(Err(_)) => Some(CallError {
+        Ok(Err(_)) => Err(CallError {
             kind: if retryable { "retryable" } else { "fatal" },
             message: format!("could not resolve {}", host),
             retry_after_ms: None,
         }),
-        Err(_) => Some(CallError {
+        Err(_) => Err(CallError {
             kind: if retryable { "retryable" } else { "fatal" },
             message: format!("DNS lookup for {} timed out", host),
             retry_after_ms: None,
         }),
     }
+}
+
+fn pinned_http_client(host: &str, addrs: &[SocketAddr]) -> Result<Client> {
+    Ok(Client::builder()
+        .timeout(Duration::from_millis(crate::client::env_ms(
+            "PROVIDER_TIMEOUT_MS",
+            30_000,
+        )))
+        .redirect(reqwest::redirect::Policy::none())
+        .resolve_to_addrs(host, addrs)
+        .build()?)
 }
 
 fn fatal_transport(message: String) -> CallError {
@@ -574,5 +617,195 @@ mod tests {
             error_kind(StatusCode::INTERNAL_SERVER_ERROR, &json!({}), true),
             "retryable"
         );
+    }
+
+    #[test]
+    fn error_kind_covers_rate_limits_and_client_errors() {
+        assert_eq!(
+            error_kind(StatusCode::TOO_MANY_REQUESTS, &json!({}), false),
+            "rate_limited"
+        );
+        assert_eq!(
+            error_kind(
+                StatusCode::FORBIDDEN,
+                &json!({ "error": { "errors": [{ "reason": "QUOTA_EXCEEDED" }] } }),
+                true
+            ),
+            "rate_limited"
+        );
+        assert_eq!(
+            error_kind(StatusCode::UNAUTHORIZED, &json!({}), false),
+            "auth_expired"
+        );
+        assert_eq!(error_kind(StatusCode::NOT_FOUND, &json!({}), true), "fatal");
+        assert_eq!(
+            error_kind(StatusCode::BAD_REQUEST, &json!({}), true),
+            "fatal"
+        );
+    }
+
+    #[test]
+    fn rate_limit_body_detection_handles_malformed_bodies() {
+        assert!(!rate_limited_body(&json!({})));
+        assert!(!rate_limited_body(&json!({ "error": {} })));
+        assert!(!rate_limited_body(
+            &json!({ "error": { "errors": "userRateLimitExceeded" } })
+        ));
+        assert!(!rate_limited_body(
+            &json!({ "error": { "errors": [{ "reason": 42 }] } })
+        ));
+        assert!(rate_limited_body(
+            &json!({ "error": { "errors": [{ "reason": "USER_LIMIT" }, { "reason": "quotaExceeded" }] } })
+        ));
+    }
+
+    #[test]
+    fn missing_paths_resolve_to_nothing() {
+        let value = json!({ "items": Value::Array(vec![]) });
+        assert_eq!(get_path(&value, "$.missing"), None);
+        assert_eq!(get_path(&value, "$.items[*].id"), Some(json!([])));
+        assert_eq!(resolve_string("x={{ missing.deep }}", &value), "x=");
+        assert_eq!(resolve_string("{{ missing }}", &value), "");
+    }
+
+    #[tokio::test]
+    async fn egress_blocks_invalid_local_and_private_urls() {
+        let cases: [(&str, &str); 6] = [
+            ("not a url", "invalid request URL"),
+            ("file:///etc/passwd", "request URL has no host"),
+            ("http://localhost:8080/api", "localhost is not allowed"),
+            ("http://LOCALHOST/api", "localhost is not allowed"),
+            (
+                "http://127.0.0.1:8080/api",
+                "private address is not allowed",
+            ),
+            ("https://[::1]/api", "private address"),
+        ];
+        for (url, message_part) in cases {
+            let error = resolve_egress(url, true)
+                .await
+                .expect_err("must be blocked");
+            assert_eq!(error.kind, "fatal", "{url}");
+            assert!(
+                error.message.contains(message_part),
+                "{url}: {}",
+                error.message
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn egress_dns_failure_honours_the_retryable_flag() {
+        let retryable = resolve_egress("https://nonexistent.invalid/", true)
+            .await
+            .expect_err("must fail");
+        assert_eq!(retryable.kind, "retryable");
+        let fatal = resolve_egress("https://nonexistent.invalid/", false)
+            .await
+            .expect_err("must fail");
+        assert_eq!(fatal.kind, "fatal");
+    }
+
+    #[tokio::test]
+    async fn egress_resolution_blocks_private_literals_and_localhost() {
+        for url in [
+            "http://127.0.0.1:8080/api",
+            "https://[::1]/api",
+            "http://localhost:8080/api",
+            "http://LOCALHOST/api",
+            "http://10.0.0.5/api",
+        ] {
+            let error = resolve_egress(url, true).await.expect_err("must block");
+            assert_eq!(error.kind, "fatal", "{url}");
+        }
+        let bad = resolve_egress("not a url", true)
+            .await
+            .expect_err("must fail");
+        assert_eq!(bad.message, "invalid request URL");
+
+        let public = resolve_egress("https://8.8.8.8/api", true)
+            .await
+            .expect("public literal passes");
+        assert!(public.literal);
+        assert_eq!(public.addrs[0].ip(), "8.8.8.8".parse::<IpAddr>().unwrap());
+        assert_eq!(public.addrs[0].port(), 443);
+    }
+
+    #[tokio::test]
+    async fn pinned_client_connects_to_the_validated_address() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buf = [0u8; 1024];
+            let _ = socket.read(&mut buf).await;
+            socket
+                .write_all(
+                    b"HTTP/1.1 302 Found\r\nlocation: http://127.0.0.1:1/evil\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",
+                )
+                .await
+                .unwrap();
+        });
+
+        let client = pinned_http_client(
+            "pinned.example",
+            &[SocketAddr::from(([127, 0, 0, 1], port))],
+        )
+        .unwrap();
+        let response = client
+            .get(format!("http://pinned.example:{port}/"))
+            .send()
+            .await
+            .unwrap();
+        // Redirects are not followed, so the 302 comes straight back.
+        assert_eq!(response.status(), StatusCode::FOUND);
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn prepared_requests_connect_to_the_validated_address() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buf = [0u8; 1024];
+            let _ = socket.read(&mut buf).await;
+            socket
+                .write_all(
+                    b"HTTP/1.1 204 No Content\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",
+                )
+                .await
+                .unwrap();
+        });
+
+        let call: PlanCall = serde_json::from_value(json!({
+            "id": "call",
+            "method": "GET",
+            "url": format!("http://pinned.invalid:{}/", address.port()),
+        }))
+        .unwrap();
+        let target = ResolvedTarget {
+            host: "pinned.invalid".to_string(),
+            addrs: vec![address],
+            literal: false,
+        };
+        let response = prepare_request(
+            &Client::new(),
+            &target,
+            Method::GET,
+            &call,
+            &json!({}),
+            &call.url,
+        )
+        .unwrap()
+        .send()
+        .await
+        .expect("must connect to the validated address");
+        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+        server.await.unwrap();
     }
 }

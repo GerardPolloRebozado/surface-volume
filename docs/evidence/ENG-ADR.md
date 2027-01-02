@@ -10,7 +10,8 @@
 ## Records
 
 Verified against the tree on 2026-12-07. All 19 records carry a status and a date;
-the two `0007` records remain distinct and each carries a numbering note. ADR 0016
+the two former `0007` records remain distinct (renumbered to 0007 and 0026 on
+2026-12-30 under #246) and each carries a numbering note. ADR 0016
 is the Google Cloud hosting decision; 0017 is OIDC; 0018 is the local Compose path.
 
 | ADR | Date | Status | Subject |
@@ -21,7 +22,7 @@ is the Google Cloud hosting decision; 0017 is OIDC; 0018 is the local Compose pa
 | 0004 | 2026-11-11 | Proposed (deferred) | MongoDB contingency triggers |
 | 0005 | 2026-11-12 | Superseded by 0016 | Azure/Terraform plan, never implemented |
 | 0006 | 2026-11-12 | Accepted | Prisma ORM |
-| 0007-triggers | 2026-11-19 | Proposed | Trigger kinds and service set |
+| 0026-triggers | 2026-11-19 | Proposed | Trigger kinds and service set |
 | 0007-workflow-versioned-jsonb | 2026-11-16 | Proposed | **Workflow engine**: immutable JSONB versions |
 | 0008 | 2026-11-18 | Proposed | MVP actions |
 | 0009 | 2026-11-23 | Proposed | Actions after the MVP |

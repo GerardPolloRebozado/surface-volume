@@ -1,7 +1,10 @@
 import { runWithAction } from '../src/workflow/action-runner';
 import type { ActionDefinition } from '../src/workflow/actions.types';
 import type { RunContext } from '../src/workflow/context.types';
-import { completionStatus } from '../src/workflow/run-completion';
+import {
+  completionStatus,
+  type StepOutcome,
+} from '../src/workflow/run-completion';
 import { planContinuations, type PlannerWindow } from '../src/workflow/planner';
 
 const context: RunContext = {
@@ -57,15 +60,24 @@ describe('runner flow', () => {
       trigger: { title: 'hello' },
     };
 
-    const firstStep = planContinuations(window, 'trigger');
+    const firstStep = planContinuations(window, 'trigger', {
+      iteration: 0,
+      values: { trigger: { title: 'hello' } },
+    });
     expect(firstStep).toEqual([{ nodeId: 'a1', iteration: 0 }]);
 
     const first = await runWithAction(action('a1'), { text: 'hello' }, context);
+    if (first.status === 'planned')
+      throw new Error('fake action must not plan');
+    const firstOutcome: StepOutcome = first.status;
     expect(first.status).toBe('succeeded');
-    expect(completionStatus(first.status, 1)).toBeNull();
+    expect(completionStatus(firstOutcome, 1)).toBeNull();
     outputsByNode.a1 = first.outputs;
 
-    const secondStep = planContinuations(window, 'a1');
+    const secondStep = planContinuations(window, 'a1', {
+      iteration: 0,
+      values: { a1: first.outputs },
+    });
     expect(secondStep).toEqual([{ nodeId: 'a2', iteration: 0 }]);
 
     const second = await runWithAction(
@@ -74,6 +86,9 @@ describe('runner flow', () => {
       context,
     );
     expect(second.outputs).toEqual({ messageId: 'a2-a1-hello' });
-    expect(completionStatus(second.status, 0)).toBe('succeeded');
+    if (second.status === 'planned')
+      throw new Error('fake action must not plan');
+    const secondOutcome: StepOutcome = second.status;
+    expect(completionStatus(secondOutcome, 0)).toBe('succeeded');
   });
 });

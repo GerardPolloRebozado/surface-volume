@@ -37,9 +37,6 @@ enum UserStatus {
   deleting // erasure in progress (SEC-GDPR)
 }
 
-enum MfaFactorType {
-  totp
-}
 
 enum AuthType {
   none
@@ -165,21 +162,8 @@ enum DataRequestStatus {
   failed
 }
 
-enum DevicePlatform {
-  android
-  ios
-}
 
-enum NotificationChannel {
-  email
-  push
-}
 
-enum NotificationKind {
-  run_failed
-  weekly_summary
-  reconnect
-}
 
 model AuthenticationRefreshToken {
   id              String    @id
@@ -243,8 +227,6 @@ model User {
   updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz
 
   identities       UserIdentity[]
-  mfaFactors       MfaFactor[]
-  recoveryCodes    MfaRecoveryCode[]
   loginAttempts    LoginAttempt[]
   connections      Connection[]
   oauthStates      OAuthState[]
@@ -254,16 +236,11 @@ model User {
   runs             WorkflowRun[]
   idempotencyKeys  IdempotencyKey[]
   templates        Template[]
-  prompts          Prompt[]
-  promptVersions   PromptVersion[]
   reviewTasks      ReviewTask[]      @relation("ReviewAssignee")
-  evalDatasets     EvalDataset[]
   files            File[]
   auditLogs        AuditLog[]
   consents         Consent[]
   dataRequests     DataRequest[]
-  pushDevices      PushDevice[]
-  notifications    Notification[]
   aiResponses      AiResponseCache[]
   deadLetters      DeadLetter[]
 
@@ -311,36 +288,10 @@ model UserIdentity {
   @@map("user_identities")
 }
 
-model MfaFactor {
-  id          String        @id @default(uuid(7)) @db.Uuid
-  userId      String        @map("user_id") @db.Uuid
-  type        MfaFactorType
-  secretEnc   Bytes         @map("secret_enc")
-  keyVersion  Int           @map("key_version")
-  confirmedAt DateTime?     @map("confirmed_at") @db.Timestamptz
-  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@map("mfa_factors")
-}
 
 /// Single-use backup codes for a lost authenticator. Stored hashed.
 /// A code is valid while created_at + RECOVERY_CODE_TTL > now(). The row is deleted
 /// as soon as the code is used, and a scheduled job deletes expired rows.
-model MfaRecoveryCode {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
-  codeHash  String   @map("code_hash")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@index([createdAt])
-  @@map("mfa_recovery_codes")
-}
 
 /// Sliding window for lockout and rate limiting.
 model LoginAttempt {
@@ -484,7 +435,6 @@ model Workflow {
   runs          WorkflowRun[]
   deadLetters   DeadLetter[]
   templatesFrom Template[]            @relation("TemplateSource")
-  notifications Notification[]
 
   @@index([userId, updatedAt])
   @@index([status])
@@ -821,53 +771,13 @@ model Template {
 // 7. AI (AI-NODE, AI-PROMPT, AI-REVIEW, AI-EVAL, AI-GUARD, AI-MULTIMODAL)
 // ─────────────────────────────────────────────────────────────────────────────
 
-model Prompt {
-  id              String   @id @default(uuid(7)) @db.Uuid
-  /// Null = system prompt shipped with the product.
-  ownerId         String?  @map("owner_id") @db.Uuid
-  key             String
-  name            String
-  activeVersionId String?  @unique @map("active_version_id") @db.Uuid
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
-
-  owner         User?           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  versions      PromptVersion[] @relation("PromptVersions")
-  activeVersion PromptVersion?  @relation("PromptActiveVersion", fields: [activeVersionId], references: [id], onDelete: Restrict)
-  evalDatasets  EvalDataset[]
-
-  @@unique([ownerId, key])
-  @@map("prompts")
-}
 
 /// Immutable. AI nodes in a workflow definition pin a prompt_version_id.
-model PromptVersion {
-  id           String   @id @default(uuid(7)) @db.Uuid
-  promptId     String   @map("prompt_id") @db.Uuid
-  version      Int
-  template     String
-  model        String
-  params       Json     @default("{}")
-  outputSchema Json?    @map("output_schema")
-  changelog    String?
-  createdById  String?  @map("created_by_id") @db.Uuid
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
-
-  prompt      Prompt         @relation("PromptVersions", fields: [promptId], references: [id], onDelete: Cascade)
-  activeFor   Prompt?        @relation("PromptActiveVersion")
-  createdBy   User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  invocations AiInvocation[]
-  evalRuns    EvalRun[]
-
-  @@unique([promptId, version])
-  @@map("prompt_versions")
-}
 
 /// Trace of one model call made by an AI node.
 model AiInvocation {
   id              String   @id @default(uuid(7)) @db.Uuid
   stepId          String   @map("step_id") @db.Uuid
-  promptVersionId String?  @map("prompt_version_id") @db.Uuid
   model           String
   inputTokens     Int      @default(0) @map("input_tokens")
   outputTokens    Int      @default(0) @map("output_tokens")
@@ -881,10 +791,8 @@ model AiInvocation {
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   step          RunStep        @relation(fields: [stepId], references: [id], onDelete: Cascade)
-  promptVersion PromptVersion? @relation(fields: [promptVersionId], references: [id], onDelete: SetNull)
 
   @@index([stepId])
-  @@index([promptVersionId])
   @@index([createdAt])
   @@map("ai_invocations")
 }
@@ -912,68 +820,9 @@ model ReviewTask {
   @@map("review_tasks")
 }
 
-model EvalDataset {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  ownerId   String?  @map("owner_id") @db.Uuid
-  promptId  String?  @map("prompt_id") @db.Uuid
-  name      String
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  owner  User?      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  prompt Prompt?    @relation(fields: [promptId], references: [id], onDelete: SetNull)
-  cases  EvalCase[]
-  runs   EvalRun[]
 
-  @@map("eval_datasets")
-}
 
-model EvalCase {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  datasetId String   @map("dataset_id") @db.Uuid
-  input     Json
-  expected  Json?
-  tags      String[] @default([])
-
-  dataset EvalDataset  @relation(fields: [datasetId], references: [id], onDelete: Cascade)
-  results EvalResult[]
-
-  @@index([datasetId])
-  @@map("eval_cases")
-}
-
-model EvalRun {
-  id              String    @id @default(uuid(7)) @db.Uuid
-  datasetId       String    @map("dataset_id") @db.Uuid
-  promptVersionId String    @map("prompt_version_id") @db.Uuid
-  model           String
-  /// Aggregates: pass rate, mean score, cost.
-  summary         Json?
-  startedAt       DateTime  @default(now()) @map("started_at") @db.Timestamptz
-  finishedAt      DateTime? @map("finished_at") @db.Timestamptz
-
-  dataset       EvalDataset   @relation(fields: [datasetId], references: [id], onDelete: Cascade)
-  promptVersion PromptVersion @relation(fields: [promptVersionId], references: [id], onDelete: Cascade)
-  results       EvalResult[]
-
-  @@index([datasetId])
-  @@map("eval_runs")
-}
-
-model EvalResult {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  evalRunId String   @map("eval_run_id") @db.Uuid
-  caseId    String   @map("case_id") @db.Uuid
-  output    Json?
-  score     Float?
-  passed    Boolean?
-  error     String?
-
-  evalRun EvalRun  @relation(fields: [evalRunId], references: [id], onDelete: Cascade)
-  case    EvalCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
-
-  @@unique([evalRunId, caseId])
-  @@map("eval_results")
-}
 
 /// File metadata only; bytes live in object storage (Azure Blob / local volume).
 model File {
@@ -1072,35 +921,8 @@ model DataRequest {
   @@map("data_requests")
 }
 
-model PushDevice {
-  id         String         @id @default(uuid(7)) @db.Uuid
-  userId     String         @map("user_id") @db.Uuid
-  token      String         @unique
-  platform   DevicePlatform
-  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  lastSeenAt DateTime       @default(now()) @map("last_seen_at") @db.Timestamptz
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@map("push_devices")
-}
 
 /// Sent notifications; used to throttle ("at most one per workflow per hour").
-model Notification {
-  id         String              @id @default(uuid(7)) @db.Uuid
-  userId     String              @map("user_id") @db.Uuid
-  workflowId String?             @map("workflow_id") @db.Uuid
-  channel    NotificationChannel
-  kind       NotificationKind
-  sentAt     DateTime            @default(now()) @map("sent_at") @db.Timestamptz
-
-  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  workflow Workflow? @relation(fields: [workflowId], references: [id], onDelete: Cascade)
-
-  @@index([userId, workflowId, sentAt])
-  @@map("notifications")
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // AI node: response cache (AI-NODE); calls are traced in ai_invocations

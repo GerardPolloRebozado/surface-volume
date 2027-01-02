@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T23:54:53.560Z",
+  "generatedAt": "2026-12-31T09:57:41.680Z",
   "standard": "WCAG 2.2 AA",
   "tools": [
     "axe-core via @axe-core/playwright",
@@ -12,11 +12,9 @@
       "path": "/",
       "axe": {
         "violations": [],
-        "passes": 17,
-        "incomplete": 1,
-        "incompleteIds": [
-          "color-contrast"
-        ]
+        "passes": 16,
+        "incomplete": 0,
+        "incompleteIds": []
       },
       "checks": {
         "htmlLang": "en",
@@ -131,7 +129,7 @@
       "path": "/workflows",
       "axe": {
         "violations": [],
-        "passes": 20,
+        "passes": 19,
         "incomplete": 0,
         "incompleteIds": []
       },
@@ -167,7 +165,7 @@
     },
     {
       "id": "builder",
-      "path": "/builder/01a2b4c7-584d-73ac-9e54-e6977d845322",
+      "path": "/builder/01a2cb88-ac22-7085-9d1d-15ee23deac24",
       "axe": {
         "violations": [],
         "passes": 28,
@@ -208,7 +206,7 @@
     },
     {
       "id": "builder-narrow",
-      "path": "/builder/01a2b4c7-584d-73ac-9e54-e6977d845322",
+      "path": "/builder/01a2cb88-ac22-7085-9d1d-15ee23deac24",
       "viewport": {
         "width": 390,
         "height": 844
@@ -253,7 +251,7 @@
       "path": "/runs",
       "axe": {
         "violations": [],
-        "passes": 20,
+        "passes": 19,
         "incomplete": 0,
         "incompleteIds": []
       },
@@ -289,7 +287,7 @@
     },
     {
       "id": "run-result",
-      "path": "/runs/01a2b4c7-586f-75ce-94b5-5ad4ece1d84c",
+      "path": "/runs/01a2cb88-ac47-74ce-b7a4-3e9e32b77d48",
       "axe": {
         "violations": [],
         "passes": 19,
