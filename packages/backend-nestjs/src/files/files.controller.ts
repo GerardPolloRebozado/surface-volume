@@ -16,10 +16,12 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { ApiAuthenticated } from '../common/api-authenticated.decorator';
 import { FilesService } from './files.service';
 import { CreateFileDto, FileResponseDto } from './files.dto';
 
 @ApiTags('files')
+@ApiAuthenticated()
 @Controller('files')
 export class FilesController {
   constructor(private readonly files: FilesService) {}
