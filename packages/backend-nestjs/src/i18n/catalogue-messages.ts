@@ -405,6 +405,12 @@ export const CATALOGUE_MESSAGES: Record<
     ca: "Troba els ID amb l'acció de cerca o l'URL del vostre perfil d'instància.",
     es: 'Encuentra los ID con la acción de búsqueda o la URL de tu perfil de instancia.',
   },
+  'Fixed categories removed from the text before it is sent to the model and restored in the answer: email, phone, card. Comma-separated; empty means all three.':
+    {
+      fr: 'Catégories fixes retirées du texte avant son envoi au modèle et rétablies dans la réponse : email, phone, card. Séparées par des virgules ; vide signifie les trois.',
+      ca: 'Categories fixes que s’eliminen del text abans d’enviar-lo al model i es restauren a la resposta: email, phone, card. Separades per comes; buit vol dir totes tres.',
+      es: 'Categorías fijas que se eliminan del texto antes de enviarlo al modelo y se restauran en la respuesta: email, phone, card. Separadas por comas; vacío significa las tres.',
+    },
   Folder: { fr: 'Dossier', ca: 'Carpeta', es: 'Carpeta' },
   'Folder ID': {
     fr: 'ID de dossier',
@@ -511,6 +517,12 @@ export const CATALOGUE_MESSAGES: Record<
     ca: 'Quant de temps queda obert el sondeig, en segons.',
     es: 'Cuánto tiempo permanece abierta la encuesta, en segundos.',
   },
+  'Id of an uploaded media file, usually a {{ }} reference to an earlier step output (for example an HTTP response fileId).':
+    {
+      fr: 'ID d’un fichier média téléversé, généralement une référence {{ }} à la sortie d’une étape précédente (par exemple le fileId d’une réponse HTTP).',
+      ca: 'ID d’un fitxer multimèdia pujat, normalment una referència {{ }} a la sortida d’un pas anterior (per exemple el fileId d’una resposta HTTP).',
+      es: 'ID de un archivo multimedia subido, normalmente una referencia {{ }} a la salida de un paso anterior (por ejemplo el fileId de una respuesta HTTP).',
+    },
   'Ignore bot messages': {
     fr: 'Ignorer les messages des bots',
     ca: 'Ignora els missatges dels bots',
@@ -820,6 +832,12 @@ export const CATALOGUE_MESSAGES: Record<
     ca: "ID d'estats opcionals separats per comes per incloure a l'informe.",
     es: 'ID de estados opcionales separados por comas para incluir en el informe.',
   },
+  'Optional declared audio duration. Checked against the AI_AUDIO_MAX_SECONDS limit when set.':
+    {
+      fr: 'Durée audio déclarée, facultative. Comparée à la limite AI_AUDIO_MAX_SECONDS si elle est renseignée.',
+      ca: 'Durada d’àudio declarada, opcional. Es comprova amb el límit AI_AUDIO_MAX_SECONDS si s’indica.',
+      es: 'Duración de audio declarada, opcional. Se comprueba con el límite AI_AUDIO_MAX_SECONDS si se indica.',
+    },
   'Optional guidance added to the prompt.': {
     fr: 'Guide facultatif ajouté au prompt.',
     ca: "Orientació opcional afegida a l'indicador.",
@@ -947,6 +965,11 @@ export const CATALOGUE_MESSAGES: Record<
   },
   Reason: { fr: 'Raison', ca: 'Motiu', es: 'Motivo' },
   'Received at': { fr: 'Reçu le', ca: 'Rebut el', es: 'Recibido el' },
+  'Redact personal data': {
+    fr: 'Masquer les données personnelles',
+    ca: 'Oculta les dades personals',
+    es: 'Ocultar los datos personales',
+  },
   'Refresh token': {
     fr: 'Jeton de rafraîchissement',
     ca: 'Testimoni de renovació',
@@ -1179,6 +1202,16 @@ export const CATALOGUE_MESSAGES: Record<
     ca: 'URI de pistes',
     es: 'URI de canciones',
   },
+  'Transcribe or describe media': {
+    fr: 'Transcrire ou décrire un média',
+    ca: 'Transcriu o descriu un fitxer multimèdia',
+    es: 'Transcribir o describir un archivo multimedia',
+  },
+  'Transcript or image description text': {
+    fr: 'Texte de la transcription ou de la description d’image',
+    ca: 'Text de la transcripció o de la descripció de la imatge',
+    es: 'Texto de la transcripción o de la descripción de la imagen',
+  },
   Tuesday: { fr: 'Mardi', ca: 'Dimarts', es: 'Martes' },
   Twitch: { fr: 'Twitch', ca: 'Twitch', es: 'Twitch' },
   'Twitch OAuth refresh token. Without it the connection stops working when the access token expires, after about four hours.':
@@ -1301,6 +1334,21 @@ export const CATALOGUE_MESSAGES: Record<
     fr: 'Votre instance, par exemple https://mastodon.social',
     ca: 'La vostra instància, per exemple https://mastodon.social',
     es: 'Tu instancia, por ejemplo https://mastodon.social',
+  },
+  mime: {
+    fr: 'type MIME',
+    ca: 'tipus MIME',
+    es: 'tipo MIME',
+  },
+  sha256: {
+    fr: 'sha256',
+    ca: 'sha256',
+    es: 'sha256',
+  },
+  sizeBytes: {
+    fr: 'taille en octets',
+    ca: 'mida en bytes',
+    es: 'tamaño en bytes',
   },
   'spotify:track: URIs, ids, or open.spotify.com track URLs.': {
     fr: 'URI spotify:track:, ID ou URL de titre open.spotify.com.',

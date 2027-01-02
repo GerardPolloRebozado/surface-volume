@@ -34,6 +34,7 @@
     "prompts:compare": "ts-node -P tsconfig.json --transpile-only scripts/prompt-compare.ts",
     "ai:eval": "ts-node -P tsconfig.json --transpile-only scripts/ai-eval.ts",
     "ai:label": "ts-node -P tsconfig.json --transpile-only scripts/ai-label.ts",
+    "ai:guard-check": "ts-node -P tsconfig.json --transpile-only scripts/ai-guard-check.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

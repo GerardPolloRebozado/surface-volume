@@ -100,6 +100,7 @@ describe('AiRuntime', () => {
         promptVersion: committedPrompts.active('classify'),
         cached: false,
         dryRun: false,
+        guard: { suspectedInjection: false, patterns: [], redacted: {} },
         inputTokens: expect.any(Number),
         outputTokens: expect.any(Number),
       },

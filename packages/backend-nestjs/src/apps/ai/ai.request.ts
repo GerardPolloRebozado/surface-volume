@@ -3,6 +3,7 @@ import type { AiConfig } from './ai.config';
 import type { AiConnection, AiProvider } from './ai.providers';
 import { toJsonSchema, type DeclaredField } from './ai.shape';
 import type { RenderedPrompt } from './prompt-library';
+import type { PiiCategory } from './guard';
 
 export type AiTaskKind = 'classify' | 'extract';
 
@@ -14,6 +15,7 @@ export interface AiTask {
   dryRun: boolean;
   useCache: boolean;
   promptVersion?: string;
+  piiCategories?: PiiCategory[];
 }
 
 export interface AiRequest {
