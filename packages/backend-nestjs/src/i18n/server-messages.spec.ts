@@ -53,7 +53,10 @@ describe('server messages', () => {
       'email doit être une adresse e-mail valide',
     ]);
     expect(
-      localizeMessage('password must be longer than or equal to 8 characters', 'es'),
+      localizeMessage(
+        'password must be longer than or equal to 8 characters',
+        'es',
+      ),
     ).toBe('password debe tener al menos 8 caracteres');
   });
 
@@ -69,7 +72,7 @@ describe('server messages', () => {
 
   it('localizes the issuer validation message', () => {
     expect(localizeMessage('Issuer must be a valid URL', 'ca')).toBe(
-      'L\'emissor ha de ser un URL vàlid',
+      "L'emissor ha de ser un URL vàlid",
     );
   });
 

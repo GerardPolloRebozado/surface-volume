@@ -56,8 +56,8 @@ const MESSAGES: Record<string, Localized> = {
     es: 'Error interno del servidor',
   },
   'Issuer must be a valid URL': {
-    fr: 'L\'émetteur doit être une URL valide',
-    ca: 'L\'emissor ha de ser un URL vàlid',
+    fr: "L'émetteur doit être une URL valide",
+    ca: "L'emissor ha de ser un URL vàlid",
     es: 'El emisor debe ser una URL válida',
   },
   'Invalid or expired link': {
@@ -171,7 +171,6 @@ const MESSAGES: Record<string, Localized> = {
     es: 'No puedes suspender tu propia cuenta',
   },
 };
-
 
 export const SERVER_MESSAGE_PATTERNS: readonly {
   pattern: RegExp;
