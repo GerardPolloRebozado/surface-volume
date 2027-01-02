@@ -2,7 +2,7 @@ import {
   ComparisonError,
   datasetDigest,
   parseDataset,
-  type ComparisonCase,
+  type ClassifyComparisonCase,
 } from '../prompt-compare';
 
 export const EVAL_MIN_CASES = 15;
@@ -15,7 +15,7 @@ export interface LabelProvenance {
   notes: string;
 }
 
-export interface EvalCase extends ComparisonCase {
+export interface EvalCase extends ClassifyComparisonCase {
   doubt?: string;
 }
 
@@ -103,6 +103,10 @@ export function parseEvalDataset(source: string): EvalDataset {
   }
   const labels = parseLabels(raw.labels);
   const base = parseDataset(source, { minCases: EVAL_MIN_CASES });
+  if (base.task !== 'classify') {
+    throw new EvalDatasetError('AI-EVAL datasets are classify datasets');
+  }
+  const classifyCases = base.cases as ClassifyComparisonCase[];
   const doubts = new Map<string, string>();
   for (const item of rawCases) {
     if (!isObject(item) || item.doubt === undefined) continue;
@@ -116,7 +120,7 @@ export function parseEvalDataset(source: string): EvalDataset {
   return {
     name: base.name,
     categories: base.categories,
-    cases: base.cases.map((item) => {
+    cases: classifyCases.map((item) => {
       const doubt = doubts.get(item.id);
       return doubt ? { ...item, doubt } : item;
     }),

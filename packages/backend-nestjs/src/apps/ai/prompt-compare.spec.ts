@@ -15,6 +15,10 @@ const source = readFileSync(
   join(defaultPromptsDir(), 'datasets', 'classify-support.json'),
   'utf8',
 );
+const extractSource = readFileSync(
+  join(defaultPromptsDir(), 'datasets', 'extract-support.json'),
+  'utf8',
+);
 
 function compare(first: string, second: string, data = source) {
   return comparePromptVersions(
@@ -63,6 +67,35 @@ describe('comparePromptVersions', () => {
     expect(report).toContain('| accuracy | 6/14 (42.9%) | 13/14 (92.9%) |');
     expect(report).toContain('- Date: 2026-12-15');
     expect(report).toContain('- classify@1 (2026-12-12):');
+  });
+
+  it('scores extract versions by exact field accuracy', async () => {
+    const result = await compare('extract@1', 'extract@2', extractSource);
+    expect(result.measure).toBe('field accuracy');
+    expect(result.dataset.cases).toBe(12);
+    expect(
+      result.versions.map(({ id, correct, total }) => ({ id, correct, total })),
+    ).toEqual([
+      { id: 'extract@1', correct: 36, total: 36 },
+      { id: 'extract@2', correct: 36, total: 36 },
+    ]);
+    const report = formatComparison(result, {
+      date: '2026-12-31',
+      datasetPath: 'prompts/datasets/extract-support.json',
+    });
+    expect(report).toContain(
+      '| field accuracy | 36/36 (100.0%) | 36/36 (100.0%) |',
+    );
+  });
+
+  it('rejects an extract case missing an expected field', () => {
+    const dataset = JSON.parse(extractSource) as {
+      cases: Array<{ expected: Record<string, unknown> }>;
+    };
+    delete dataset.cases[0].expected.severity;
+    expect(() => parseDataset(JSON.stringify(dataset))).toThrow(
+      'missing expected field "severity"',
+    );
   });
 
   it('refuses a dataset under ten cases, the same version twice and another task', async () => {
