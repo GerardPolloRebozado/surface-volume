@@ -1,12 +1,11 @@
 import type { ErasureResult, GdprExport } from '@/data/contract'
-import { PUBLIC_BACKEND_URL } from './api-client'
 import { apiError } from './api-error'
+import { browserRequest } from './browser-api'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${PUBLIC_BACKEND_URL}${path}`, {
+  const response = await browserRequest(path, {
     ...init,
     headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) },
-    credentials: 'include',
   })
   if (!response.ok) throw await apiError(response)
   return (await response.json()) as T

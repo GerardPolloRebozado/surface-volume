@@ -14,8 +14,6 @@ export type {
   CatalogueField,
   Condition,
   ConnectionResource,
-  CustomConnectorResource,
-  CustomConnectorSpec,
   ConnectionStatus,
   CustomConnectorResource,
   CustomConnectorSpec,

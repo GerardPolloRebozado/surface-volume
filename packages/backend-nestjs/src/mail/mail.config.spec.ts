@@ -1,16 +1,14 @@
 import {
   DEFAULT_MAIL_FROM,
+  GMAIL_SMTP_HOST,
+  GMAIL_SMTP_PORT,
+  gmailSmtpOptions,
   mailFrom,
-  smtpTransportOptions,
 } from './mail.config';
 
 describe('mailFrom', () => {
-  it('keeps the current default when MAIL_FROM is unset', () => {
+  it('keeps the current default when MAIL_FROM and GMAIL_USER are unset', () => {
     expect(mailFrom({})).toBe(DEFAULT_MAIL_FROM);
-  });
-
-  it('keeps the current default when MAIL_FROM is blank', () => {
-    expect(mailFrom({ MAIL_FROM: '   ' })).toBe(DEFAULT_MAIL_FROM);
   });
 
   it('uses MAIL_FROM when it is set', () => {
@@ -18,32 +16,44 @@ describe('mailFrom', () => {
       'Surface <dev@localhost>',
     );
   });
+
+  it('uses GMAIL_USER when MAIL_FROM is unset', () => {
+    expect(mailFrom({ GMAIL_USER: 'persona.epitech@gmail.com' })).toBe(
+      'persona.epitech@gmail.com',
+    );
+  });
 });
 
-describe('smtpTransportOptions', () => {
-  it('returns nothing when SMTP_URL is unset or blank', () => {
-    expect(smtpTransportOptions(undefined)).toBeUndefined();
-    expect(smtpTransportOptions('')).toBeUndefined();
-    expect(smtpTransportOptions('   ')).toBeUndefined();
+describe('gmailSmtpOptions', () => {
+  it('returns nothing when Gmail credentials are unset', () => {
+    expect(gmailSmtpOptions({})).toBeUndefined();
+    expect(
+      gmailSmtpOptions({ GMAIL_USER: '  ', GMAIL_APP_PASSWORD: '' }),
+    ).toBeUndefined();
   });
 
-  it('uses opportunistic STARTTLS for the Compose Mailpit host', () => {
-    expect(smtpTransportOptions('smtp://mailpit:1025')).toEqual({
-      url: 'smtp://mailpit:1025',
-      startTls: 'opportunistic',
-    });
+  it('refuses a half-configured Gmail sender', () => {
+    expect(() =>
+      gmailSmtpOptions({ GMAIL_USER: 'persona.epitech@gmail.com' }),
+    ).toThrow('GMAIL_USER and GMAIL_APP_PASSWORD must both be set');
+    expect(() => gmailSmtpOptions({ GMAIL_APP_PASSWORD: 'abcd efgh' })).toThrow(
+      'GMAIL_USER and GMAIL_APP_PASSWORD must both be set',
+    );
   });
 
-  it('uses opportunistic STARTTLS for a host-run Mailpit', () => {
-    expect(smtpTransportOptions('smtp://localhost:1025')).toEqual({
-      url: 'smtp://localhost:1025',
-      startTls: 'opportunistic',
-    });
-  });
-
-  it('keeps the library STARTTLS default for a remote host', () => {
-    expect(smtpTransportOptions('smtps://smtp.example.com:465')).toEqual({
-      url: 'smtps://smtp.example.com:465',
+  it('sends through Gmail SMTP with the app password', () => {
+    expect(
+      gmailSmtpOptions({
+        GMAIL_USER: ' persona.epitech@gmail.com ',
+        GMAIL_APP_PASSWORD: 'abcd efgh ijkl mnop',
+      }),
+    ).toEqual({
+      host: GMAIL_SMTP_HOST,
+      port: GMAIL_SMTP_PORT,
+      auth: {
+        user: 'persona.epitech@gmail.com',
+        pass: 'abcdefghijklmnop',
+      },
     });
   });
 });

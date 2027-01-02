@@ -7,7 +7,7 @@
     "dev": "astro dev --port 4321",
     "build": "astro build",
     "preview": "astro preview --port 4321",
-    "test": "node --experimental-strip-types --test src/lib/public-path.spec.ts src/lib/api-error.spec.ts src/a11y.spec.ts"
+    "test": "node --experimental-strip-types --test src/lib/public-path.spec.ts src/lib/api-error.spec.ts src/lib/browser-api.spec.ts src/lib/backend-proxy.spec.ts src/lib/format.spec.ts src/a11y.spec.ts"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",
@@ -29,5 +29,8 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=24.9 <25"
   }
 }

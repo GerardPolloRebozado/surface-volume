@@ -32,7 +32,7 @@ import type {
 } from '@/data/contract'
 import { isMessageKey, useI18n, type Locale, type Translate } from '@/i18n'
 import { fetchRunById, previewAction, runWorkflow, saveWorkflow } from '@/lib/workflows'
-import { PUBLIC_BACKEND_URL } from '@/lib/api-client'
+import { browserApiUrl } from '@/lib/browser-api'
 
 type RunTone = 'ok' | 'bad' | 'run'
 type FieldMap = Record<string, string>
@@ -208,7 +208,7 @@ function TriggerCard({ data, selected }: NodeProps<Node<Data>>) {
   )
 }
 
-function ActionCard({ data, selected }: NodeProps<Node<Data>>) {
+function ActionCard({ id, data, selected }: NodeProps<Node<Data>>) {
   const { t } = useI18n()
   return (
     <div className="node-card px-3 pt-2.5 pb-2" data-selected={selected} data-run={data.run}>
@@ -222,7 +222,7 @@ function ActionCard({ data, selected }: NodeProps<Node<Data>>) {
           <div className="truncate text-[10.5px] text-mute">{kindLabel(t, 'action')} · {data.appId || t('common.noService')}</div>
         </div>
         <StatusIcon tone={data.run} />
-        <button type="button" className="btn btn-ghost btn-icon btn-sm nodrag" onClick={() => data.onRemove?.()} aria-label={t('builder.removeStep')}>
+        <button type="button" className="btn btn-ghost btn-icon btn-sm nodrag" onClick={() => data.onRemove?.()} aria-label={`${t('builder.removeStep')} ${data.name || id}`}>
           <Icon name="x" size={13} />
         </button>
       </div>
@@ -231,7 +231,7 @@ function ActionCard({ data, selected }: NodeProps<Node<Data>>) {
   )
 }
 
-function ConditionCard({ data, selected }: NodeProps<Node<Data>>) {
+function ConditionCard({ id, data, selected }: NodeProps<Node<Data>>) {
   const { t } = useI18n()
   return (
     <div className="node-card px-3 pt-2.5 pb-2" data-selected={selected} data-run={data.run}>
@@ -244,7 +244,7 @@ function ConditionCard({ data, selected }: NodeProps<Node<Data>>) {
           <div className="truncate text-[10.5px] text-mute">{kindLabel(t, 'branch')}</div>
         </div>
         <StatusIcon tone={data.run} />
-        <button type="button" className="btn btn-ghost btn-icon btn-sm nodrag" onClick={() => data.onRemove?.()} aria-label={t('builder.removeStep')}>
+        <button type="button" className="btn btn-ghost btn-icon btn-sm nodrag" onClick={() => data.onRemove?.()} aria-label={`${t('builder.removeStep')} ${data.name || id}`}>
           <Icon name="x" size={13} />
         </button>
       </div>
@@ -262,7 +262,7 @@ function ConditionCard({ data, selected }: NodeProps<Node<Data>>) {
   )
 }
 
-function SimpleCard({ data, selected, kind, icon }: NodeProps<Node<Data>> & { kind: string; icon: 'filter' | 'refresh' | 'clock' }) {
+function SimpleCard({ id, data, selected, kind, icon }: NodeProps<Node<Data>> & { kind: string; icon: 'filter' | 'refresh' | 'clock' }) {
   const { t } = useI18n()
   const tone = kind === 'loop' ? 'ok' : kind === 'filter' ? 'warn' : 'mute'
   const preview = kind === 'loop' ? data.items : kind === 'filter' ? `${data.left} ${data.op} ${data.right}` : `${data.forMs} ms`
@@ -278,7 +278,7 @@ function SimpleCard({ data, selected, kind, icon }: NodeProps<Node<Data>> & { ki
           <div className="truncate text-[10.5px] text-mute">{kindLabel(t, kind)}</div>
         </div>
         <StatusIcon tone={data.run} />
-        <button type="button" className="btn btn-ghost btn-icon btn-sm nodrag" onClick={() => data.onRemove?.()} aria-label={t('builder.removeStep')}>
+        <button type="button" className="btn btn-ghost btn-icon btn-sm nodrag" onClick={() => data.onRemove?.()} aria-label={`${t('builder.removeStep')} ${data.name || id}`}>
           <Icon name="x" size={13} />
         </button>
       </div>
@@ -695,7 +695,7 @@ function BuilderInner({
     if (!(await persist())) return
     setRunning(true)
     try {
-      const response = await fetch(`${PUBLIC_BACKEND_URL}/workflows/${workflowId}/enable`, {
+      const response = await fetch(browserApiUrl(`/workflows/${workflowId}/enable`), {
         method: 'POST',
         credentials: 'include',
       })
@@ -836,10 +836,11 @@ function BuilderInner({
                 key={node.id}
                 type="button"
                 onClick={() => { setSelected(node.id); setTab('configure'); persistConfigure(true) }}
+                aria-current={selected === node.id ? 'true' : undefined}
                 className={`flex w-full items-center gap-2 rounded-lg py-[7px] pr-2 text-left ${selected === node.id ? 'bg-fill' : 'hover:bg-fill'}`}
                 style={{ paddingLeft: 6 }}
               >
-                <span className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] text-[10px] font-semibold ${selected === node.id ? 'bg-accent text-on-accent' : 'bg-fill text-mute'}`}>{index + 1}</span>
+                <span aria-hidden="true" className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] text-[10px] font-semibold ${selected === node.id ? 'bg-accent text-on-accent' : 'bg-fill text-mute'}`}>{index + 1}</span>
                 <ServiceMark id={node.data.appId} size={14} />
                 <span className={`flex-1 truncate text-[12px] ${issues.some((issue) => issue.id === node.id) ? 'text-warn' : ''}`}>{node.data.name || kindLabel(t, node.type)}</span>
               </button>
@@ -895,6 +896,19 @@ function BuilderInner({
                     }}
                   >
                     {t('builder.disconnect')} {nodes.find((node) => node.id === edge.target)?.data.name || edge.target}
+                  </button>
+                ))}
+                {edges.filter((edge) => edge.target === selected).map((edge) => (
+                  <button
+                    key={edge.id}
+                    type="button"
+                    className="btn btn-ghost btn-sm w-full"
+                    onClick={() => {
+                      setDirty(true)
+                      setEdges((current) => current.filter((item) => item.id !== edge.id))
+                    }}
+                  >
+                    {t('builder.disconnect')} {nodes.find((node) => node.id === edge.source)?.data.name || edge.source}
                   </button>
                 ))}
               </div>

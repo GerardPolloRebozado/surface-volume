@@ -112,7 +112,8 @@ function resolveLink(sourceRel, href) {
   if (/^(https?:|mailto:|data:)/.test(rawPath)) return href;
   const clean = decodeURIComponent(rawPath.replace(/^\//, ''));
   let target = path.posix.normalize(path.posix.join(path.posix.dirname(sourceRel), clean));
-  if (target.endsWith('.md')) return outPath(target) + anchor;
+  if (byRel.has(target)) return outPath(target) + anchor;
+  if (target.endsWith('.md') && !existsSync(path.join(ROOT, target))) return outPath(target) + anchor;
   if (byRel.has(target + '.md')) return outPath(target + '.md') + anchor;
   if (directories.has(target) || pages.some((page) => page.rel.startsWith(target + '/'))) {
     return `${target}/index.html${anchor}`;

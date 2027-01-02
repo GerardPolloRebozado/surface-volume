@@ -1,12 +1,16 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
 import { randomUUID } from 'node:crypto';
 import { findApp } from '../apps';
-import { Prisma } from '../generated/prisma/client.js';
+import { Prisma, type Connection } from '../generated/prisma/client.js';
+import { toAppCredential } from '../workflow/app-credential';
+import { revokeProviderToken } from './oauth-revoke';
 import { PrismaService } from '../prisma/prisma.service';
 import { CustomConnectorService } from '../custom-connectors/custom-connector.service';
 import { ActionError } from '../workflow';
@@ -23,6 +27,9 @@ import type {
 
 @Injectable()
 export class ConnectionsService {
+  private readonly logger = new Logger(ConnectionsService.name);
+  private refreshing = false;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly crypto: ConnectionCryptoService,
@@ -95,7 +102,10 @@ export class ConnectionsService {
       throw new ConflictException('This account is already connected');
     }
 
-    const encrypted = this.crypto.encrypt(credentials);
+    const encrypted = this.crypto.encryptForConnection(
+      { userId, appId: dto.appId, externalAccountId },
+      credentials,
+    );
     const created = await this.prisma.connection.create({
       data: {
         userId,
@@ -131,7 +141,10 @@ export class ConnectionsService {
     }
 
     const identity = await this.verify(app.verify, credentials);
-    const encrypted = this.crypto.encrypt(credentials);
+    const encrypted = this.crypto.encryptForConnection(
+      { userId, appId, externalAccountId: identity.externalAccountId },
+      credentials,
+    );
     const expiresAt = identity.expiresAt ?? tokenExpiresAt ?? null;
     const existing = await this.prisma.connection.findFirst({
       where: { userId, appId, externalAccountId: identity.externalAccountId },
@@ -170,6 +183,101 @@ export class ConnectionsService {
       },
     });
     return this.resource(created);
+  }
+
+  @Cron('*/5 * * * *')
+  async scheduledRefresh(): Promise<void> {
+    if (this.refreshing) return;
+    this.refreshing = true;
+    try {
+      const result = await this.refreshDueConnections();
+      if (result.checked > 0) {
+        this.logger.log(
+          `OAuth refresh pass: ${result.refreshed}/${result.checked} refreshed, ${result.failed} failed`,
+        );
+      }
+    } catch (error) {
+      this.logger.error(
+        `OAuth refresh pass failed: ${(error as Error).message}`,
+      );
+    } finally {
+      this.refreshing = false;
+    }
+  }
+
+  async refreshDueConnections(
+    now: Date = new Date(),
+  ): Promise<{ checked: number; refreshed: number; failed: number }> {
+    const dueAt = new Date(now.getTime() + 5 * 60_000);
+    const rows = await this.prisma.connection.findMany({
+      where: {
+        status: 'active',
+        authType: 'oauth2',
+        expiresAt: { not: null, lte: dueAt },
+      },
+      orderBy: { expiresAt: 'asc' },
+      take: 100,
+    });
+    let refreshed = 0;
+    let failed = 0;
+    for (const row of rows) {
+      try {
+        if (await this.refreshConnection(row)) refreshed += 1;
+      } catch (error) {
+        failed += 1;
+        if (error instanceof ActionError && error.kind === 'auth_expired') {
+          await this.markCredentialRejected(row.id, error.message).catch(
+            () => undefined,
+          );
+        } else {
+          this.logger.warn(
+            `OAuth refresh failed for connection ${row.id}: ${(error as Error).message}`,
+          );
+        }
+      }
+    }
+    return { checked: rows.length, refreshed, failed };
+  }
+
+  private async refreshConnection(row: Connection): Promise<boolean> {
+    const app = findApp(row.appId);
+    if (app?.auth.type !== 'oauth2' || !app.auth.refresh) return false;
+    const credentials = this.decrypt(row);
+    const refreshToken = credentials.refreshToken;
+    if (typeof refreshToken !== 'string' || !refreshToken) return false;
+
+    const tokens = await app.auth.refresh(toAppCredential(row, credentials));
+    const merged = {
+      ...credentials,
+      accessToken: tokens.accessToken,
+      refreshToken:
+        typeof tokens.refreshToken === 'string' && tokens.refreshToken
+          ? tokens.refreshToken
+          : refreshToken,
+    };
+    const encrypted = this.crypto.encrypt(merged);
+    await this.prisma.connection.update({
+      where: { id: row.id },
+      data: {
+        credentialsEnc: new Uint8Array(encrypted.credentialsEnc),
+        keyVersion: encrypted.keyVersion,
+        expiresAt: new Date(tokens.expiresAt ?? Date.now() + 3_600_000),
+        lastRefreshedAt: new Date(),
+        status: 'active',
+        lastError: null,
+      },
+    });
+    return true;
+  }
+
+  private async revokeAtProvider(row: Connection): Promise<void> {
+    let credentials: Record<string, unknown>;
+    try {
+      credentials = this.decrypt(row);
+    } catch {
+      return;
+    }
+    await revokeProviderToken(row.appId, credentials);
   }
 
   async test(userId: string, id: string): Promise<ConnectionTestDto> {
@@ -225,7 +333,8 @@ export class ConnectionsService {
   }
 
   async revoke(userId: string, id: string): Promise<void> {
-    await this.own(userId, id);
+    const row = await this.own(userId, id);
+    await this.revokeAtProvider(row);
 
     await this.prisma.$transaction(async (tx) => {
       await tx.connection.update({
@@ -242,7 +351,8 @@ export class ConnectionsService {
   }
 
   async remove(userId: string, id: string): Promise<void> {
-    await this.own(userId, id);
+    const row = await this.own(userId, id);
+    await this.revokeAtProvider(row);
 
     await this.prisma.$transaction(async (tx) => {
       await this.disableDependents(
@@ -336,8 +446,22 @@ export class ConnectionsService {
     return 'Could not verify the credentials';
   }
 
-  private decrypt(row: { credentialsEnc: Uint8Array; keyVersion: number }) {
-    return this.crypto.decrypt(row.credentialsEnc, row.keyVersion);
+  private decrypt(row: {
+    credentialsEnc: Uint8Array;
+    keyVersion: number;
+    userId: string;
+    appId: string;
+    externalAccountId: string;
+  }) {
+    return this.crypto.decryptForConnection(
+      {
+        userId: row.userId,
+        appId: row.appId,
+        externalAccountId: row.externalAccountId,
+      },
+      row.credentialsEnc,
+      row.keyVersion,
+    );
   }
 
   private async own(userId: string, id: string) {

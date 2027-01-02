@@ -1,9 +1,9 @@
-# ADR 0007 - Triggers decision
+# ADR 0026 - Triggers decision
 
 * Status: **Accepted**
 * Date: 2026-11-19
 * Deciders: @pallaresrod
-* Numbering note: this record and [0007-workflow-versioned-jsonb](0007-workflow-versioned-jsonb.md) share the number `0007`. They are distinct decisions; the duplicate number is historical, not a supersession.
+* Numbering note: this record shared the number `0007` with [0007-workflow-versioned-jsonb](0007-workflow-versioned-jsonb.md) until it was renumbered to 0026 under #246 (2026-12-30). They are distinct decisions; the old duplicate was historical, not a supersession.
 
 ## Context
 

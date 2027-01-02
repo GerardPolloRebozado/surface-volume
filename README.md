@@ -50,7 +50,7 @@ Full rationale: `docs/STACK-DECISION.md`
 
 | Tool | Version | Install |
 |---|---|---|
-| Node.js | 20+ | https://nodejs.org/ |
+| Node.js | 24 (see `.nvmrc`; required for the test suites and Astro builds) | https://nodejs.org/ |
 | pnpm | 12+ | `npm install -g pnpm` or https://pnpm.io/install |
 | NestJS CLI | 10.x | `pnpm add -g @nestjs/cli` |
 
@@ -120,12 +120,6 @@ migration step is needed for the Compose stack. For a non-container API run, cop
 `.env.example` into `packages/backend-nestjs/.env` and point `DATABASE_URL` at the
 published port (`5433` for Compose, `5432` for devenv).
 
-The datastores stack also starts Mailpit. Compose sends mail to `smtp://mailpit:1025`
-when `SMTP_URL` is empty; open the catcher at http://localhost:8025. A host-run API
-keeps logging mail until `SMTP_URL=smtp://localhost:1025` is set in
-`packages/backend-nestjs/.env`. `MAIL_FROM` overrides the From header; unset keeps
-`Accounts <accounts@example.com>`.
-
 ### 2. Backend (NestJS)
 
 ```bash
@@ -167,6 +161,9 @@ by [`docs/api/catalogue.v1.schema.json`](docs/api/catalogue.v1.schema.json).
 |---|---|---|
 | `GET /about.json` | public | Built-in services only |
 | `GET /apps` | bearer token | Built-in services plus the caller's custom connectors |
+
+What each built-in service is for — the user need it answers and the manual
+task a workflow removes — is listed in [docs/services.md](docs/services.md).
 
 A schema change bumps `CATALOGUE_SCHEMA_VERSION` in
 `packages/backend-nestjs/src/apps/apps.dto.ts`, the `const` in the JSON schema and
@@ -296,8 +293,8 @@ without failing the build.
 ## Authentication: local accounts and OIDC
 
 Local sign-up, email confirmation and username/password sign-in stay the default.
-With Mailpit, the confirmation link is in the catcher UI at http://localhost:8025.
-Without `SMTP_URL` on a host-run API, the same link is printed in the API log.
+Sign-up sends the confirmation link through Gmail SMTP (`GMAIL_USER` and
+`GMAIL_APP_PASSWORD`). No custom domain is required.
 OIDC is an additional login method for an external identity provider; it is
 disabled until an issuer and client id are configured. Delegated OAuth 2.0 for
 service connections is a separate flow with its own encrypted credential
@@ -451,7 +448,6 @@ docker compose -f deploy/app/docker-compose.yml up -d --scale runner=3
 | OTel Collector | `otel-collector:4318` on `surface-net` |
 | Web app (Astro SSR) | http://localhost:4321 |
 | Backend health | http://localhost:8080/health and /health/ready |
-| Mailpit | http://localhost:8025 (SMTP on localhost:1025) |
 
 Three dashboards are provisioned automatically under the **Surface Volume**
 folder: *Service overview*, *Queue and workflows*, and *Runner fleet*. Alert
@@ -588,7 +584,7 @@ Web through Ingress: http://localhost:8090. API: http://localhost:8080/health. T
 | `pnpm dev:web` | root | Start the React dev server |
 | `pnpm build:web` | root | Type-check and bundle the React app |
 | `bash scripts/generate-api-client.sh` | root | Generate Kotlin + TypeScript clients from OpenAPI |
-| `docker compose -f deploy/datastores/docker-compose.yml up -d` | root | Start Postgres, Redis, Mailpit and the hourly backup sidecar |
+| `docker compose -f deploy/datastores/docker-compose.yml up -d` | root | Start Postgres + Redis and the hourly backup sidecar |
 | `bash scripts/backup.sh` | root | Write an on-demand timestamped Postgres dump under `backups/` |
 | `bash scripts/restore.sh backups/<file>.dump` | root | Restore a dump; stops the app stack, restores, starts it again |
 | `docker compose -f deploy/observability/docker-compose.yml up -d` | root | Start Collector, Tempo, Prometheus, Loki and Grafana |

@@ -2,6 +2,7 @@ import type { Prisma, User } from '../../generated/prisma/client';
 import { roleForVerifiedEmail } from '../../admin/bootstrap-admin';
 import { suspensionMessage } from '../../users/user-access';
 import type { PrismaService } from '../../prisma/prisma.service';
+import { normalizeLocale } from '../../i18n/server-messages';
 import type { ConnectionCryptoService } from '../../connections/connection-crypto.service';
 import type { TokenService } from '../token.service';
 import type { UsersService } from '../../users/users.service';
@@ -322,7 +323,7 @@ export class OidcService {
           passwordHash: null,
           emailVerifiedAt: new Date(),
           status: 'active',
-          locale: 'en',
+          locale: normalizeLocale(claims.locale) ?? 'en',
           role,
         },
       });

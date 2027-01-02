@@ -37,6 +37,7 @@ cd packages/backend-nestjs
 pnpm exec jest src/connections/plan-egress.spec.ts --runInBand
 cd ../../packages/runner-rs
 cargo test executor::tests::blocks_private_addresses
+cargo test executor::tests::prepared_requests_connect_to_the_validated_address
 ```
 
 ## Observed evidence
@@ -78,11 +79,14 @@ limit 5;
   cannot choose the host.
 - `PlanEgressService` writes the audit row before throwing, so a rejected call
   is always inspectable.
-- The Rust runner rechecks the resolved host in `check_egress`
+- The Rust runner rechecks the resolved host in `resolve_egress`
   (`src/executor.rs`) with a 5-second `lookup_host` timeout, rejecting any
   address in the private, loopback, link-local, multicast, reserved or
   IPv4-mapped ranges. This covers a public hostname that resolves to a private
   address even if the literal was not blocked in TypeScript.
+- `prepare_request` sends the call through a client pinned to the addresses that
+  were just validated, so a second DNS answer cannot redirect the connection
+  (DNS rebinding). Each call is resolved, validated and pinned again.
 - Both runner HTTP clients use `redirect::Policy::none()` (`src/client.rs`). A
   redirect is never followed, so there is no follow-up URL to revalidate; that
   is the documented choice rather than rechecking each hop.
@@ -101,9 +105,7 @@ fail, so the evidence distinguishes an executed attack from an unexecuted one.
 
 ## Limits
 
-- DNS rebinding is checked at connect time but the resolved address is not
-  pinned for the actual request. A hostname that resolves to a private address
-  when checked is blocked; a later call may see a different answer. Keep
+- Address pinning covers calls sent by the runner. As defense in depth, keep
   `ALLOW_PRIVATE_EGRESS` unset in production and run workers on a network
   without routes to instance metadata.
 - The guard checks URLs in plans. A connector that performs its own fetch in an

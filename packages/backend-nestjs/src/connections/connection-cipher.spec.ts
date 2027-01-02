@@ -31,6 +31,14 @@ describe('connection cipher', () => {
     expect(decryptText(key, blob)).toBe('gh-secret');
   });
 
+  it('binds ciphertext to AAD when one is given', () => {
+    const aad = 'user-1\nslack\nteam-1';
+    const blob = encryptJson(key, { token: 'secret' }, aad);
+    expect(decryptJson(key, blob, aad)).toEqual({ token: 'secret' });
+    expect(() => decryptJson(key, blob, 'user-2\nslack\nteam-1')).toThrow();
+    expect(() => decryptJson(key, blob)).toThrow();
+  });
+
   it('rejects tampered text ciphertext', () => {
     const blob = encryptText(key, 'gh-secret');
     blob[blob.length - 1] ^= 1;

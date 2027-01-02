@@ -43,12 +43,24 @@ const columns: Column[] = [
     table: 'connections.credentials_enc',
     async load(prisma) {
       const rows = await prisma.connection.findMany({
-        select: { id: true, credentialsEnc: true, keyVersion: true },
+        select: {
+          id: true,
+          credentialsEnc: true,
+          keyVersion: true,
+          userId: true,
+          appId: true,
+          externalAccountId: true,
+        },
       });
       return rows.map((row) => ({
         id: row.id,
         blob: row.credentialsEnc,
         keyVersion: row.keyVersion,
+        connection: {
+          userId: row.userId,
+          appId: row.appId,
+          externalAccountId: row.externalAccountId,
+        },
       }));
     },
     async save(prisma, row) {
@@ -104,29 +116,6 @@ const columns: Column[] = [
         where: { state: row.id, keyVersion: row.previousVersion },
         data: {
           codeVerifierEnc: new Uint8Array(row.blob),
-          keyVersion: row.keyVersion,
-        },
-      });
-      return result.count;
-    },
-  },
-  {
-    table: 'mfa_factors.secret_enc',
-    async load(prisma) {
-      const rows = await prisma.mfaFactor.findMany({
-        select: { id: true, secretEnc: true, keyVersion: true },
-      });
-      return rows.map((row) => ({
-        id: row.id,
-        blob: row.secretEnc,
-        keyVersion: row.keyVersion,
-      }));
-    },
-    async save(prisma, row) {
-      const result = await prisma.mfaFactor.updateMany({
-        where: { id: row.id, keyVersion: row.previousVersion ?? undefined },
-        data: {
-          secretEnc: new Uint8Array(row.blob),
           keyVersion: row.keyVersion,
         },
       });

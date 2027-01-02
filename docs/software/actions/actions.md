@@ -1,5 +1,10 @@
 # Actions
 
+> **Superseded (2026-12-30, #247).** Planning-era table predating much of the
+> current catalogue. Implemented actions are generated from code; `GET /apps`
+> and `packages/backend-nestjs/src/apps/` are the source of truth. See
+> [FEATURE-STATUS §4](../../FEATURE-STATUS.md#4-github-issues-vs-reality).
+
 This document lists every action we plan to implement, per service: what it does, what the user configures, and what data it passes on to the next steps of a workflow.
 
 In the subject these are REActions. The tickets and this folder call them actions.

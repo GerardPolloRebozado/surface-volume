@@ -31,7 +31,6 @@ JWT_SECRET=replace-with-a-long-random-value
 INTERNAL_SERVICE_TOKEN=change-me
 CONNECTION_KEY=<openssl rand -base64 32>
 CONNECTION_KEY_VERSION=1
-SMTP_URL=smtp://localhost:1025
 ```
 
 Start datastores and migrate:
@@ -54,7 +53,6 @@ from that directory. The Compose stack injects its own environment and overrides
 | Postgres | `5433` host → `5432` container | `POSTGRES_HOST_PORT`; devenv uses `5432` |
 | Redis | `6380` host → `6379` container | `REDIS_HOST_PORT`; devenv uses `6379` |
 | Grafana | `3001` | observability stack |
-| Mailpit UI | `8025` | `MAILPIT_UI_HOST_PORT`; SMTP on `1025` (`MAILPIT_SMTP_HOST_PORT`) |
 | Android emulator → host | `10.0.2.2:8080` | default mobile base URL |
 
 Conflict: do not run compose datastores and `devenv up` at the same time unless you
@@ -105,9 +103,10 @@ Run from `packages/web/`:
 | `pnpm preview` | Serve the build |
 | `pnpm exec tsc --noEmit` | Type-check TS/TSX |
 
-`PUBLIC_BACKEND_URL` is what the browser uses; `BACKEND_URL` is what the SSR server
-uses. In Compose, the SSR server talks to `http://backend:8080` while the browser
-talks to `http://localhost:8080`.
+`BACKEND_URL` is what the SSR server uses. Browser island calls go to same-origin
+`/api/backend`, and that proxy uses `BACKEND_URL`. `PUBLIC_BACKEND_URL` is the
+public API URL (OIDC callbacks, Android). In Compose, the SSR server talks to
+`http://backend:8080` while `PUBLIC_BACKEND_URL` stays `http://localhost:8080`.
 
 ## Runner
 
@@ -154,7 +153,7 @@ address) wins at runtime. Default Android base URL precedence at build time:
 
 | Command | Stack |
 |---|---|
-| `docker compose -f deploy/datastores/docker-compose.yml up -d` | Postgres + Redis + Mailpit + hourly backup sidecar |
+| `docker compose -f deploy/datastores/docker-compose.yml up -d` | Postgres + Redis + hourly backup sidecar |
 | `bash scripts/backup.sh` | On-demand dump under `backups/` |
 | `bash scripts/restore.sh backups/<file>.dump` | Restore a dump and bring the app stack back |
 | `docker compose -f deploy/app/docker-compose.yml up -d --scale runner=3` | API, web, runners, one-shot APK build |
@@ -206,8 +205,9 @@ helpers, not stack variables, and are deliberately absent from `.env.example`.
 | `CONNECTION_KEY_VERSION` | `1` | Stored with each encrypted blob |
 | `CONNECTION_KEYS_PREVIOUS` | empty | `version:key,...` retired keys, decrypt only; see `docs/security/encryption-at-rest.md` |
 | `APP_URL` | `http://localhost:8080` | Verification link base |
-| `SMTP_URL` | unset | If unset, a host-run API logs mail, links included. Compose defaults to `smtp://mailpit:1025` |
-| `MAIL_FROM` | `Accounts <accounts@example.com>` | From header for verification and suspension mail |
+| `GMAIL_USER` | unset | Gmail account that sends verification mail. Empty logs the link |
+| `GMAIL_APP_PASSWORD` | unset | App password for `GMAIL_USER`. Required when `GMAIL_USER` is set |
+| `MAIL_FROM` | `GMAIL_USER` | From header. Empty uses `GMAIL_USER`, then `Accounts <accounts@example.com>` |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | placeholders | Gmail, Drive and Calendar connect and refresh. Redirect URI: `${APP_URL}/connections/oauth/callback` |
 | `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | placeholders | Spotify connect and refresh |
 | `TWITCH_CLIENT_ID` / `TWITCH_CLIENT_SECRET` | placeholders | Twitch connect, validate and refresh |
@@ -242,7 +242,7 @@ helpers, not stack variables, and are deliberately absent from `.env.example`.
 | Variable | Default | Purpose |
 |---|---|---|
 | `BACKEND_URL` | `http://localhost:8080` | SSR → API |
-| `PUBLIC_BACKEND_URL` | `http://localhost:8080` | Browser → API |
+| `PUBLIC_BACKEND_URL` | `http://localhost:8080` | Public API URL for OIDC callbacks; browser app calls use `/api/backend` |
 | `HOST` / `PORT` | `0.0.0.0` / `4321` | Standalone server |
 | `CLIENT_APK_PATH` | `/apk/client.apk` | APK served at `/client.apk` |
 
@@ -270,9 +270,9 @@ manual or nightly job, not the PR gate.
 ## First user
 
 There is no seed script. Register through `/register` (or `POST /auth/sign-up`).
-With Mailpit, copy the verification link from http://localhost:8025. Without
-`SMTP_URL` on a host-run API, the link is printed to the API log by
-`LogMailTransport`; copy it from there. `POST /auth/sign-in` sets the access and
+Sign-up sends the confirmation link through Gmail SMTP when `GMAIL_USER` and
+`GMAIL_APP_PASSWORD` are set. Without those variables, `LogMailTransport`
+prints the link to the API log. `POST /auth/sign-in` sets the access and
 refresh cookies used by the web app.
 
 ## Regenerating API clients
