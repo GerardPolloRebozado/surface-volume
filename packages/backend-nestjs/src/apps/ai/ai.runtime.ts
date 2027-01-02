@@ -15,6 +15,7 @@ import {
 } from './ai.request';
 import { checkOutput, emptyValue, META_KEY } from './ai.shape';
 import { ModelTimeoutError } from './models/language-model';
+import { applyGuard, restoreGuarded, type GuardVerdict } from './guard';
 import type { ModelFor } from './models/model-factory';
 import type { PromptLibrary } from './prompt-library';
 
@@ -50,6 +51,7 @@ export interface AiCallRecord {
   request: AiRequest;
   output?: Record<string, unknown>;
   error?: string;
+  guardVerdict?: unknown;
   inputTokens: number;
   outputTokens: number;
   latencyMs: number;
@@ -64,6 +66,7 @@ export interface AiMeta {
   provider: string;
   model: string;
   promptVersion: string;
+  guard?: GuardVerdict;
   cached: boolean;
   dryRun: boolean;
   inputTokens: number;
@@ -127,10 +130,12 @@ export class AiRuntime {
     ctx: RunContext,
   ): Promise<Record<string, unknown>> {
     const connection = this.connectionOf(ctx.credential?.credentials);
+    const guarded = applyGuard(task.text, task.piiCategories);
+    const guardedTask: AiTask = { ...task, text: guarded.text };
     const request = buildRequest(
-      task,
+      guardedTask,
       this.config,
-      this.prompts.render(task),
+      this.prompts.render(guardedTask),
       connection,
     );
     const provider = request.provider;
@@ -140,6 +145,7 @@ export class AiRuntime {
       promptVersion: request.promptVersion,
       cached: false,
       dryRun: false,
+      guard: guarded.verdict,
       inputTokens: 0,
       outputTokens: 0,
     };
@@ -174,7 +180,10 @@ export class AiRuntime {
       if (hit) {
         this.count('cached', provider);
         return {
-          ...checkOutput(task.fields, hit.output),
+          ...(restoreGuarded(
+            checkOutput(task.fields, hit.output),
+            guarded.placeholders,
+          ) as Record<string, unknown>),
           [META_KEY]: {
             ...meta,
             cached: true,
@@ -202,12 +211,18 @@ export class AiRuntime {
       );
     }
 
-    const trace = { userId, runId: ctx.runId, nodeId: ctx.nodeId, request };
+    const trace = {
+      userId,
+      runId: ctx.runId,
+      nodeId: ctx.nodeId,
+      request,
+      guardVerdict: guarded.verdict,
+    };
     const startedAt = Date.now();
     let response;
     try {
       response = await this.modelFor(connection).complete(
-        { task, request, timeoutMs: this.config.timeoutMs },
+        { task: guardedTask, request, timeoutMs: this.config.timeoutMs },
         connection?.apiKey ?? apiKeyOf(ctx),
       );
     } catch (error) {
@@ -241,7 +256,10 @@ export class AiRuntime {
       direction: 'output',
     });
 
-    const output = checkOutput(task.fields, response.output);
+    const output = restoreGuarded(
+      checkOutput(task.fields, response.output),
+      guarded.placeholders,
+    ) as Record<string, unknown>;
     if (task.useCache) {
       await this.cache.put(
         userId,

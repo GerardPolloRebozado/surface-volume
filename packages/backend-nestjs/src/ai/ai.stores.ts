@@ -89,6 +89,8 @@ export class PrismaAiUsageStore implements AiUsageStore {
         response: (call.output ?? {
           error: call.error,
         }) as Prisma.InputJsonValue,
+        guardVerdict: (call.guardVerdict ?? undefined) as
+          Prisma.InputJsonValue | undefined,
       },
     });
   }

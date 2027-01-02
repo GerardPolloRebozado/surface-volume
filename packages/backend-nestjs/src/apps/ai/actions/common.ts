@@ -4,6 +4,7 @@ import type { RunContext } from '../../../workflow/context.types';
 import { aiRuntime } from '../ai.runtime';
 import type { AiTask } from '../ai.request';
 import { ShapeError } from '../ai.shape';
+import { parsePiiCategories } from '../guard';
 
 export const textField: InputField = {
   key: 'text',
@@ -19,6 +20,15 @@ export const instructionsField: InputField = {
   label: 'Extra instructions',
   type: 'text',
   helpText: 'Optional guidance added to the prompt.',
+};
+
+export const piiCategoriesField: InputField = {
+  key: 'pii_categories',
+  label: 'Redact personal data',
+  type: 'string',
+  default: 'email, phone, card',
+  helpText:
+    'Fixed categories removed from the text before it is sent to the model and restored in the answer: email, phone, card. Comma-separated; empty means all three.',
 };
 
 export const promptVersionField: InputField = {
@@ -61,9 +71,20 @@ export function commonTask(
   inputs: Record<string, unknown>,
 ): Pick<
   AiTask,
-  'text' | 'instructions' | 'dryRun' | 'useCache' | 'promptVersion'
+  | 'text'
+  | 'instructions'
+  | 'dryRun'
+  | 'useCache'
+  | 'promptVersion'
+  | 'piiCategories'
 > {
   const text = inputs.text;
+  let piiCategories;
+  try {
+    piiCategories = parsePiiCategories(inputs.pii_categories);
+  } catch (error) {
+    throw new ShapeError((error as Error).message);
+  }
   const promptVersion =
     typeof inputs.promptVersion === 'string' ? inputs.promptVersion.trim() : '';
   return {
@@ -72,6 +93,7 @@ export function commonTask(
       typeof inputs.instructions === 'string' ? inputs.instructions.trim() : '',
     dryRun: flag(inputs.dryRun, false),
     useCache: flag(inputs.useCache, true),
+    piiCategories,
     ...(promptVersion ? { promptVersion } : {}),
   };
 }
