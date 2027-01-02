@@ -55,6 +55,11 @@ const MESSAGES: Record<string, Localized> = {
     ca: 'Error intern del servidor',
     es: 'Error interno del servidor',
   },
+  'Issuer must be a valid URL': {
+    fr: "L'émetteur doit être une URL valide",
+    ca: "L'emissor ha de ser un URL vàlid",
+    es: 'El emisor debe ser una URL válida',
+  },
   'Invalid or expired link': {
     fr: 'Lien invalide ou expiré',
     ca: 'Enllaç no vàlid o caducat',
@@ -167,6 +172,84 @@ const MESSAGES: Record<string, Localized> = {
   },
 };
 
+export const SERVER_MESSAGE_PATTERNS: readonly {
+  pattern: RegExp;
+  messages: Record<Exclude<ServerLocale, 'en'>, string>;
+}[] = [
+  {
+    pattern: /^Unknown app (.+)$/,
+    messages: {
+      fr: 'Application inconnue : {0}',
+      ca: 'Aplicació desconeguda: {0}',
+      es: 'Aplicación desconocida: {0}',
+    },
+  },
+  {
+    pattern: /^(.+) does not use OAuth$/,
+    messages: {
+      fr: "{0} n'utilise pas OAuth",
+      ca: '{0} no utilitza OAuth',
+      es: '{0} no utiliza OAuth',
+    },
+  },
+  {
+    pattern: /^(.+) is required$/,
+    messages: {
+      fr: '{0} est requis',
+      ca: '{0} és obligatori',
+      es: '{0} es obligatorio',
+    },
+  },
+  {
+    pattern: /^(.+) (?:must be|should be) a string$/,
+    messages: {
+      fr: '{0} doit être une chaîne de caractères',
+      ca: '{0} ha de ser una cadena de text',
+      es: '{0} debe ser una cadena de texto',
+    },
+  },
+  {
+    pattern: /^(.+) (?:must be|should be) an email$/,
+    messages: {
+      fr: '{0} doit être une adresse e-mail valide',
+      ca: '{0} ha de ser una adreça electrònica vàlida',
+      es: '{0} debe ser un correo electrónico válido',
+    },
+  },
+  {
+    pattern: /^(.+) (?:must be|should be) a number$/,
+    messages: {
+      fr: '{0} doit être un nombre',
+      ca: '{0} ha de ser un nombre',
+      es: '{0} debe ser un número',
+    },
+  },
+  {
+    pattern: /^(.+) must be an object$/,
+    messages: {
+      fr: '{0} doit être un objet',
+      ca: '{0} ha de ser un objecte',
+      es: '{0} debe ser un objeto',
+    },
+  },
+  {
+    pattern: /^(.+) should not be empty$/,
+    messages: {
+      fr: '{0} ne doit pas être vide',
+      ca: "{0} no ha d'estar buit",
+      es: '{0} no debe estar vacío',
+    },
+  },
+  {
+    pattern: /^(.+) must be longer than or equal to (\d+) characters$/,
+    messages: {
+      fr: '{0} doit contenir au moins {1} caractères',
+      ca: '{0} ha de tenir com a mínim {1} caràcters',
+      es: '{0} debe tener al menos {1} caracteres',
+    },
+  },
+];
+
 export const SERVER_MESSAGE_KEYS: readonly string[] = Object.keys(MESSAGES);
 
 export function normalizeLocale(value: unknown): ServerLocale | null {
@@ -206,6 +289,18 @@ export function localizeMessage(
   locale: ServerLocale,
 ): string | string[] {
   if (locale === 'en') return message;
-  const translate = (text: string) => MESSAGES[text]?.[locale] ?? text;
+  const translate = (text: string): string => {
+    const exact = MESSAGES[text]?.[locale];
+    if (exact) return exact;
+    for (const { pattern, messages } of SERVER_MESSAGE_PATTERNS) {
+      const match = pattern.exec(text);
+      if (match) {
+        return messages[locale].replace(/\{(\d+)\}/g, (_, index) =>
+          String(match[Number(index) + 1] ?? ''),
+        );
+      }
+    }
+    return text;
+  };
   return Array.isArray(message) ? message.map(translate) : translate(message);
 }
