@@ -50,7 +50,7 @@ Full rationale: `docs/STACK-DECISION.md`
 
 | Tool | Version | Install |
 |---|---|---|
-| Node.js | 20+ | https://nodejs.org/ |
+| Node.js | 24 (see `.nvmrc`; required for the test suites and Astro builds) | https://nodejs.org/ |
 | pnpm | 12+ | `npm install -g pnpm` or https://pnpm.io/install |
 | NestJS CLI | 10.x | `pnpm add -g @nestjs/cli` |
 
