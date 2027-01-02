@@ -840,7 +840,7 @@ function BuilderInner({
                 className={`flex w-full items-center gap-2 rounded-lg py-[7px] pr-2 text-left ${selected === node.id ? 'bg-fill' : 'hover:bg-fill'}`}
                 style={{ paddingLeft: 6 }}
               >
-                <span className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] text-[10px] font-semibold ${selected === node.id ? 'bg-accent text-on-accent' : 'bg-fill text-mute'}`}>{index + 1}</span>
+                <span aria-hidden="true" className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] text-[10px] font-semibold ${selected === node.id ? 'bg-accent text-on-accent' : 'bg-fill text-mute'}`}>{index + 1}</span>
                 <ServiceMark id={node.data.appId} size={14} />
                 <span className={`flex-1 truncate text-[12px] ${issues.some((issue) => issue.id === node.id) ? 'text-warn' : ''}`}>{node.data.name || kindLabel(t, node.type)}</span>
               </button>

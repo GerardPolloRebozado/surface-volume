@@ -37,7 +37,7 @@ const steps = [
     </svg>
     <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
       <div class="w-full max-w-[520px] px-4 text-center">
-        <div class="card space-y-4 bg-card/95 p-6 backdrop-blur sm:p-8">
+        <div class="card space-y-4 bg-card p-6 sm:p-8">
           <h1 class="text-[40px] font-black leading-[0.9] tracking-tighter text-ink sm:text-[64px]">{t('landing.heroTitleLine1')}<br />{t('landing.heroTitleLine2')}</h1>
           <p class="text-[16px] text-mute">{t('landing.heroSubtitle')}</p>
         </div>
@@ -59,7 +59,7 @@ const steps = [
         </div>
       ))}
       <div class="relative pl-14 sm:pl-16">
-        <div class="absolute left-0 top-2 grid h-12 w-12 place-items-center rounded-full bg-ok font-bold text-white">✓</div>
+        <div aria-hidden="true" class="absolute left-0 top-2 grid h-12 w-12 place-items-center rounded-full bg-ok text-white"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 L8.5 15 L16 5.5" /></svg></div>
         <div class="card min-w-0 space-y-4 p-4 sm:p-6" style="background:rgba(23,118,74,0.18)">
           <span class="text-[11px] font-bold uppercase tracking-[0.12em] text-ink sm:tracking-[0.3em]">{t('landing.step5.label')}</span>
           <h2 class="text-[22px] font-black tracking-tight sm:text-[28px]">{t('landing.step5.title')}</h2>

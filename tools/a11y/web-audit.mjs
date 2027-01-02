@@ -147,6 +147,10 @@ async function reflowCheck(page) {
 }
 
 async function runAxe(page) {
+  // Let React Flow finish measuring/animating nodes before analysing;
+  // otherwise edge and control overlays make axe report false
+  // "background could not be determined" incompletes on the builder.
+  await page.waitForTimeout(3000)
   const results = await new AxeBuilder({ page }).withTags(tags).analyze()
   return {
     violations: results.violations.map((item) => ({
